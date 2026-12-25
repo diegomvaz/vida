@@ -98,7 +98,7 @@ class PainelTest(TestCase):
 
     def test_modulos_novos_exigem_login(self):
         anonimo = APIClient()
-        for rota in ("agenda", "busca", "refeicoes", "atividades", "profissionais", "consultas",
+        for rota in ("agenda", "busca", "refeicoes", "pesos", "atividades", "profissionais", "consultas",
                      "exames", "marcadores", "historico.pdf", "recordacoes", "cursos",
                      "disciplinas", "avaliacoes", "topicos", "materiais", "sessoes", "certificados"):
             self.assertEqual(anonimo.get(f"/api/{rota}").status_code, 401, rota)

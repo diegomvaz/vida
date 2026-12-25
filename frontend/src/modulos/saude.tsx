@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { CampoDef, Dados } from "../componentes/FormRegistro";
 import { Campo } from "../componentes/base";
-import { agora, dataHora, isoEm, semAcento } from "../formato";
+import { agora, dataCurta, isoEm, semAcento } from "../formato";
 import type { Atividade, Resultado, Serie } from "../tipos";
 
 export const REFEICOES: Record<string, string> = {
@@ -33,6 +33,7 @@ function tipoPeloHorario() {
 
 export const novaRefeicao = () => ({
   descricao: "",
+  calorias: null,
   tipo: tipoPeloHorario(),
   data_hora: agora(),
   observacao: "",
@@ -40,20 +41,26 @@ export const novaRefeicao = () => ({
 });
 export const camposRefeicao: CampoDef[] = [
   { nome: "descricao", rotulo: "O que você comeu?", tipo: "longo", linhas: 2, obrigatorio: true, foco: true },
+  { nome: "calorias", rotulo: "Calorias (kcal)", tipo: "numero", max: 20000, meia: true },
   { nome: "tipo", rotulo: "Refeição", tipo: "opcoes", opcoes: REFEICOES, meia: true },
-  { nome: "data_hora", rotulo: "Quando", tipo: "datahora", obrigatorio: true, meia: true },
+  { nome: "data_hora", rotulo: "Quando", tipo: "datahora", obrigatorio: true },
   { nome: "observacao", rotulo: "Observação" },
   { nome: "favorita", rotulo: "Guardar nas favoritas, para repetir com um toque", tipo: "caixa" },
 ];
 
-const MODALIDADES = ["Caminhada", "Corrida", "Musculação", "Bicicleta", "Natação", "Ioga"];
+export const novoPeso = () => ({ data: isoEm(0), peso_kg: null });
+export const camposPeso: CampoDef[] = [
+  { nome: "peso_kg", rotulo: "Peso (kg)", tipo: "numero", min: 20, max: 500, passo: 0.01, obrigatorio: true, foco: true, meia: true },
+  { nome: "data", rotulo: "Dia", tipo: "data", obrigatorio: true, meia: true },
+];
+
+export const MODALIDADES = ["Caminhada", "Corrida", "Musculação", "Bicicleta", "Natação", "Ioga"];
 const ehMusculacao = (d: Dados) =>
   d.series?.length > 0 || semAcento(d.modalidade ?? "").includes("musculacao");
 
 export const novaAtividade = () => ({
   modalidade: "",
-  duracao_min: null,
-  data_hora: agora(),
+  data: isoEm(0),
   distancia_km: null,
   esforco: null,
   observacao: "",
@@ -61,13 +68,13 @@ export const novaAtividade = () => ({
 });
 export const camposAtividade: CampoDef[] = [
   { nome: "modalidade", rotulo: "Modalidade", obrigatorio: true, maximo: 80, foco: true, sugestoes: MODALIDADES },
-  { nome: "duracao_min", rotulo: "Duração (min)", tipo: "numero", min: 1, max: 1440, obrigatorio: true, meia: true },
-  { nome: "data_hora", rotulo: "Quando", tipo: "datahora", obrigatorio: true, meia: true },
+  { nome: "data", rotulo: "Dia", tipo: "data", obrigatorio: true, meia: true },
   {
     nome: "distancia_km",
     rotulo: "Distância (km)",
     tipo: "numero",
     passo: 0.01,
+    meia: true,
     mostrar: (d) => !ehMusculacao(d),
   },
   {
@@ -168,7 +175,7 @@ function EditorSeries(props: {
         </button>
         {series.length === 0 && anterior && (
           <button type="button" onClick={() => props.aoMudar(anterior.series)}>
-            Copiar treino de {dataHora(anterior.data_hora)}
+            Copiar treino de {dataCurta(anterior.data)}
           </button>
         )}
       </div>
@@ -176,8 +183,14 @@ function EditorSeries(props: {
   );
 }
 
+export const ESPECIALIDADES = [
+  "Cardiologia", "Clínica geral", "Dermatologia", "Endocrinologia", "Gastroenterologia",
+  "Ginecologia", "Nutrição", "Odontologia", "Oftalmologia", "Ortopedia", "Otorrinolaringologia",
+  "Psicologia", "Psiquiatria", "Urologia",
+];
+
 export const camposProfissional: CampoDef[] = [
-  { nome: "especialidade", rotulo: "Especialidade", maximo: 120, meia: true },
+  { nome: "especialidade", rotulo: "Especialidade", maximo: 120, meia: true, sugestoes: ESPECIALIDADES },
   { nome: "registro", rotulo: "Registro (ex.: CRM)", maximo: 60, meia: true },
   { nome: "local", rotulo: "Onde atende", tipo: "ref", rota: "locais", criar: true },
   { nome: "ativo", rotulo: "Ainda me atendo com este profissional", tipo: "caixa" },
@@ -195,7 +208,16 @@ export const novaConsulta = () => ({
   motivo: "",
 });
 export const camposConsulta: CampoDef[] = [
-  { nome: "profissional", rotulo: "Profissional", tipo: "ref", rota: "profissionais", criar: true, obrigatorio: true, foco: true },
+  { nome: "profissional", rotulo: "Profissional", tipo: "ref", rota: "profissionais", criar: true, criarCom: (d) => ({ especialidade: d.especialidade ?? "" }), obrigatorio: true, foco: true },
+  {
+    nome: "especialidade",
+    rotulo: "Especialidade do novo profissional",
+    maximo: 120,
+    obrigatorio: true,
+    sugestoes: ESPECIALIDADES,
+    // Quem já está cadastrado já tem especialidade.
+    mostrar: (d) => typeof d.profissional === "object" && d.profissional !== null,
+  },
   { nome: "data_hora", rotulo: "Quando", tipo: "datahora", obrigatorio: true, meia: true },
   { nome: "situacao", rotulo: "Situação", tipo: "opcoes", opcoes: CONSULTAS, meia: true },
   { nome: "local", rotulo: "Local (em branco, vale o do profissional)", tipo: "ref", rota: "locais", criar: true },
@@ -206,10 +228,11 @@ export const camposDepoisDaConsulta: CampoDef[] = [
   { nome: "retorno_previsto", rotulo: "Retorno previsto", tipo: "data" },
 ];
 
-export const novoExame = (consulta: string | null = null) => ({
+export const novoExame = (consultas: string[] = [], especialidade = "") => ({
   nome: "",
   situacao: "pedido",
-  consulta,
+  consultas,
+  especialidade,
   data_agendada: null,
   data_realizacao: null,
   local: null,
@@ -250,8 +273,16 @@ export const camposExame: CampoDef[] = [
   },
   { nome: "data_agendada", rotulo: "Marcado para", tipo: "datahora", obrigatorio: true, meia: true, mostrar: (d) => d.situacao === "agendado" },
   { nome: "data_realizacao", rotulo: "Feito em", tipo: "data", obrigatorio: true, meia: true, mostrar: feito },
+  { nome: "consultas", rotulo: "Consultas ligadas (opcional)", tipo: "refs", rota: "consultas", emLista: true },
+  {
+    nome: "especialidade",
+    rotulo: "Especialidade (opcional)",
+    maximo: 120,
+    sugestoes: ESPECIALIDADES,
+    // Com consulta, vale a especialidade dela.
+    mostrar: (d) => !d.consultas?.length,
+  },
   { nome: "local", rotulo: "Laboratório ou clínica", tipo: "ref", rota: "locais", criar: true },
-  { nome: "consulta", rotulo: "Pedido na consulta", tipo: "ref", rota: "consultas" },
   {
     nome: "resultados",
     rotulo: "Resultados",

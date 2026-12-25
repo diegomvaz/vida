@@ -6,8 +6,8 @@ def dia(momento):
     return f"{timezone.localtime(momento):%d/%m/%Y}"
 
 
-def na_semana(registro):
-    return f"/saude?dia={timezone.localtime(registro.data_hora):%Y-%m-%d}"
+def na_alimentacao(refeicao):
+    return f"/saude/alimentacao?dia={timezone.localtime(refeicao.data_hora):%Y-%m-%d}"
 
 
 class SaudeConfig(AppConfig):
@@ -16,21 +16,28 @@ class SaudeConfig(AppConfig):
     def ready(self):
         from nucleo.busca import registrar
 
-        from .models import Atividade, Consulta, Exame, Refeicao
+        from .models import Atividade, Consulta, Exame, Peso, Refeicao
 
         registrar(
             Refeicao,
             "Refeições",
-            rota=na_semana,
+            rota=na_alimentacao,
             textos=lambda r: [r.get_tipo_display(), r.observacao],
             detalhe=lambda r: dia(r.data_hora),
         )
         registrar(
             Atividade,
             "Atividades físicas",
-            rota=na_semana,
+            rota=lambda a: f"/saude/atividades?dia={a.data}",
             textos=lambda a: [a.observacao],
-            detalhe=lambda a: dia(a.data_hora),
+            detalhe=lambda a: f"{a.data:%d/%m/%Y}",
+        )
+        registrar(
+            Peso,
+            "Peso",
+            rota=lambda p: f"/saude/alimentacao?dia={p.data}",
+            textos=lambda p: ["peso"],
+            detalhe=lambda p: f"{p.data:%d/%m/%Y}",
         )
         registrar(
             Consulta,
@@ -49,6 +56,6 @@ class SaudeConfig(AppConfig):
             Exame,
             "Exames",
             rota=lambda e: f"/saude/exames/{e.pk}",
-            textos=lambda e: [e.observacao],
+            textos=lambda e: [e.especialidade, e.observacao],
             detalhe=lambda e: e.get_situacao_display().lower(),
         )

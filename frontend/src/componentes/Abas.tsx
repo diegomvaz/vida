@@ -24,12 +24,8 @@ export function useAba<T extends string>(abas: Record<T, string>) {
 
 export const AbasSaude = () => (
   <nav className="abas" aria-label="Saúde">
-    <NavLink to="/saude" end>
-      Semana
-    </NavLink>
-    <NavLink to="/saude/consultas">Consultas</NavLink>
-    <NavLink to="/saude/exames">Exames</NavLink>
-    <NavLink to="/saude/resultados">Resultados</NavLink>
-    <NavLink to="/saude/profissionais">Profissionais</NavLink>
+    <NavLink to="/saude/atividades">Atividades físicas</NavLink>
+    <NavLink to="/saude/alimentacao">Alimentação e peso</NavLink>
+    <NavLink to="/saude/medico">Médico</NavLink>
   </nav>
 );

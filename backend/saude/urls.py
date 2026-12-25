@@ -5,6 +5,7 @@ from . import api
 
 rotas = SimpleRouter(trailing_slash=False)
 rotas.register("refeicoes", api.Refeicoes)
+rotas.register("pesos", api.Pesos)
 rotas.register("atividades", api.Atividades)
 rotas.register("profissionais", api.Profissionais)
 rotas.register("consultas", api.Consultas)

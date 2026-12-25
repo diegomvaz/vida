@@ -10,7 +10,7 @@ from nucleo.api import data_valida
 from nucleo.busca import rota_de
 from nucleo.models import Pessoa
 from recordacoes.models import Recordacao
-from saude.models import Atividade, Consulta, Exame, Refeicao
+from saude.models import Atividade, Consulta, Exame, Peso, Refeicao
 from tarefas.api import SerializadorTarefa, tarefas_com_ultima_vez
 from tarefas.models import Execucao, Tarefa
 from tarefas.repeticao import dia_do_mes
@@ -81,12 +81,14 @@ def registros_do_dia(hoje):
     execucoes = Execucao.objects.filter(data=hoje).select_related("tarefa")
     lista = [(e.pk, e.tarefa, e.resultado) for e in execucoes]
     lista += [
-        (r.pk, r, r.get_tipo_display().lower()) for r in Refeicao.objects.filter(data_hora__date=hoje)
+        (r.pk, r, f"{r.calorias} kcal" if r.calorias else r.get_tipo_display().lower())
+        for r in Refeicao.objects.filter(data_hora__date=hoje)
     ]
-    for modelo in (Atividade, Sessao):
-        lista += [
-            (o.pk, o, f"{o.duracao_min} min") for o in modelo.objects.filter(data_hora__date=hoje)
-        ]
+    lista += [(a.pk, a, "exercício") for a in Atividade.objects.filter(data=hoje)]
+    lista += [(p.pk, p, "peso do dia") for p in Peso.objects.filter(data=hoje)]
+    lista += [
+        (s.pk, s, f"{s.duracao_min} min") for s in Sessao.objects.filter(data_hora__date=hoje)
+    ]
     lista += [
         (r.pk, r, "recordação") for r in Recordacao.objects.filter(inicio=hoje, inicio_precisao="dia")
     ]

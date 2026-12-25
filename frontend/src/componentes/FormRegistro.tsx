@@ -3,7 +3,7 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } fr
 
 import { api, atualizarDados, consultas } from "../api";
 import { BotaoExcluir, Campo, Erro, useAviso } from "./base";
-import { mesmoNome } from "../formato";
+import { dataCurta, mesmoNome } from "../formato";
 
 // Os formulários são descritos por dados e servem a todos os módulos.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,13 +26,28 @@ export type CampoDef = Comum &
     | { tipo: "numero"; min?: number; max?: number; passo?: number | "any" }
     | { tipo: "data" | "datahora" | "caixa" | "escala" }
     | { tipo: "opcoes"; opcoes: Record<string, string> }
-    | { tipo: "ref" | "refs"; rota: string; criar?: boolean; exceto?: string; criarCom?: Dados }
+    | { tipo: "ref" | "refs"; rota: string; criar?: boolean; emLista?: boolean; exceto?: string; criarCom?: Dados | ((dados: Dados) => Dados) }
     | { tipo: "livre"; chaves?: string[]; render: (dados: Dados, mudar: Mudar) => ReactNode }
   );
 
-type Item = { id: string; nome?: string; titulo?: string };
+type Item = {
+  id: string;
+  nome?: string;
+  titulo?: string;
+  // Consultas não têm nome: aparecem pelo profissional, especialidade e data.
+  profissional_nome?: string;
+  especialidade?: string;
+  data_hora?: string;
+};
 type Referencia = string | { novo: string };
-const rotuloDe = (i: Item) => i.nome ?? i.titulo ?? "";
+const rotuloDe = (i: Item) =>
+  i.nome ??
+  i.titulo ??
+  (i.profissional_nome
+    ? [i.profissional_nome, i.especialidade, dataCurta(i.data_hora!.slice(0, 10))]
+        .filter(Boolean)
+        .join(", ")
+    : "");
 
 async function idPorNome(rota: string, nome: string, criarCom: Dados = {}): Promise<string> {
   const itens = await consultas.fetchQuery<Item[]>({ queryKey: [rota], staleTime: 0 });
@@ -43,8 +58,14 @@ async function idPorNome(rota: string, nome: string, criarCom: Dados = {}): Prom
   return (await api<Item>(rota, "POST", dados)).id;
 }
 
-const resolver = (campo: CampoRef, r: Referencia | null) =>
-  r && typeof r === "object" ? idPorNome(campo.rota, r.novo, campo.criarCom) : r;
+const resolver = (campo: CampoRef, r: Referencia | null, dados: Dados) =>
+  r && typeof r === "object"
+    ? idPorNome(
+        campo.rota,
+        r.novo,
+        typeof campo.criarCom === "function" ? campo.criarCom(dados) : campo.criarCom,
+      )
+    : r;
 
 export function FormRegistro<T extends { id: string }>(props: {
   rota: string;
@@ -75,10 +96,10 @@ export function FormRegistro<T extends { id: string }>(props: {
       const envio: Dados = {};
       for (const chave of chaves) if (dados[chave] !== undefined) envio[chave] = dados[chave];
       for (const c of campos) {
-        if (c.tipo === "ref") envio[c.nome] = await resolver(c, dados[c.nome] ?? null);
+        if (c.tipo === "ref") envio[c.nome] = await resolver(c, dados[c.nome] ?? null, dados);
         if (c.tipo === "refs") {
           const ids: (string | null)[] = [];
-          for (const r of dados[c.nome] ?? []) ids.push(await resolver(c, r));
+          for (const r of dados[c.nome] ?? []) ids.push(await resolver(c, r, dados));
           envio[c.nome] = [...new Set(ids)];
         }
       }
@@ -291,6 +312,41 @@ function UmDaLista({ campo, valor, aoMudar }: PropsRef<string | null>) {
 function VariosDaLista({ campo, valor, aoMudar }: PropsRef<string[]>) {
   const itens = useItens(campo);
   if (!itens.length) return null;
+  if (campo.emLista)
+    return (
+      <Campo rotulo={campo.rotulo}>
+        <select value="" onChange={(e) => aoMudar([...valor, e.target.value])}>
+          <option value="">{valor.length ? "Ligar a mais uma" : "Nenhuma"}</option>
+          {itens
+            .filter((i) => !valor.includes(i.id))
+            .map((i) => (
+              <option key={i.id} value={i.id}>
+                {rotuloDe(i)}
+              </option>
+            ))}
+        </select>
+        {valor.length > 0 && (
+          <span className="linha">
+            {itens
+              .filter((i) => valor.includes(i.id))
+              .map((i) => (
+                <button
+                  key={i.id}
+                  type="button"
+                  className="ficha"
+                  aria-label={`Desligar de ${rotuloDe(i)}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    aoMudar(valor.filter((v) => v !== i.id));
+                  }}
+                >
+                  {rotuloDe(i)} ×
+                </button>
+              ))}
+          </span>
+        )}
+      </Campo>
+    );
   return (
     <fieldset>
       <legend>{campo.rotulo}</legend>

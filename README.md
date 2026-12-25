@@ -22,7 +22,7 @@ proteção CSRF. Não há token guardado no navegador nem CORS.
 | --- | --- |
 | `nucleo` | Login, pessoas, locais, busca e backup |
 | `tarefas` | Tarefas, execuções e cálculo de prazos (`repeticao.py`) |
-| `saude` | Refeições, atividades, consultas, exames, gráficos e histórico em PDF |
+| `saude` | Dias de exercício, calorias, peso e, por especialidade, consultas, exames e resultados |
 | `recordacoes` | Recordações, datas aproximadas e ligações entre elas |
 | `estudos` | Cursos, disciplinas, avaliações, tópicos, sessões e certificados |
 | `painel` | Telas Hoje e Agenda |

@@ -27,6 +27,9 @@ class Refeicao(ModeloBase):
     data_hora = models.DateTimeField(default=timezone.now, db_index=True)
     tipo = models.CharField(max_length=10, choices=Tipo.choices, default=tipo_pelo_horario)
     descricao = models.TextField()
+    calorias = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MaxValueValidator(20000)]
+    )
     observacao = models.TextField(blank=True)
     favorita = models.BooleanField(default=False)
 
@@ -37,12 +40,26 @@ class Refeicao(ModeloBase):
         return self.descricao
 
 
-class Atividade(ModeloBase):
-    data_hora = models.DateTimeField(default=timezone.now, db_index=True)
-    modalidade = models.CharField(max_length=80)
-    duracao_min = models.PositiveIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(1440)]
+class Peso(ModeloBase):
+    """Um peso por dia."""
+
+    data = models.DateField(default=timezone.localdate, unique=True)
+    peso_kg = models.DecimalField(
+        max_digits=5, decimal_places=2, validators=[MinValueValidator(20), MaxValueValidator(500)]
     )
+
+    class Meta:
+        ordering = ["-data"]
+
+    def __str__(self):
+        return f"{self.peso_kg.normalize():f} kg".replace(".", ",")
+
+
+class Atividade(ModeloBase):
+    """O acompanhamento é por dia: conta em quantos dias houve exercício."""
+
+    data = models.DateField(default=timezone.localdate, db_index=True)
+    modalidade = models.CharField(max_length=80)
     distancia_km = models.DecimalField(
         max_digits=7, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)]
     )
@@ -52,7 +69,7 @@ class Atividade(ModeloBase):
     observacao = models.TextField(blank=True)
 
     class Meta:
-        ordering = ["-data_hora"]
+        ordering = ["-data", "-criado_em"]
 
     def __str__(self):
         return self.modalidade
@@ -117,9 +134,10 @@ class Exame(ModeloBase):
         COM_RESULTADO = "com_resultado", "Com resultado"
 
     nome = models.CharField(max_length=200)
-    consulta = models.ForeignKey(
-        Consulta, null=True, blank=True, on_delete=models.SET_NULL, related_name="exames"
-    )
+    # Um exame pode ser avulso ou servir a várias consultas.
+    consultas = models.ManyToManyField(Consulta, blank=True, related_name="exames")
+    # Usada só quando não há consulta; havendo, vale a especialidade delas.
+    especialidade = models.CharField(max_length=120, blank=True)
     situacao = models.CharField(max_length=15, choices=Situacao.choices, default=Situacao.PEDIDO)
     # Não está na especificação, mas a Agenda precisa saber para quando foi marcado.
     data_agendada = models.DateTimeField(null=True, blank=True)

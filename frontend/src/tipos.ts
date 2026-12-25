@@ -72,17 +72,26 @@ export type Refeicao = {
   data_hora: string;
   tipo: string;
   descricao: string;
+  calorias: number | null;
   observacao: string;
   favorita: boolean;
 };
+
+export type DiaAlimentar = {
+  data: string;
+  refeicoes: number;
+  calorias: number | null;
+  sem_calorias: number;
+};
+
+export type Peso = { id: string; data: string; peso_kg: string; atualizado_em: string };
 
 export type Serie = { exercicio: string; repeticoes: number | null; carga_kg: string | number | null };
 
 export type Atividade = {
   id: string;
-  data_hora: string;
+  data: string;
   modalidade: string;
-  duracao_min: number;
   distancia_km: string | null;
   esforco: number | null;
   observacao: string;
@@ -129,7 +138,9 @@ export type Resultado = {
 export type Exame = {
   id: string;
   nome: string;
-  consulta: string | null;
+  consultas: string[];
+  especialidade: string;
+  especialidades: string[];
   situacao: string;
   data_agendada: string | null;
   data_realizacao: string | null;

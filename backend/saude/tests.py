@@ -60,14 +60,15 @@ class SaudeTest(TestCase):
     def test_atividade_com_series(self):
         series = [{"exercicio": "Supino", "repeticoes": 10, "carga_kg": "40"},
                   {"exercicio": "Remada", "repeticoes": 12, "carga_kg": None}]
-        a = self.criar("atividades", modalidade="Musculação", duracao_min=50, series=series)
+        a = self.criar("atividades", modalidade="Musculação", series=series)
         self.assertEqual([s["exercicio"] for s in a["series"]], ["Supino", "Remada"])
         rota = f"/api/atividades/{a['id']}"
-        r = self.client.patch(rota, {"duracao_min": 55})
+        r = self.client.patch(rota, {"esforco": 3})
         self.assertEqual(len(r.data["series"]), 2)
         r = self.client.patch(rota, {"series": series[1:]})
         self.assertEqual([s["exercicio"] for s in r.data["series"]], ["Remada"])
-        self.criar("atividades", 400, modalidade="Corrida")
+        self.assertNotIn("duracao_min", r.data)
+        self.criar("atividades", 400)
 
     def test_filtro_por_periodo(self):
         for dia in ("09", "10", "11"):
@@ -116,6 +117,56 @@ class SaudeTest(TestCase):
     def test_valor_ambiguo_e_recusado(self):
         r = self.criar("exames", 400, nome="TSH", resultados=[{"marcador": "TSH", "valor": "1.234"}])
         self.assertIn("ambíguo", str(r))
+
+    def test_exame_avulso_ou_em_varias_consultas(self):
+        avulso = self.criar("exames", nome="Tipagem")
+        self.assertEqual((avulso["consultas"], avulso["especialidades"]), ([], []))
+        proprio = self.criar("exames", nome="PSA", especialidade="Urologia")
+        self.assertEqual(proprio["especialidades"], ["Urologia"])
+
+        self.medica.especialidade = "Cardiologia"
+        self.medica.save()
+        outro = Profissional.objects.create(
+            pessoa=Pessoa.objects.create(nome="Dr. Beto"), especialidade="Endocrinologia"
+        )
+        a = self.consulta()["id"]
+        b = self.criar("consultas", profissional=str(outro.pk), data_hora="2027-02-10T09:00")["id"]
+        rota = f"/api/exames/{proprio['id']}"
+        r = self.client.patch(rota, {"consultas": [a, b]}).data
+        self.assertEqual(r["especialidades"], ["Cardiologia", "Endocrinologia"])
+        for consulta in (a, b):
+            achados = self.client.get(f"/api/exames?consulta={consulta}").data
+            self.assertEqual([e["nome"] for e in achados], ["PSA"])
+        self.client.delete(f"/api/consultas/{a}")
+        self.assertEqual(self.client.get(rota).data["especialidades"], ["Endocrinologia"])
+        self.client.delete(f"/api/consultas/{b}")
+        self.assertEqual(self.client.get(rota).data["especialidades"], ["Urologia"])
+
+    def test_calorias_por_dia(self):
+        for dia, calorias in (("09", 300), ("10", 500), ("10", 700), ("10", None), ("11", None)):
+            self.criar("refeicoes", descricao="x", calorias=calorias, data_hora=f"2027-01-{dia}T23:30")
+        r = self.client.get("/api/refeicoes/por-dia?de=2027-01-10&ate=2027-01-11").data
+        self.assertEqual(
+            [(str(d["data"]), d["refeicoes"], d["calorias"], d["sem_calorias"]) for d in r],
+            [("2027-01-10", 3, 1200, 1), ("2027-01-11", 1, None, 1)],
+        )
+        self.criar("refeicoes", 400, descricao="x", calorias=-1)
+
+    def test_repetir_leva_as_calorias(self):
+        r = self.criar("refeicoes", descricao="Pão", calorias=250, favorita=True)
+        self.assertEqual(self.criar(f"refeicoes/{r['id']}/repetir")["calorias"], 250)
+
+    def test_um_peso_por_dia(self):
+        a = self.criar("pesos", data="2027-01-10", peso_kg="80.5")
+        b = self.criar("pesos", data="2027-01-10", peso_kg="80.1")
+        self.assertEqual((a["id"], b["peso_kg"]), (b["id"], "80.10"))
+        c = self.criar("pesos", data="2027-01-11", peso_kg="80")
+        r = self.client.patch(f"/api/pesos/{c['id']}", {"data": "2027-01-10"})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.client.patch(f"/api/pesos/{c['id']}", {"peso_kg": "79"}).status_code, 200)
+        self.criar("pesos", 400, peso_kg="8")
+        self.criar("pesos", peso_kg="80")
+        self.assertEqual(len(self.client.get("/api/pesos?de=2027-01-11").data), 1)
 
     def test_historico_em_pdf(self):
         self.consulta(situacao="realizada", anotacoes="Beber <água> & dormir\nsim")

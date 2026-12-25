@@ -1,5 +1,7 @@
 from datetime import timedelta
 
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import serializers
@@ -16,6 +18,7 @@ from .models import (
     Atividade,
     Consulta,
     Exame,
+    Peso,
     Profissional,
     Refeicao,
     Resultado,
@@ -30,6 +33,25 @@ class SerializadorRefeicao(SerializadorBase):
     class Meta:
         model = Refeicao
         fields = "__all__"
+
+
+class SerializadorPeso(SerializadorBase):
+    class Meta:
+        model = Peso
+        fields = "__all__"
+        # A unicidade por dia é tratada abaixo, com substituição.
+        extra_kwargs = {"data": {"validators": []}}
+
+    def create(self, dados):
+        """Informar o peso de novo no mesmo dia corrige o anterior."""
+        data = dados.pop("data", None) or timezone.localdate()
+        return Peso.objects.update_or_create(data=data, defaults=dados)[0]
+
+    def update(self, peso, dados):
+        data = dados.get("data", peso.data)
+        if Peso.objects.filter(data=data).exclude(pk=peso.pk).exists():
+            raise serializers.ValidationError({"data": "Já há um peso registrado nesse dia."})
+        return super().update(peso, dados)
 
 
 class SerializadorSerie(SerializadorBase):
@@ -92,11 +114,19 @@ class SerializadorResultado(SerializadorBase):
 class SerializadorExame(SerializadorComItens):
     itens = "resultados"
     resultados = SerializadorResultado(many=True, required=False)
+    # Todas em que o exame aparece: as das consultas ligadas ou, sem consulta, a própria.
+    especialidades = serializers.SerializerMethodField()
     local_nome = serializers.CharField(source="local.nome", read_only=True, default=None)
 
     class Meta:
         model = Exame
         fields = "__all__"
+
+    def get_especialidades(self, exame):
+        consultas = exame.consultas.all()
+        if consultas:
+            return sorted({c.profissional.especialidade for c in consultas})
+        return [exame.especialidade] if exame.especialidade else []
 
 
 class Refeicoes(ModuloViewSet):
@@ -111,14 +141,40 @@ class Refeicoes(ModuloViewSet):
     @action(detail=True, methods=["post"])
     def repetir(self, request, pk=None):
         modelo = self.get_object()
-        nova = Refeicao.objects.create(descricao=modelo.descricao, tipo=tipo_pelo_horario())
+        nova = Refeicao.objects.create(
+            descricao=modelo.descricao, calorias=modelo.calorias, tipo=tipo_pelo_horario()
+        )
         return Response(self.get_serializer(nova).data, status=201)
+
+    @action(detail=False, url_path="por-dia")
+    def por_dia(self, request):
+        """Total de calorias de cada dia com refeição, mesmo em períodos longos."""
+        dias = (
+            self.get_queryset()
+            .order_by()
+            .annotate(data=TruncDate("data_hora"))
+            .values("data")
+            .annotate(
+                refeicoes=Count("id"),
+                # Antes do total, que passa a ocupar o nome `calorias`.
+                sem_calorias=Count("id", filter=Q(calorias__isnull=True)),
+                calorias=Sum("calorias"),
+            )
+            .order_by("data")
+        )
+        return Response(list(dias))
+
+
+class Pesos(ModuloViewSet):
+    queryset = Peso.objects.all()
+    serializer_class = SerializadorPeso
+    campo_data = "data"
 
 
 class Atividades(ModuloViewSet):
     queryset = Atividade.objects.prefetch_related("series")
     serializer_class = SerializadorAtividade
-    campo_data = "data_hora"
+    campo_data = "data"
 
 
 class Profissionais(ModuloViewSet):
@@ -141,9 +197,11 @@ class Consultas(GeraTarefa, ModuloViewSet):
 
 
 class Exames(GeraTarefa, ModuloViewSet):
-    queryset = Exame.objects.select_related("local").prefetch_related("resultados")
+    queryset = Exame.objects.select_related("local").prefetch_related(
+        "resultados", "consultas__profissional"
+    )
     serializer_class = SerializadorExame
-    filtros = {"consulta": "consulta"}
+    filtros = {"consulta": "consultas"}
 
     def dados_da_tarefa(self, exame):
         if exame.situacao != Exame.Situacao.PEDIDO:

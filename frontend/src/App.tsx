@@ -11,22 +11,22 @@ import { Registrar } from "./componentes/Registrar";
 import { Azulejo, BotaoIcone, Cabecalho, Marca, moduloDaRota, Painel, Vazio } from "./componentes/ui";
 import { NAVEGACAO } from "./navegacao";
 import { Agenda } from "./telas/Agenda";
+import { Alimentacao } from "./telas/Alimentacao";
+import { Atividades } from "./telas/Atividades";
 import { DetalheTarefa } from "./telas/DetalheTarefa";
 import { Entrar } from "./telas/Entrar";
 import { Estudos, PaginaCurso } from "./telas/Estudos";
 import { Hoje } from "./telas/Hoje";
 import { ListaLocais, PaginaLocal } from "./telas/Locais";
 import {
-  Consultas,
-  Exames,
+  Medico,
   PaginaConsulta,
+  PaginaEspecialidade,
   PaginaExame,
   Profissionais,
-  Resultados,
 } from "./telas/Medico";
 import { ListaPessoas, PaginaPessoa } from "./telas/Pessoas";
 import { PaginaMapa, PaginaRecordacao, Recordacoes } from "./telas/Recordacoes";
-import { Saude } from "./telas/Saude";
 import { Tarefas } from "./telas/Tarefas";
 import { aplicarTema, lerTema, type Tema } from "./tema";
 
@@ -157,13 +157,14 @@ function Interno({ usuario }: { usuario: string }) {
             <Route path="/tarefas/:id" element={<DetalheTarefa />} />
             <Route path="/agenda" element={<Agenda />} />
             <Route path="/mais" element={<Mais />} />
-            <Route path="/saude" element={<Saude />} />
-            <Route path="/saude/consultas" element={<Consultas />} />
-            <Route path="/saude/consultas/:id" element={<PaginaConsulta />} />
-            <Route path="/saude/exames" element={<Exames />} />
-            <Route path="/saude/exames/:id" element={<PaginaExame />} />
-            <Route path="/saude/resultados" element={<Resultados />} />
+            <Route path="/saude" element={<Navigate to="/saude/atividades" replace />} />
+            <Route path="/saude/atividades" element={<Atividades />} />
+            <Route path="/saude/alimentacao" element={<Alimentacao />} />
+            <Route path="/saude/medico" element={<Medico />} />
+            <Route path="/saude/especialidades/:chave" element={<PaginaEspecialidade />} />
             <Route path="/saude/profissionais" element={<Profissionais />} />
+            <Route path="/saude/consultas/:id" element={<PaginaConsulta />} />
+            <Route path="/saude/exames/:id" element={<PaginaExame />} />
             <Route path="/recordacoes" element={<Recordacoes />} />
             <Route path="/recordacoes/:id" element={<PaginaRecordacao />} />
             <Route path="/mapa" element={<PaginaMapa />} />

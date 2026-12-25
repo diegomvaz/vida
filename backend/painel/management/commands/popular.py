@@ -25,7 +25,7 @@ from estudos.models import (
 )
 from nucleo.models import Local, Pessoa
 from recordacoes.models import Recordacao
-from saude.models import Atividade, Consulta, Exame, Profissional, Refeicao
+from saude.models import Atividade, Consulta, Exame, Peso, Profissional, Refeicao
 from tarefas.models import Execucao, Tarefa
 from tarefas.repeticao import proxima_do_calendario
 
@@ -34,7 +34,7 @@ FAIXA = (
     UUID("fa15e000-ffff-ffff-ffff-ffffffffffff"),
 )
 # Na ordem em que podem ser apagados: consultas protegem profissionais.
-MODELOS = [Tarefa, Exame, Consulta, Profissional, Refeicao, Atividade, Recordacao, Curso, Pessoa, Local]
+MODELOS = [Tarefa, Exame, Consulta, Profissional, Refeicao, Peso, Atividade, Recordacao, Curso, Pessoa, Local]
 
 
 def limpar():
@@ -87,6 +87,7 @@ class Command(BaseCommand):
             ("Dra. Lívia Torres", "", "profissional", None, None, "", ""),
             ("Dr. Paulo Siqueira", "", "profissional", None, None, "", ""),
             ("Dra. Renata Alves", "", "profissional", None, None, "", ""),
+            ("Dr. Otávio Lemos", "", "profissional", None, None, "", ""),
             ("Seu Jorge Encanador", "", "profissional", None, None, "Indicação do porteiro.", "Atende aos sábados."),
             ("Prof. Marcos Leal", "", "outro", None, None, "", ""),
         ):
@@ -199,78 +200,113 @@ class Command(BaseCommand):
         return self.tarefa(titulo, prazo, origem_tipo=tipo, origem_id=origem.pk)
 
     def saude(self):
-        cafes = ["Café com leite, pão integral e ovo", "Iogurte com granola e banana", "Tapioca com queijo", "Vitamina de mamão e aveia"]
-        almocos = ["Arroz, feijão, frango grelhado e salada", "Macarrão ao molho de tomate", "Salada de grão-de-bico", "Peixe assado com legumes", "Prato feito do restaurante"]
-        jantares = ["Sopa de legumes", "Omelete com salada", "Sanduíche natural", "Pizza de margherita", "Wrap de frango"]
-        for d in range(0, 24):
-            for tipo, opcoes, hora, chance in (
-                ("cafe", cafes, 7, 0.9),
-                ("almoco", almocos, 12, 0.95),
-                ("lanche", ["Maçã", "Café e pão de queijo", "Castanhas"], 16, 0.4),
-                ("jantar", jantares, 20, 0.8),
-            ):
-                if self.sorteio.random() < chance and self.momento(-d, hora) < timezone.now():
-                    novo(Refeicao, data_hora=self.momento(-d, hora, self.sorteio.randrange(60)), tipo=tipo, descricao=self.sorteio.choice(opcoes))
-        for descricao, tipo in ((cafes[0], "cafe"), (cafes[1], "cafe"), (almocos[0], "almoco")):
-            novo(Refeicao, data_hora=self.momento(-26, 8), tipo=tipo, descricao=descricao, favorita=True)
-
-        treinos = {
-            "A": [("Supino reto", 10, 40), ("Supino reto", 8, 45), ("Desenvolvimento", 10, 16), ("Tríceps na polia", 12, 25)],
-            "B": [("Agachamento", 10, 60), ("Agachamento", 8, 70), ("Leg press", 12, 140), ("Panturrilha", 15, 50)],
+        cardapio = {
+            "cafe": (7, 0.9, (("Café com leite, pão integral e ovo", 380), ("Iogurte com granola e banana", 320), ("Tapioca com queijo", 350), ("Vitamina de mamão e aveia", 290))),
+            "almoco": (12, 0.95, (("Arroz, feijão, frango grelhado e salada", 650), ("Macarrão ao molho de tomate", 720), ("Salada de grão-de-bico", 480), ("Peixe assado com legumes", 540), ("Prato feito do restaurante", 850))),
+            "lanche": (16, 0.45, (("Maçã", 80), ("Café e pão de queijo", 260), ("Castanhas", 180))),
+            "jantar": (20, 0.85, (("Sopa de legumes", 280), ("Omelete com salada", 410), ("Sanduíche natural", 430), ("Pizza de margherita", 820), ("Wrap de frango", 460))),
         }
-        for d, modalidade, minutos, km, esforco, treino in (
-            (1, "Corrida", 38, "6.2", 4, None), (2, "Musculação", 55, None, 4, "A"), (4, "Musculação", 60, None, 4, "B"),
-            (5, "Caminhada", 45, "4.1", 2, None), (7, "Corrida", 33, "5.4", 3, None), (9, "Musculação", 52, None, 3, "A"),
-            (10, "Ioga", 40, None, 2, None), (12, "Corrida", 41, "6.5", 4, None), (13, "Musculação", 58, None, 4, "B"),
-            (15, "Bicicleta", 70, "18.3", 3, None), (17, "Caminhada", 50, "4.6", 2, None), (20, "Corrida", 30, "5", 3, None),
-        ):
+        for d in range(120):
+            for tipo, (hora, chance, opcoes) in cardapio.items():
+                if self.sorteio.random() < chance and self.momento(-d, hora) < timezone.now():
+                    descricao, calorias = self.sorteio.choice(opcoes)
+                    novo(
+                        Refeicao,
+                        data_hora=self.momento(-d, hora, self.sorteio.randrange(60)),
+                        tipo=tipo,
+                        descricao=descricao,
+                        # Algumas ficam sem estimativa, como acontece na vida real.
+                        calorias=None if self.sorteio.random() < 0.05 else calorias,
+                    )
+        for tipo in ("cafe", "almoco"):
+            descricao, calorias = cardapio[tipo][2][0]
+            novo(Refeicao, data_hora=self.momento(-121, 8), tipo=tipo, descricao=descricao, calorias=calorias, favorita=True)
+
+        # O peso real é descartado: se já houver um seu no dia, ele fica.
+        ocupados = set(Peso.objects.values_list("data", flat=True))
+        for d in range(1, 300, 3):
+            if self.dia(-d) not in ocupados:
+                kg = 78 + d * 0.021 + self.sorteio.uniform(-0.5, 0.5)
+                novo(Peso, data=self.dia(-d), peso_kg=f"{kg:.1f}")
+
+        treinos = (
+            [("Supino reto", 10, 40), ("Supino reto", 8, 45), ("Desenvolvimento", 10, 16), ("Tríceps na polia", 12, 25)],
+            [("Agachamento", 10, 60), ("Agachamento", 8, 70), ("Leg press", 12, 140), ("Panturrilha", 15, 50)],
+        )
+        for d in range(1, 380):
+            if self.sorteio.random() > (0.55 if d < 120 else 0.38):
+                continue
+            modalidade = self.sorteio.choice(("Musculação", "Musculação", "Corrida", "Corrida", "Caminhada", "Bicicleta", "Ioga"))
+            distancia = {"Corrida": (4, 8), "Caminhada": (3, 5), "Bicicleta": (12, 25)}.get(modalidade)
             a = novo(
                 Atividade,
-                data_hora=self.momento(-d, 18, self.sorteio.randrange(60)),
+                data=self.dia(-d),
                 modalidade=modalidade,
-                duracao_min=minutos,
-                distancia_km=km,
-                esforco=esforco,
-                observacao="Treino leve, joelho sem dor." if d == 1 else "",
+                distancia_km=f"{self.sorteio.uniform(*distancia):.1f}" if distancia else None,
+                esforco=self.sorteio.choice((None, 2, 3, 4)),
             )
-            for ordem, (exercicio, repeticoes, carga) in enumerate(treinos.get(treino, [])):
-                a.series.create(ordem=ordem, exercicio=exercicio, repeticoes=repeticoes, carga_kg=carga)
+            if modalidade == "Musculação":
+                for ordem, (exercicio, repeticoes, carga) in enumerate(treinos[d % 2]):
+                    a.series.create(ordem=ordem, exercicio=exercicio, repeticoes=repeticoes, carga_kg=carga)
 
         clinica, lab = self.l["clinica"], self.l["lab"]
-        livia, paulo, renata = (
+        livia, paulo, renata, otavio = (
             novo(Profissional, pessoa=self.p[nome], especialidade=especialidade, registro="CRM 000000 (fictício)", local=clinica)
-            for nome, especialidade in (("Lívia", "Clínica geral"), ("Paulo", "Cardiologia"), ("Renata", "Dermatologia"))
+            for nome, especialidade in (("Lívia", "Clínica geral"), ("Paulo", "Cardiologia"), ("Renata", "Dermatologia"), ("Otávio", "Urologia"))
         )
-        geral = novo(
-            Consulta, profissional=livia, data_hora=self.momento(-40, 9), local=clinica, situacao="realizada",
-            motivo="Consulta anual",
-            perguntas=[{"texto": "Preciso repetir os exames todo ano?", "respondida": True}, {"texto": "Posso voltar a correr?", "respondida": True}],
-            anotacoes="Manter a rotina de atividade física.\n\n- Repetir exames em 6 meses\n- Trazer os resultados na volta",
-            retorno_previsto=self.dia(25),
-        )
-        novo(Consulta, profissional=livia, data_hora=self.momento(-400, 10), local=clinica, situacao="realizada", motivo="Consulta anual", anotacoes="Exames pedidos.")
-        novo(Consulta, profissional=renata, data_hora=self.momento(-90, 15), local=clinica, situacao="cancelada", motivo="Revisão de pele")
-        novo(
-            Consulta, profissional=paulo, data_hora=self.momento(4, 14, 30), local=clinica, motivo="Avaliação para corrida",
-            perguntas=[{"texto": "Preciso de teste ergométrico?", "respondida": False}, {"texto": "Qual a frequência cardíaca segura?", "respondida": False}],
-        )
-        novo(Consulta, profissional=renata, data_hora=self.momento(18, 11), local=clinica, motivo="Revisão de pele")
-        self.ligada("Marcar retorno com Dra. Lívia Torres", 11, geral)
 
-        marcadores = (
-            ("Glicose", "mg/dL", 70, 99, (94, 101, 96, 91, 88)),
-            ("Colesterol total", "mg/dL", None, 190, (212, 205, 198, 187, 181)),
-            ("Vitamina D", "ng/mL", 30, 100, (22, 27, 31, 36, 41)),
-            ("Hemoglobina", "g/dL", 13, 17, ("14,2", "14,5", "14,1", "14,8", "14,6")),
-        )
-        for i, dias in enumerate((760, 580, 395, 210, 32)):
-            e = novo(Exame, nome="Exames de sangue", situacao="com_resultado", data_realizacao=self.dia(-dias), local=lab, consulta=geral if i == 4 else None)
-            for ordem, (marcador, unidade, minimo, maximo, valores) in enumerate(marcadores):
-                e.resultados.create(ordem=ordem, marcador=marcador, valor=str(valores[i]), unidade=unidade, referencia_min=minimo, referencia_max=maximo)
-        novo(Exame, nome="Eletrocardiograma", situacao="agendado", data_agendada=self.momento(3, 8), local=lab)
-        ergometrico = novo(Exame, nome="Teste ergométrico", consulta=geral)
-        novo(Exame, nome="Ultrassom abdominal", situacao="realizado", data_realizacao=self.dia(-120), local=lab, observacao="Aguardando o laudo.")
+        def consulta(quem, dias, hora, motivo, **campos):
+            campos.setdefault("situacao", "realizada" if dias < 0 else "agendada")
+            return novo(Consulta, profissional=quem, data_hora=self.momento(dias, hora), local=clinica, motivo=motivo, **campos)
+
+        def exame(origem, nome, dias, valores=(), **campos):
+            """`origem` pode ser uma consulta, várias ou nenhuma."""
+            if valores:
+                campos["situacao"] = "com_resultado"
+            if dias is not None:
+                campos["data_realizacao"] = self.dia(dias)
+            e = novo(Exame, nome=nome, **campos)
+            e.consultas.set(origem if isinstance(origem, tuple) else (origem,))
+            for ordem, (marcador, valor, unidade, minimo, maximo) in enumerate(valores):
+                e.resultados.create(ordem=ordem, marcador=marcador, valor=str(valor), unidade=unidade, referencia_min=minimo, referencia_max=maximo)
+            return e
+
+        gerais = [
+            consulta(livia, -780, 10, "Consulta anual", anotacoes="Exames pedidos."),
+            consulta(livia, -410, 10, "Consulta anual", anotacoes="Exames pedidos."),
+            consulta(
+                livia, -40, 9, "Consulta anual",
+                perguntas=[{"texto": "Preciso repetir os exames todo ano?", "respondida": True}, {"texto": "Posso voltar a correr?", "respondida": True}],
+                anotacoes="Manter a rotina de atividade física.\n\n- Repetir exames em 6 meses\n- Trazer os resultados na volta",
+                retorno_previsto=self.dia(25),
+            ),
+        ]
+        for origem, dias, glicose, vitamina, hemoglobina in zip(gerais, (-760, -395, -32), (101, 96, 88), (22, 31, 41), ("14,2", "14,1", "14,6")):
+            exame(origem, "Exames de sangue", dias, [("Glicose", glicose, "mg/dL", 70, 99), ("Vitamina D", vitamina, "ng/mL", 30, 100), ("Hemoglobina", hemoglobina, "g/dL", 13, 17)], local=lab)
+        self.ligada("Marcar retorno com Dra. Lívia Torres", 11, gerais[-1])
+
+        cardios = [consulta(paulo, -560, 14, "Avaliação de rotina"), consulta(paulo, -200, 14, "Acompanhamento", anotacoes="Pressão medida no consultório. Repetir o perfil lipídico.")]
+        for origem, dias, total, hdl in zip(cardios, (-540, -185), (212, 187), (41, 48)):
+            exame(origem, "Perfil lipídico", dias, [("Colesterol total", total, "mg/dL", None, 190), ("HDL", hdl, "mg/dL", 40, None)], local=lab)
+        ergometrico = exame(cardios[-1], "Teste ergométrico", None)
+        exame(cardios[-1], "Eletrocardiograma", None, situacao="agendado", data_agendada=self.momento(3, 8), local=lab)
         self.ligada("Agendar exame: Teste ergométrico", 1, ergometrico)
+        consulta(
+            paulo, 4, 14, "Avaliação para corrida",
+            perguntas=[{"texto": "Preciso repetir o teste ergométrico?", "respondida": False}, {"texto": "Qual a frequência cardíaca segura?", "respondida": False}],
+        )
+
+        uros = [consulta(otavio, -480, 16, "Check-up"), consulta(otavio, -115, 16, "Check-up", anotacoes="Retornar em um ano.")]
+        for origem, dias, psa in zip(uros, (-470, -100), ("0,8", "0,9")):
+            exame(origem, "PSA", dias, [("PSA total", psa, "ng/mL", None, 4)], local=lab)
+        exame(uros[-1], "Ultrassom das vias urinárias", -98, situacao="realizado", local=lab, observacao="Aguardando o laudo.")
+        # Um exame que serve a duas consultas, um só com especialidade e um totalmente avulso.
+        exame((gerais[-1], uros[-1]), "Função renal", -60, [("Creatinina", "0,9", "mg/dL", "0.7", "1.3")], local=lab)
+        exame((), "PSA de controle", -20, [("PSA total", "0,85", "ng/mL", None, 4)], especialidade="Urologia", local=lab)
+        exame((), "Tipagem sanguínea", -300, situacao="realizado", local=lab)
+
+        consulta(renata, -90, 15, "Revisão de pele", situacao="cancelada")
+        consulta(renata, 18, 11, "Revisão de pele")
 
     def recordacoes(self):
         p, l = self.p, self.l
