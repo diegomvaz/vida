@@ -10,6 +10,7 @@ export default function Mapa(props: {
   pontos: PontoMapa[];
   aoEscolher?: (lat: number, lon: number) => void;
   aoAbrir?: (id: string) => void;
+  alto?: boolean;
 }) {
   const caixa = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map>(undefined);
@@ -47,7 +48,7 @@ export default function Mapa(props: {
         radius: 9,
         color: "#ffffff",
         weight: 2,
-        fillColor: "#1d6b50",
+        fillColor: "#a61e4d",
         fillOpacity: 1,
       })
         .bindTooltip(rotulo)
@@ -62,5 +63,5 @@ export default function Mapa(props: {
       });
   }, [chave]);
 
-  return <div ref={caixa} className="mapa" />;
+  return <div ref={caixa} className={props.alto ? "mapa alto" : "mapa"} />;
 }

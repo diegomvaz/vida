@@ -1,133 +1,186 @@
-import { Campo } from "../componentes/base";
-import { ListaCadastro, PaginaCadastro } from "../componentes/Cadastro";
+import { useQuery } from "@tanstack/react-query";
+import { Cake, Mail, Pencil, Phone, Plus, Search, UsersRound } from "lucide-react";
+import { useState } from "react";
+import Markdown from "react-markdown";
+import { useNavigate, useParams, Link } from "react-router";
+
+import { Carregando, Folha } from "../componentes/base";
+import { FormRegistro } from "../componentes/FormRegistro";
+import {
+  Avatar,
+  Cabecalho,
+  Fatos,
+  Painel,
+  Partes,
+  Segmentado,
+  Selo,
+  Vazio,
+} from "../componentes/ui";
 import { VividoCom } from "../componentes/VividoCom";
-import { MESES, VINCULOS } from "../formato";
+import { MESES, plural, semAcento, VINCULOS } from "../formato";
+import { camposPessoa, novaPessoa } from "../modulos/cadastros";
 import type { Pessoa } from "../tipos";
 
-const numero = (texto: string) => (texto === "" ? null : Number(texto));
+const aniversario = (p: Pessoa) =>
+  p.aniversario_dia && p.aniversario_mes
+    ? `${p.aniversario_dia} de ${MESES[p.aniversario_mes - 1]}`
+    : "";
 
-export const ListaPessoas = () => (
-  <ListaCadastro<Pessoa>
-    rota="pessoas"
-    titulo="Pessoas"
-    novo="Nova pessoa"
-    vazio="Cadastre família, amigos e quem presta serviços para você. Só o nome é obrigatório."
-    resumo={(p) => [p.apelido, VINCULOS[p.vinculo]].filter(Boolean).join(", ")}
-  />
-);
+const FILTROS = { todos: "Todos", ...VINCULOS };
 
-export const PaginaPessoa = () => (
-  <PaginaCadastro<Pessoa>
-    rota="pessoas"
-    antes={(p) => <VividoCom filtro={`pessoa=${p.id}`} titulo="Vivido juntos" />}
-  >
-    {({ dados, mudar }) => (
-      <>
-        <Campo rotulo="Nome">
+export function ListaPessoas() {
+  const navegar = useNavigate();
+  const [filtro, setFiltro] = useState("");
+  const [vinculo, setVinculo] = useState("todos");
+  const [criando, setCriando] = useState(false);
+  const consulta = useQuery<Pessoa[]>({ queryKey: ["pessoas"] });
+  if (!consulta.data) return <Carregando consulta={consulta} />;
+  const visiveis = consulta.data.filter(
+    (p) =>
+      (vinculo === "todos" || p.vinculo === vinculo) &&
+      semAcento(`${p.nome} ${p.apelido}`).includes(semAcento(filtro)),
+  );
+  return (
+    <>
+      <Cabecalho titulo="Pessoas" sub={plural(consulta.data.length, "pessoa", "pessoas")}>
+        <button className="principal" onClick={() => setCriando(true)}>
+          <Plus aria-hidden="true" />
+          Nova pessoa
+        </button>
+      </Cabecalho>
+      <div className="ferramentas">
+        <Segmentado rotulo="Vínculo" opcoes={FILTROS} valor={vinculo} aoMudar={setVinculo} />
+        <span className="com-lupa empurra">
+          <Search aria-hidden="true" />
           <input
-            required
-            maxLength={200}
-            value={dados.nome}
-            onChange={(e) => mudar({ nome: e.target.value })}
+            type="search"
+            aria-label="Filtrar pessoas"
+            placeholder="Filtrar"
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value)}
           />
-        </Campo>
-        <div className="dupla">
-          <Campo rotulo="Apelido">
-            <input
-              maxLength={100}
-              value={dados.apelido}
-              onChange={(e) => mudar({ apelido: e.target.value })}
-            />
-          </Campo>
-          <Campo rotulo="Vínculo">
-            <select value={dados.vinculo} onChange={(e) => mudar({ vinculo: e.target.value })}>
-              {Object.entries(VINCULOS).map(([valor, nome]) => (
-                <option key={valor} value={valor}>
-                  {nome}
-                </option>
-              ))}
-            </select>
-          </Campo>
+        </span>
+      </div>
+      {visiveis.length ? (
+        <Painel>
+          <ul className="itens">
+            {visiveis.map((p) => (
+              <li key={p.id}>
+                <Avatar nome={p.nome} />
+                <Link to={`/pessoas/${p.id}`} className="corpo">
+                  {p.nome}
+                  <Partes itens={[p.apelido, aniversario(p)]} />
+                </Link>
+                <span className="passa">
+                  <Selo>{VINCULOS[p.vinculo]}</Selo>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Painel>
+      ) : (
+        <Vazio icone={UsersRound} titulo="Ninguém por aqui">
+          <p>Família, amigos e quem presta serviços. Só o nome é obrigatório.</p>
+        </Vazio>
+      )}
+      {criando && (
+        <Folha titulo="Nova pessoa" aoFechar={() => setCriando(false)}>
+          <FormRegistro<Pessoa>
+            rota="pessoas"
+            campos={camposPessoa}
+            inicial={novaPessoa()}
+            aoSalvar={(p) => navegar(`/pessoas/${p.id}`)}
+          />
+        </Folha>
+      )}
+    </>
+  );
+}
+
+export function PaginaPessoa() {
+  const { id } = useParams();
+  const navegar = useNavigate();
+  const [editando, setEditando] = useState(false);
+  const consulta = useQuery<Pessoa>({ queryKey: ["pessoas", id] });
+  if (!consulta.data) return <Carregando consulta={consulta} />;
+  const p = consulta.data;
+  const contato = p.telefone || p.email || aniversario(p) || p.como_conheci;
+  return (
+    <>
+      <Cabecalho
+        titulo={p.nome}
+        sub={[p.apelido, VINCULOS[p.vinculo]].filter(Boolean).join(", ")}
+        voltar={["/pessoas", "Pessoas"]}
+        icone={<Avatar nome={p.nome} grande />}
+      >
+        <button onClick={() => setEditando(true)}>
+          <Pencil aria-hidden="true" />
+          Editar
+        </button>
+      </Cabecalho>
+      <div className="colunas">
+        <VividoCom filtro={`pessoa=${p.id}`} titulo="Vivido juntos" vazio="Nenhuma recordação com esta pessoa" />
+        <div className="pilha">
+          <Painel titulo="Informações">
+            <div className="recheio">
+              {contato ? (
+                <Fatos
+                  itens={[
+                    [
+                      "Aniversário",
+                      aniversario(p) && (
+                        <>
+                          <Cake aria-hidden="true" style={{ width: 14, verticalAlign: -4 }} />{" "}
+                          {aniversario(p)}
+                          {p.aniversario_ano && ` de ${p.aniversario_ano}`}
+                        </>
+                      ),
+                    ],
+                    [
+                      "Telefone",
+                      p.telefone && (
+                        <a href={`tel:${p.telefone.replace(/[^\d+]/g, "")}`}>
+                          <Phone aria-hidden="true" style={{ width: 14, verticalAlign: -4 }} /> {p.telefone}
+                        </a>
+                      ),
+                    ],
+                    [
+                      "E-mail",
+                      p.email && (
+                        <a href={`mailto:${p.email}`}>
+                          <Mail aria-hidden="true" style={{ width: 14, verticalAlign: -4 }} /> {p.email}
+                        </a>
+                      ),
+                    ],
+                    ["Conheci", p.como_conheci],
+                  ]}
+                />
+              ) : (
+                <p className="apoio">Só o nome por enquanto. Edite para completar.</p>
+              )}
+            </div>
+          </Painel>
+          {p.observacoes && (
+            <Painel titulo="Observações">
+              <div className="recheio markdown">
+                <Markdown>{p.observacoes}</Markdown>
+              </div>
+            </Painel>
+          )}
         </div>
-        <fieldset>
-          <legend>Aniversário (o ano é opcional)</legend>
-          <div className="linha">
-            <input
-              type="number"
-              inputMode="numeric"
-              className="curto"
-              aria-label="Dia"
-              placeholder="Dia"
-              min={1}
-              max={31}
-              value={dados.aniversario_dia ?? ""}
-              onChange={(e) => mudar({ aniversario_dia: numero(e.target.value) })}
-            />
-            <select
-              aria-label="Mês"
-              value={dados.aniversario_mes ?? ""}
-              onChange={(e) => mudar({ aniversario_mes: numero(e.target.value) })}
-            >
-              <option value="">Mês</option>
-              {MESES.map((mes, i) => (
-                <option key={mes} value={i + 1}>
-                  {mes}
-                </option>
-              ))}
-            </select>
-            <input
-              type="number"
-              inputMode="numeric"
-              className="curto"
-              aria-label="Ano"
-              placeholder="Ano"
-              min={1900}
-              max={2200}
-              value={dados.aniversario_ano ?? ""}
-              onChange={(e) => mudar({ aniversario_ano: numero(e.target.value) })}
-            />
-          </div>
-        </fieldset>
-        <div className="dupla">
-          <Campo rotulo="Telefone">
-            <input
-              type="tel"
-              maxLength={40}
-              value={dados.telefone}
-              onChange={(e) => mudar({ telefone: e.target.value })}
-            />
-          </Campo>
-          <Campo rotulo="E-mail">
-            <input
-              type="email"
-              value={dados.email}
-              onChange={(e) => mudar({ email: e.target.value })}
-            />
-          </Campo>
-        </div>
-        <Campo rotulo="Como conheci">
-          <textarea
-            rows={2}
-            value={dados.como_conheci}
-            onChange={(e) => mudar({ como_conheci: e.target.value })}
+      </div>
+      {editando && (
+        <Folha titulo="Editar pessoa" aoFechar={() => setEditando(false)}>
+          <FormRegistro
+            rota="pessoas"
+            id={p.id}
+            campos={camposPessoa}
+            inicial={p}
+            aoSalvar={() => setEditando(false)}
+            aoExcluir={() => navegar("/pessoas", { replace: true })}
           />
-        </Campo>
-        <Campo rotulo="Observações">
-          <textarea
-            rows={5}
-            value={dados.observacoes}
-            onChange={(e) => mudar({ observacoes: e.target.value })}
-          />
-        </Campo>
-        <label className="caixa">
-          <input
-            type="checkbox"
-            checked={dados.ocultar_no_painel}
-            onChange={(e) => mudar({ ocultar_no_painel: e.target.checked })}
-          />
-          Não mostrar na tela Hoje
-        </label>
-      </>
-    )}
-  </PaginaCadastro>
-);
+        </Folha>
+      )}
+    </>
+  );
+}

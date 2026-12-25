@@ -1,13 +1,65 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  Bike,
+  ChevronLeft,
+  ChevronRight,
+  Dumbbell,
+  Footprints,
+  HeartPulse,
+  type LucideIcon,
+  RotateCw,
+  Utensils,
+} from "lucide-react";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 
+import { AbasSaude } from "../componentes/Abas";
 import { Carregando, Folha } from "../componentes/base";
 import { useEnviar } from "../componentes/enviar";
 import { FormRegistro } from "../componentes/FormRegistro";
-import { dataCurta, dataLonga, duracao, hora, isoEm, numero, segundaDe } from "../formato";
+import { Azulejo, BotaoIcone, Cabecalho, Numeros, Painel, Partes, Vazio } from "../componentes/ui";
+import {
+  dataCurta,
+  dataLonga,
+  duracao,
+  hora,
+  isoEm,
+  numero,
+  partesDaData,
+  plural,
+  segundaDe,
+  semAcento,
+} from "../formato";
 import { camposAtividade, camposRefeicao, REFEICOES } from "../modulos/saude";
 import type { Atividade, Refeicao } from "../tipos";
+
+function iconeDaModalidade(modalidade: string): LucideIcon {
+  const m = semAcento(modalidade);
+  if (/corrida|caminhada|trilha/.test(m)) return Footprints;
+  if (/bici|pedal/.test(m)) return Bike;
+  return /muscula|treino/.test(m) ? Dumbbell : HeartPulse;
+}
+
+function Barras({ dias }: { dias: { dia: string; minutos: number }[] }) {
+  const maior = Math.max(1, ...dias.map((d) => d.minutos));
+  return (
+    <ul className="barras mod-saude">
+      {dias.map(({ dia, minutos }) => (
+        <li key={dia} title={`${dataLonga(dia)}: ${duracao(minutos)}`}>
+          <div>
+            {minutos > 0 && (
+              <>
+                {minutos}
+                <i style={{ height: `${(minutos / maior) * 78}%` }} />
+              </>
+            )}
+          </div>
+          {partesDaData(dia).semana}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Saude() {
   const [params, setParams] = useSearchParams();
@@ -33,119 +85,118 @@ export function Saude() {
   if (!refeicoes.data) return <Carregando consulta={refeicoes} />;
   if (!atividades.data) return <Carregando consulta={atividades} />;
 
-  const minutos = atividades.data.reduce((s, a) => s + a.duracao_min, 0);
+  const soma = (lista: Atividade[]) => lista.reduce((s, a) => s + a.duracao_min, 0);
   const km = atividades.data.reduce((s, a) => s + Number(a.distancia_km ?? 0), 0);
-  const dias = Array.from({ length: 7 }, (_, i) => isoEm(i, inicio))
-    .map((dia) => ({
+  const semana = Array.from({ length: 7 }, (_, i) => isoEm(i, inicio)).map((dia) => {
+    const doDia = atividades.data.filter((a) => a.data_hora.startsWith(dia));
+    return {
       dia,
-      refeicoes: refeicoes.data.filter((r) => r.data_hora.startsWith(dia)).reverse(),
-      atividades: atividades.data.filter((a) => a.data_hora.startsWith(dia)).reverse(),
-    }))
-    .filter((d) => d.refeicoes.length + d.atividades.length > 0)
-    .reverse();
+      minutos: soma(doDia),
+      registros: [
+        ...doDia.map((a) => ({ momento: a.data_hora, atividade: a, refeicao: null })),
+        ...refeicoes.data
+          .filter((r) => r.data_hora.startsWith(dia))
+          .map((r) => ({ momento: r.data_hora, atividade: null, refeicao: r })),
+      ].sort((a, b) => b.momento.localeCompare(a.momento)),
+    };
+  });
+  const comRegistro = semana.filter((d) => d.registros.length > 0).reverse();
   const irPara = (passo: number) => setParams({ dia: isoEm(passo, inicio) }, { replace: true });
 
   return (
     <>
-      <header className="topo">
-        <h1>Saúde</h1>
-        <Link to="/saude/medico" className="botao">
-          Acompanhamento médico
-        </Link>
-      </header>
-
-      {favoritas.length > 0 && (
-        <section>
-          <h2>Repetir agora</h2>
-          <div className="linha">
-            {favoritas.map((f) => (
-              <button
-                key={f.id}
-                disabled={enviando}
-                onClick={() =>
-                  enviar({ rota: `refeicoes/${f.id}/repetir`, aviso: `“${f.descricao}” registrada.` })
-                }
-              >
-                {f.descricao}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section>
-        <header className="topo">
-          <h2>
-            {dataCurta(inicio)} a {dataCurta(fim)}
-          </h2>
-          <span className="linha">
-            <button aria-label="Semana anterior" onClick={() => irPara(-7)}>
-              ‹
-            </button>
-            <button aria-label="Próxima semana" disabled={fim >= hoje} onClick={() => irPara(7)}>
-              ›
-            </button>
-          </span>
-        </header>
-        <dl className="fatos">
-          <div>
-            <dt>Refeições</dt>
-            <dd>{refeicoes.data.length}</dd>
-          </div>
-          <div>
-            <dt>Atividades</dt>
-            <dd>{atividades.data.length}</dd>
-          </div>
-          <div>
-            <dt>Tempo ativo</dt>
-            <dd>{duracao(minutos)}</dd>
-          </div>
-          {km > 0 && (
-            <div>
-              <dt>Distância</dt>
-              <dd>{numero(km.toFixed(2))} km</dd>
-            </div>
+      <Cabecalho titulo="Saúde" sub={`Semana de ${dataCurta(inicio)} a ${dataCurta(fim)}`}>
+        <button disabled={inicio === segundaDe(hoje)} onClick={() => setParams({}, { replace: true })}>
+          Esta semana
+        </button>
+        <BotaoIcone icone={ChevronLeft} rotulo="Semana anterior" onClick={() => irPara(-7)} />
+        <BotaoIcone icone={ChevronRight} rotulo="Próxima semana" disabled={fim >= hoje} onClick={() => irPara(7)} />
+      </Cabecalho>
+      <AbasSaude />
+      <Numeros
+        itens={[
+          ["Refeições", refeicoes.data.length],
+          ["Atividades", atividades.data.length],
+          ["Tempo ativo", duracao(soma(atividades.data))],
+          ["Distância", `${numero(km.toFixed(1))} km`],
+        ]}
+      />
+      <div className="colunas">
+        <div className="pilha">
+          {comRegistro.length === 0 && (
+            <Painel>
+              <Vazio icone={Utensils} titulo="Nenhum registro nesta semana">
+                <p>Use Registrar para anotar uma refeição ou uma atividade.</p>
+              </Vazio>
+            </Painel>
           )}
-        </dl>
-      </section>
-
-      {dias.length === 0 && (
-        <p className="vazio">Nenhum registro nesta semana. Toque em + para anotar uma refeição ou atividade.</p>
-      )}
-      {dias.map((d) => (
-        <section key={d.dia}>
-          <h2 className="frase">{dataLonga(d.dia)}</h2>
-          <ul className="simples">
-            {d.atividades.map((a) => (
-              <li key={a.id}>
-                <button className="abrir" onClick={() => setAtividade(a)}>
-                  {a.modalidade}
-                  <small className="bloco">
-                    {[
-                      duracao(a.duracao_min),
-                      a.distancia_km && `${numero(a.distancia_km)} km`,
-                      a.series.length > 0 && `${a.series.length} séries`,
-                      a.esforco && `esforço ${a.esforco} de 5`,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </small>
-                </button>
-                <small>{hora(a.data_hora)}</small>
-              </li>
-            ))}
-            {d.refeicoes.map((r) => (
-              <li key={r.id}>
-                <button className="abrir" onClick={() => setRefeicao(r)}>
-                  {r.descricao}
-                  <small className="bloco">{REFEICOES[r.tipo]}</small>
-                </button>
-                <small>{hora(r.data_hora)}</small>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+          {comRegistro.map((d) => (
+            <Painel key={d.dia} titulo={dataLonga(d.dia)}>
+              <ul className="itens">
+                {d.registros.map(({ momento, atividade: a, refeicao: r }) =>
+                  a ? (
+                    <li key={a.id}>
+                      <Azulejo modulo="saude" icone={iconeDaModalidade(a.modalidade)} />
+                      <button className="corpo" onClick={() => setAtividade(a)}>
+                        {a.modalidade}
+                        <Partes
+                          itens={[
+                            duracao(a.duracao_min),
+                            a.distancia_km && `${numero(a.distancia_km)} km`,
+                            a.series.length > 0 && plural(a.series.length, "série", "séries"),
+                            a.esforco && `esforço ${a.esforco} de 5`,
+                          ]}
+                        />
+                      </button>
+                      <span className="lado passa">{hora(momento)}</span>
+                    </li>
+                  ) : (
+                    <li key={r!.id}>
+                      <Azulejo modulo="saude" icone={Utensils} />
+                      <button className="corpo" onClick={() => setRefeicao(r)}>
+                        {r!.descricao}
+                        <small>{REFEICOES[r!.tipo]}</small>
+                      </button>
+                      <span className="lado passa">{hora(momento)}</span>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </Painel>
+          ))}
+        </div>
+        <div className="pilha">
+          <Painel titulo="Minutos ativos por dia">
+            <div className="recheio">
+              <Barras dias={semana} />
+            </div>
+          </Painel>
+          {favoritas.length > 0 && (
+            <Painel titulo="Repetir refeição">
+              <ul className="itens">
+                {favoritas.map((f) => (
+                  <li key={f.id}>
+                    <button
+                      className="corpo"
+                      disabled={enviando}
+                      aria-label={`Repetir ${f.descricao}`}
+                      onClick={() =>
+                        enviar({ rota: `refeicoes/${f.id}/repetir`, aviso: `“${f.descricao}” registrada.` })
+                      }
+                    >
+                      {f.descricao}
+                      <small>{REFEICOES[f.tipo]}</small>
+                    </button>
+                    <span className="lado passa">
+                      <RotateCw aria-hidden="true" />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Painel>
+          )}
+        </div>
+      </div>
 
       {refeicao && (
         <Folha titulo="Refeição" aoFechar={() => setRefeicao(null)}>

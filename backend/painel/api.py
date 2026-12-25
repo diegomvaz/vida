@@ -1,6 +1,4 @@
-import calendar
-import re
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django.utils import timezone
 from rest_framework import serializers
@@ -8,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from estudos.models import Avaliacao, Sessao
+from nucleo.api import data_valida
 from nucleo.busca import rota_de
 from nucleo.models import Pessoa
 from recordacoes.models import Recordacao
@@ -18,6 +17,7 @@ from tarefas.repeticao import dia_do_mes
 
 DIAS_DE_ANIVERSARIOS = 7
 DIAS_DE_COMPROMISSOS = 14
+MAXIMO_DA_AGENDA = timedelta(days=62)
 
 
 def aniversarios(de, ate):
@@ -132,11 +132,10 @@ class Hoje(APIView):
 
 class Agenda(APIView):
     def get(self, request):
-        achado = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", request.query_params.get("mes", ""))
-        if not achado or not 1900 <= int(achado[1]) <= 2200:
-            raise serializers.ValidationError({"detail": "Mês inválido."})
-        ano, mes = int(achado[1]), int(achado[2])
-        de, ate = date(ano, mes, 1), date(ano, mes, calendar.monthrange(ano, mes)[1])
+        de = data_valida(request.query_params.get("de"))
+        ate = data_valida(request.query_params.get("ate"))
+        if not timedelta(0) <= ate - de <= MAXIMO_DA_AGENDA:
+            raise serializers.ValidationError({"detail": "Período inválido."})
         tarefas = Tarefa.objects.filter(situacao="ativa", proximo_prazo__range=(de, ate))
         eventos = compromissos(de, ate, so_pendentes=False)
         eventos += [

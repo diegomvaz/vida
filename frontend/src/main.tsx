@@ -1,4 +1,4 @@
-import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/geist";
 import "./estilo.css";
 
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -8,12 +8,18 @@ import { BrowserRouter } from "react-router";
 
 import { consultas } from "./api";
 import { App } from "./App";
+import { Protecao } from "./componentes/Protecao";
+import { aplicarTema, lerTema } from "./tema";
+
+aplicarTema(lerTema());
 
 createRoot(document.getElementById("raiz")!).render(
   <StrictMode>
     <QueryClientProvider client={consultas}>
       <BrowserRouter>
-        <App />
+        <Protecao>
+          <App />
+        </Protecao>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

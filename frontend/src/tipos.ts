@@ -161,7 +161,6 @@ export type Recordacao = {
   locais: string[];
   pessoas: string[];
   relato: string;
-  nota: number | null;
   detalhes: Record<string, string>;
   parte_de: string | null;
   parte_de_titulo: string | null;

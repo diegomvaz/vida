@@ -159,6 +159,12 @@ class ApiTest(TestCase):
         self.client.delete(f"/api/pessoas/{ana.pk}")
         self.assertIsNone(self.client.get(rota).data[0]["profissional_nome"])
 
+    def test_lista_em_ordem_de_prazo_com_sem_prazo_no_fim(self):
+        for titulo, prazo in (("c", None), ("b", "2027-02-01"), ("a", "2027-03-01"), ("d", "2027-01-01")):
+            self.criar(titulo=titulo, proximo_prazo=prazo)
+        titulos = [t["titulo"] for t in self.client.get("/api/tarefas").data]
+        self.assertEqual(titulos, ["d", "b", "a", "c"])
+
     def test_hoje(self):
         self.criar(titulo="Atrasada", proximo_prazo="2027-01-10")
         self.criar(titulo="Do dia", proximo_prazo="2027-01-19")

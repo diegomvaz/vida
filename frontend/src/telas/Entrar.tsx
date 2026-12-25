@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 
 import { api, consultas } from "../api";
 import { Campo, Erro } from "../componentes/base";
+import { Marca } from "../componentes/ui";
 
 type Resposta = {
   etapa: "codigo" | "configurar" | "pronto";
@@ -36,11 +37,14 @@ export function Entrar() {
   if (passo?.codigos_reserva)
     return (
       <main className="entrada">
-        <h1>Guarde estes códigos</h1>
-        <p>
-          Cada um substitui o autenticador uma única vez, caso você perca o celular. Eles não serão
-          mostrados de novo.
-        </p>
+        <div>
+        <div className="topo-entrada">
+          <h1>Guarde estes códigos</h1>
+          <p className="apoio">
+            Cada um substitui o autenticador uma única vez, caso você perca o celular. Eles não serão
+            mostrados de novo.
+          </p>
+        </div>
         <ul className="codigos">
           {passo.codigos_reserva.map((c) => (
             <li key={c}>{c}</li>
@@ -49,20 +53,28 @@ export function Entrar() {
         <button className="principal" onClick={liberar}>
           Já guardei
         </button>
+        </div>
       </main>
     );
 
   const pedeCodigo = passo?.etapa === "codigo" || passo?.etapa === "configurar";
   return (
     <main className="entrada">
-      <h1>Vida</h1>
+      <div>
+      <div className="topo-entrada">
+        <Marca />
+        <h1>{pedeCodigo ? "Confirme que é você" : "Entre no Vida"}</h1>
+        <p className="apoio">
+          {passo?.etapa === "configurar"
+            ? "Leia o código com um aplicativo autenticador e digite os seis números que ele mostrar."
+            : pedeCodigo
+              ? "Abra seu aplicativo autenticador."
+              : "Tarefas, saúde, recordações e estudos em um lugar só seu."}
+        </p>
+      </div>
       <form onSubmit={enviar}>
         {passo?.etapa === "configurar" && passo.uri && (
           <>
-            <p>
-              Leia o código com um aplicativo autenticador e digite abaixo os seis números que ele
-              mostrar.
-            </p>
             <div className="qr">
               <QRCodeSVG value={passo.uri} size={184} marginSize={2} />
             </div>
@@ -126,6 +138,7 @@ export function Entrar() {
           </button>
         )}
       </form>
+      </div>
     </main>
   );
 }

@@ -1,20 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
+import { BookHeart } from "lucide-react";
 
-import { dataAproximada } from "../formato";
 import type { Recordacao } from "../tipos";
+import { Carregando } from "./base";
 import { ListaRecordacoes } from "./ListaRecordacoes";
+import { Painel, Vazio } from "./ui";
+
+export const useVividoCom = (filtro: string) =>
+  useQuery<Recordacao[]>({ queryKey: [`recordacoes?${filtro}`] });
 
 /** Recordações de uma pessoa ou de um local, na página dela. */
-export function VividoCom(props: { filtro: string; titulo: string; ultima?: boolean }) {
-  const { data } = useQuery<Recordacao[]>({ queryKey: [`recordacoes?${props.filtro}`] });
-  if (!data?.length) return null;
+export function VividoCom(props: { filtro: string; titulo: string; vazio: string }) {
+  const consulta = useVividoCom(props.filtro);
+  if (!consulta.data) return <Carregando consulta={consulta} />;
+  const recordacoes = consulta.data;
   return (
-    <section className="grupo">
-      <h2>{props.titulo}</h2>
-      {props.ultima && (
-        <small>Última visita: {dataAproximada(data[0].inicio, data[0].inicio_precisao)}</small>
+    <Painel titulo={props.titulo} total={recordacoes.length}>
+      {recordacoes.length ? (
+        <ListaRecordacoes recordacoes={recordacoes} comAno />
+      ) : (
+        <Vazio icone={BookHeart} titulo={props.vazio} />
       )}
-      <ListaRecordacoes recordacoes={data} />
-    </section>
+    </Painel>
   );
 }

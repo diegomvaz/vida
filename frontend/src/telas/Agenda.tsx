@@ -1,79 +1,95 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSearchParams } from "react-router";
 
 import { Carregando } from "../componentes/base";
-import { ListaEventos } from "../componentes/ListaEventos";
-import { dataLonga, isoEm, MESES, segundaDe, SEMANA } from "../formato";
+import { ListaEventos, moduloDoEvento, modulosDoDia, Pontos } from "../componentes/ListaEventos";
+import { BotaoIcone, Cabecalho, Painel, Vazio } from "../componentes/ui";
+import { dataLonga, isoEm, MESES, plural, segundaDe, SEMANA } from "../formato";
 import type { Evento } from "../tipos";
+
+const POR_DIA = 3;
 
 export function Agenda() {
   const [params, setParams] = useSearchParams();
   const hoje = isoEm(0);
-  const mes = /^\d{4}-\d{2}$/.test(params.get("mes") ?? "") ? params.get("mes")! : hoje.slice(0, 7);
-  const dia = params.get("dia");
+  const pedido = params.get("dia") ?? "";
+  const dia = /^\d{4}-\d{2}-\d{2}$/.test(pedido) ? pedido : hoje;
+  const mes = dia.slice(0, 7);
+  const [ano, numeroMes] = mes.split("-").map(Number);
+
+  const primeiro = segundaDe(`${mes}-01`);
+  const dias = Array.from({ length: 42 }, (_, i) => isoEm(i, primeiro));
+  if (dias[35].slice(0, 7) !== mes) dias.length = 35;
   const consulta = useQuery<Evento[]>({
-    queryKey: [`agenda?mes=${mes}`],
+    queryKey: [`agenda?de=${dias[0]}&ate=${dias.at(-1)}`],
     placeholderData: keepPreviousData,
   });
   if (!consulta.data) return <Carregando consulta={consulta} />;
 
-  const [ano, numeroMes] = mes.split("-").map(Number);
-  const irPara = (passo: number) => {
+  const ir = (d: string) => setParams({ dia: d }, { replace: true });
+  const mudarMes = (passo: number) => {
     const total = ano * 12 + numeroMes - 1 + passo;
     const novo = `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
-    setParams({ mes: novo }, { replace: true });
+    ir(novo === hoje.slice(0, 7) ? hoje : `${novo}-01`);
   };
-  const primeiro = segundaDe(`${mes}-01`);
-  const dias = Array.from({ length: 42 }, (_, i) => isoEm(i, primeiro));
-  if (dias[35].slice(0, 7) !== mes) dias.length = 35;
-  if (dias[28].slice(0, 7) !== mes) dias.length = 28;
-  const visiveis = dia ? consulta.data.filter((e) => e.data === dia) : consulta.data;
+  const doDia = consulta.data.filter((e) => e.data === dia);
+  const adiante = consulta.data.filter((e) => e.data > dia).slice(0, 5);
 
   return (
     <>
-      <header className="topo">
-        <h1>
-          {MESES[numeroMes - 1]} de {ano}
-        </h1>
-        <span className="linha">
-          <button aria-label="Mês anterior" onClick={() => irPara(-1)}>
-            ‹
-          </button>
-          <button aria-label="Próximo mês" onClick={() => irPara(1)}>
-            ›
-          </button>
-        </span>
-      </header>
-      <div className="calendario">
-        {SEMANA.map((s) => (
-          <small key={s}>{s}</small>
-        ))}
-        {dias.map((d) => {
-          const quantos = consulta.data.filter((e) => e.data === d).length;
-          return d.slice(0, 7) !== mes ? (
-            <span key={d} />
-          ) : (
-            <button
-              key={d}
-              className={d === hoje ? "hoje" : undefined}
-              aria-pressed={d === dia}
-              aria-label={`${dataLonga(d)}, ${quantos === 1 ? "1 item" : `${quantos} itens`}`}
-              onClick={() => setParams(d === dia ? { mes } : { mes, dia: d }, { replace: true })}
-            >
-              {Number(d.slice(8))}
-              <i>{"•".repeat(Math.min(3, quantos))}</i>
-            </button>
-          );
-        })}
+      <Cabecalho titulo={`${MESES[numeroMes - 1]} de ${ano}`}>
+        <button onClick={() => ir(hoje)}>Hoje</button>
+        <BotaoIcone icone={ChevronLeft} rotulo="Mês anterior" onClick={() => mudarMes(-1)} />
+        <BotaoIcone icone={ChevronRight} rotulo="Próximo mês" onClick={() => mudarMes(1)} />
+      </Cabecalho>
+      <div className="colunas">
+        <div className="mes">
+          {SEMANA.map((s) => (
+            <small key={s}>{s}</small>
+          ))}
+          {dias.map((d) => {
+            const eventos = consulta.data.filter((e) => e.data === d);
+            // Com um a mais, mostrar “+1” ocuparia o mesmo espaço do próprio item.
+            const visiveis = eventos.length === POR_DIA + 1 ? eventos : eventos.slice(0, POR_DIA);
+            return (
+              <button
+                key={d}
+                className={`${d === hoje ? "hoje" : ""}${d.slice(0, 7) !== mes ? " fora" : ""}`}
+                aria-pressed={d === dia}
+                aria-label={`${dataLonga(d)}, ${plural(eventos.length, "item", "itens")}`}
+                onClick={() => ir(d)}
+              >
+                <b>{Number(d.slice(8))}</b>
+                <Pontos modulos={modulosDoDia(eventos, d)} />
+                {visiveis.map((e) => (
+                  <span key={e.tipo + e.id} className={`evento mod-${moduloDoEvento(e)}`} title={e.titulo}>
+                    {e.hora && `${e.hora} `}
+                    {e.titulo}
+                  </span>
+                ))}
+                {eventos.length > visiveis.length && (
+                  <span className="mais-eventos">mais {eventos.length - visiveis.length}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="pilha">
+          <Painel titulo={dataLonga(dia)}>
+            {doDia.length ? (
+              <ListaEventos eventos={doDia} semQuando />
+            ) : (
+              <Vazio icone={CalendarDays} titulo="Nada marcado neste dia" />
+            )}
+          </Painel>
+          {adiante.length > 0 && (
+            <Painel titulo="Em seguida">
+              <ListaEventos eventos={adiante} />
+            </Painel>
+          )}
+        </div>
       </div>
-      <section>
-        <h2>{dia ? dataLonga(dia) : "O mês todo"}</h2>
-        {visiveis.length ? (
-          <ListaEventos eventos={visiveis} />
-        ) : (
-          <p className="vazio">Nada marcado {dia ? "neste dia" : "neste mês"}.</p>
-        )}
-      </section>
     </>
   );
 }

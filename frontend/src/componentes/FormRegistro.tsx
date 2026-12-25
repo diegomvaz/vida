@@ -3,7 +3,7 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } fr
 
 import { api, atualizarDados, consultas } from "../api";
 import { BotaoExcluir, Campo, Erro, useAviso } from "./base";
-import { mesmoNome } from "./SeletorPessoa";
+import { mesmoNome } from "../formato";
 
 // Os formulários são descritos por dados e servem a todos os módulos.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,9 +24,9 @@ export type CampoDef = Comum &
     | { tipo?: "texto" | "url"; maximo?: number; sugestoes?: string[]; mapa?: Record<string, string> }
     | { tipo: "longo"; linhas?: number }
     | { tipo: "numero"; min?: number; max?: number; passo?: number | "any" }
-    | { tipo: "data" | "datahora" | "caixa" | "nota" }
+    | { tipo: "data" | "datahora" | "caixa" | "escala" }
     | { tipo: "opcoes"; opcoes: Record<string, string> }
-    | { tipo: "ref" | "refs"; rota: string; criar?: boolean; exceto?: string }
+    | { tipo: "ref" | "refs"; rota: string; criar?: boolean; exceto?: string; criarCom?: Dados }
     | { tipo: "livre"; chaves?: string[]; render: (dados: Dados, mudar: Mudar) => ReactNode }
   );
 
@@ -34,17 +34,17 @@ type Item = { id: string; nome?: string; titulo?: string };
 type Referencia = string | { novo: string };
 const rotuloDe = (i: Item) => i.nome ?? i.titulo ?? "";
 
-async function idPorNome(rota: string, nome: string): Promise<string> {
+async function idPorNome(rota: string, nome: string, criarCom: Dados = {}): Promise<string> {
   const itens = await consultas.fetchQuery<Item[]>({ queryKey: [rota], staleTime: 0 });
   const existente = itens.find((i) => mesmoNome(rotuloDe(i), nome));
   if (existente) return existente.id;
-  const dados: Dados = { nome: nome.trim() };
-  if (rota === "profissionais") dados.pessoa = await idPorNome("pessoas", nome);
+  const dados: Dados = { ...criarCom, nome: nome.trim() };
+  if (rota === "profissionais") dados.pessoa = await idPorNome("pessoas", nome, { vinculo: "profissional" });
   return (await api<Item>(rota, "POST", dados)).id;
 }
 
-const resolver = (rota: string, r: Referencia | null) =>
-  r && typeof r === "object" ? idPorNome(rota, r.novo) : r;
+const resolver = (campo: CampoRef, r: Referencia | null) =>
+  r && typeof r === "object" ? idPorNome(campo.rota, r.novo, campo.criarCom) : r;
 
 export function FormRegistro<T extends { id: string }>(props: {
   rota: string;
@@ -75,10 +75,10 @@ export function FormRegistro<T extends { id: string }>(props: {
       const envio: Dados = {};
       for (const chave of chaves) if (dados[chave] !== undefined) envio[chave] = dados[chave];
       for (const c of campos) {
-        if (c.tipo === "ref") envio[c.nome] = await resolver(c.rota, dados[c.nome] ?? null);
+        if (c.tipo === "ref") envio[c.nome] = await resolver(c, dados[c.nome] ?? null);
         if (c.tipo === "refs") {
           const ids: (string | null)[] = [];
-          for (const r of dados[c.nome] ?? []) ids.push(await resolver(c.rota, r));
+          for (const r of dados[c.nome] ?? []) ids.push(await resolver(c, r));
           envio[c.nome] = [...new Set(ids)];
         }
       }
@@ -122,7 +122,7 @@ export function FormRegistro<T extends { id: string }>(props: {
           ))}
       </div>
       <Erro>{salvar.error?.message ?? excluir.error?.message}</Erro>
-      <div className="linha">
+      <div className="form-acoes">
         <button className="principal" disabled={salvar.isPending || excluir.isPending}>
           {props.botao ?? "Salvar"}
         </button>
@@ -148,7 +148,7 @@ function Entrada({ campo: c, dados, mudar }: { campo: CampoDef; dados: Dados; mu
           {c.rotulo}
         </label>
       );
-    case "nota":
+    case "escala":
       return (
         <fieldset>
           <legend>{c.rotulo}</legend>

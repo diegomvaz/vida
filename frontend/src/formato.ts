@@ -90,8 +90,23 @@ export function dataAproximada(iso: string, precisao: Precisao): string {
   return paraData(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 }
 
+export const mesmoNome = (a: string, b: string) =>
+  a.trim().toLocaleLowerCase("pt-BR") === b.trim().toLocaleLowerCase("pt-BR");
+
 export const semAcento = (texto: string) =>
   texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/** Partes curtas para o bloco de data das listas. */
+export function partesDaData(iso: string) {
+  const d = paraData(iso);
+  return {
+    dia: String(d.getDate()),
+    mes: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
+    semana: SEMANA[(d.getDay() + 6) % 7],
+  };
+}
+
+export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 const lista = (itens: (string | number)[]) =>
   itens.length < 2 ? itens.join("") : `${itens.slice(0, -1).join(", ")} e ${itens.at(-1)}`;

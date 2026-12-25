@@ -1,3 +1,4 @@
+import { Square, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { CampoDef } from "../componentes/FormRegistro";
@@ -243,6 +244,7 @@ export function Cronometro({ aoParar }: { aoParar: (minutos: number) => void }) 
   if (!inicio)
     return (
       <button type="button" onClick={() => mudar(Date.now())}>
+        <Timer aria-hidden="true" />
         Iniciar cronômetro
       </button>
     );
@@ -255,6 +257,7 @@ export function Cronometro({ aoParar }: { aoParar: (minutos: number) => void }) 
         aoParar(Math.min(1440, Math.max(1, minutos)));
       }}
     >
+      <Square aria-hidden="true" />
       Parar cronômetro ({duracao(minutos)})
     </button>
   );

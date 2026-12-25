@@ -1,34 +1,64 @@
+import {
+  BookHeart,
+  CalendarHeart,
+  Footprints,
+  Frame,
+  type LucideIcon,
+  Music,
+  Plane,
+  Users,
+} from "lucide-react";
 import { Link } from "react-router";
 
-import { dataAproximada } from "../formato";
 import { nomeTipo } from "../modulos/recordacoes";
 import type { Recordacao } from "../tipos";
+import { useNomes } from "./nomes";
+import { Avatares, DataBloco, Partes } from "./ui";
 
-export const Nota = ({ valor }: { valor: number | null }) =>
-  valor ? <span aria-label={`Nota ${valor} de 5`}>{"★".repeat(valor)}</span> : null;
+const ICONES_TIPO: Record<string, LucideIcon> = {
+  show: Music,
+  exposicao: Frame,
+  evento: CalendarHeart,
+  viagem: Plane,
+  passeio: Footprints,
+  encontro: Users,
+};
+export const iconeDoTipo = (tipo: string) => ICONES_TIPO[tipo] ?? BookHeart;
 
-export function ListaRecordacoes(props: {
-  recordacoes: Recordacao[];
-  resumo?: (r: Recordacao) => string;
-}) {
+const textoPuro = (markdown: string) => markdown.replace(/[*_#>`]/g, "").replace(/\s+/g, " ");
+
+export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recordacao[]; comAno?: boolean }) {
+  const { nomes } = useNomes();
   return (
-    <ul className="simples">
-      {props.recordacoes.map((r) => (
-        <li key={r.id}>
-          <Link to={`/recordacoes/${r.id}`}>
-            {r.titulo}
-            <small className="bloco">
-              {[nomeTipo(r.tipo), props.resumo?.(r)].filter(Boolean).join(", ")}
-            </small>
-          </Link>
-          <small>
-            {dataAproximada(r.inicio, r.inicio_precisao)}
-            <span className="bloco">
-              <Nota valor={r.nota} />
+    <ul className="itens">
+      {recordacoes.map((r) => {
+        const Icone = iconeDoTipo(r.tipo);
+        return (
+          <li key={r.id}>
+            <DataBloco iso={r.inicio} precisao={r.inicio_precisao} modulo="recordacoes" />
+            <Link to={`/recordacoes/${r.id}`} className="corpo">
+              {r.titulo}
+              {r.relato && <span className="trecho">{textoPuro(r.relato)}</span>}
+              <Partes
+                itens={[
+                  <span key="t" className="mod-recordacoes">
+                    <Icone
+                      aria-hidden="true"
+                      style={{ width: 13, height: 13, verticalAlign: -2, color: "var(--c)" }}
+                    />{" "}
+                    {nomeTipo(r.tipo)}
+                  </span>,
+                  comAno && r.inicio_precisao !== "ano" && r.inicio.slice(0, 4),
+                  nomes(r.locais).join(", "),
+                ]}
+              />
+            </Link>
+            <span className="lado passa">
+              <Avatares nomes={nomes(r.pessoas)} />
             </span>
-          </small>
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -1,35 +1,39 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { CalendarDays, Ellipsis, ListChecks, LogOut, Monitor, Moon, Plus, Search, Sun } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router";
 
+import { api, consultas } from "./api";
 import { AvisoProvedor, Carregando } from "./componentes/base";
+import { PaginaBusca, Paleta } from "./componentes/Busca";
+import { Protecao } from "./componentes/Protecao";
 import { Registrar } from "./componentes/Registrar";
+import { Azulejo, BotaoIcone, Cabecalho, Marca, moduloDaRota, Painel, Vazio } from "./componentes/ui";
+import { NAVEGACAO } from "./navegacao";
 import { Agenda } from "./telas/Agenda";
-import { Busca } from "./telas/Busca";
 import { DetalheTarefa } from "./telas/DetalheTarefa";
 import { Entrar } from "./telas/Entrar";
 import { Estudos, PaginaCurso } from "./telas/Estudos";
 import { Hoje } from "./telas/Hoje";
 import { ListaLocais, PaginaLocal } from "./telas/Locais";
-import { Medico, PaginaConsulta, PaginaExame } from "./telas/Medico";
+import {
+  Consultas,
+  Exames,
+  PaginaConsulta,
+  PaginaExame,
+  Profissionais,
+  Resultados,
+} from "./telas/Medico";
 import { ListaPessoas, PaginaPessoa } from "./telas/Pessoas";
 import { PaginaMapa, PaginaRecordacao, Recordacoes } from "./telas/Recordacoes";
 import { Saude } from "./telas/Saude";
 import { Tarefas } from "./telas/Tarefas";
+import { aplicarTema, lerTema, type Tema } from "./tema";
 
-/** No celular, ficam no menu inferior só as duas primeiras de cada lado do botão +. */
-const SECUNDARIAS = [
-  ["/saude", "Saúde"],
-  ["/recordacoes", "Recordações"],
-  ["/estudos", "Estudos"],
-  ["/pessoas", "Pessoas"],
-  ["/locais", "Locais"],
-  ["/mapa", "Mapa"],
-  ["/busca", "Busca"],
-];
+type DadosSessao = { autenticado: boolean; usuario: string | null };
 
 export function App() {
-  const sessao = useQuery<{ autenticado: boolean }>({ queryKey: ["sessao"], staleTime: Infinity });
+  const sessao = useQuery<DadosSessao>({ queryKey: ["sessao"], staleTime: Infinity });
   const { pathname } = useLocation();
 
   if (!sessao.data)
@@ -46,78 +50,195 @@ export function App() {
     );
   return (
     <AvisoProvedor>
-      <Interno />
+      <Interno usuario={sessao.data.usuario ?? ""} />
     </AvisoProvedor>
   );
 }
 
-function Interno() {
+async function sair() {
+  await api("sair", "POST");
+  consultas.clear();
+  window.location.assign("/entrar");
+}
+
+const PROXIMO: Record<Tema, Tema> = { sistema: "claro", claro: "escuro", escuro: "sistema" };
+const ICONE_TEMA = { sistema: Monitor, claro: Sun, escuro: Moon };
+
+function BotaoTema({ comTexto }: { comTexto?: boolean }) {
+  const [tema, setTema] = useState(lerTema);
+  const Icone = ICONE_TEMA[tema];
+  const mudar = () => {
+    aplicarTema(PROXIMO[tema]);
+    setTema(PROXIMO[tema]);
+  };
+  return comTexto ? (
+    <button onClick={mudar}>
+      <Icone aria-hidden="true" />
+      Tema: {tema}
+    </button>
+  ) : (
+    <BotaoIcone icone={Icone} rotulo={`Tema: ${tema}. Trocar para ${PROXIMO[tema]}`} onClick={mudar} />
+  );
+}
+
+function Interno({ usuario }: { usuario: string }) {
   const [registrando, setRegistrando] = useState(false);
+  const [buscando, setBuscando] = useState(false);
   const { state, pathname } = useLocation();
-  const emMais = pathname === "/mais" || SECUNDARIAS.some(([rota]) => pathname.startsWith(rota));
+
+  useEffect(() => {
+    const atalho = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        // Um painel aberto pode ter dados não salvos; a busca espera ele fechar.
+        if (!document.querySelector("dialog[open]")) setBuscando(true);
+      }
+    };
+    window.addEventListener("keydown", atalho);
+    return () => window.removeEventListener("keydown", atalho);
+  }, []);
+  useEffect(() => {
+    // Com chaves: scrollTo devolve uma Promise no Chrome, e um efeito não pode devolver nada.
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  const noMenuInferior = ["/", "/agenda"].includes(pathname) || pathname.startsWith("/tarefas");
   return (
     <>
-      <nav className="menu" aria-label="Principal">
+      <aside className="lateral">
         <Link to="/" className="marca">
+          <Marca />
           Vida
         </Link>
+        <button className="principal" onClick={() => setRegistrando(true)}>
+          <Plus aria-hidden="true" />
+          Registrar
+        </button>
+        <button className="busca-atalho" onClick={() => setBuscando(true)}>
+          <Search aria-hidden="true" />
+          Buscar
+          <kbd>Ctrl K</kbd>
+        </button>
+        <nav className="navegacao" aria-label="Principal">
+          {NAVEGACAO.map((grupo, i) => (
+            <div key={i}>
+              {grupo.titulo && <h3>{grupo.titulo}</h3>}
+              {grupo.itens
+                .filter((item) => !item.soCelular)
+                .map(({ rota, nome, icone: Icone }) => (
+                  <NavLink
+                    key={rota}
+                    to={rota}
+                    end={rota === "/"}
+                    className={({ isActive }) =>
+                      `mod-${moduloDaRota(rota)}${isActive ? " active" : ""}`
+                    }
+                  >
+                    <Icone aria-hidden="true" />
+                    {nome}
+                  </NavLink>
+                ))}
+            </div>
+          ))}
+        </nav>
+        <div className="conta">
+          <span>{usuario}</span>
+          <BotaoTema />
+          <BotaoIcone icone={LogOut} rotulo="Sair" onClick={sair} />
+        </div>
+      </aside>
+
+      <div className="conteudo">
+        <main className="pagina">
+          <Protecao key={pathname}>
+          <Routes>
+            <Route path="/" element={<Hoje />} />
+            <Route path="/tarefas" element={<Tarefas />} />
+            <Route path="/tarefas/:id" element={<DetalheTarefa />} />
+            <Route path="/agenda" element={<Agenda />} />
+            <Route path="/mais" element={<Mais />} />
+            <Route path="/saude" element={<Saude />} />
+            <Route path="/saude/consultas" element={<Consultas />} />
+            <Route path="/saude/consultas/:id" element={<PaginaConsulta />} />
+            <Route path="/saude/exames" element={<Exames />} />
+            <Route path="/saude/exames/:id" element={<PaginaExame />} />
+            <Route path="/saude/resultados" element={<Resultados />} />
+            <Route path="/saude/profissionais" element={<Profissionais />} />
+            <Route path="/recordacoes" element={<Recordacoes />} />
+            <Route path="/recordacoes/:id" element={<PaginaRecordacao />} />
+            <Route path="/mapa" element={<PaginaMapa />} />
+            <Route path="/estudos" element={<Estudos />} />
+            <Route path="/estudos/:id" element={<PaginaCurso />} />
+            <Route path="/busca" element={<PaginaBusca />} />
+            <Route path="/pessoas" element={<ListaPessoas />} />
+            <Route path="/pessoas/:id" element={<PaginaPessoa />} />
+            <Route path="/locais" element={<ListaLocais />} />
+            <Route path="/locais/:id" element={<PaginaLocal />} />
+            <Route path="/entrar" element={<Navigate to={state?.de ?? "/"} replace />} />
+            <Route
+              path="*"
+              element={
+                <Vazio icone={Search} titulo="Esta página não existe">
+                  <Link to="/">Voltar para Hoje</Link>
+                </Vazio>
+              }
+            />
+          </Routes>
+          </Protecao>
+        </main>
+      </div>
+
+      <nav className="inferior" aria-label="Atalhos">
         <NavLink to="/" end>
+          <Sun aria-hidden="true" />
           Hoje
         </NavLink>
-        <NavLink to="/tarefas">Tarefas</NavLink>
-        <button className="registrar" onClick={() => setRegistrando(true)}>
-          <span aria-hidden="true">+</span>
-          <span className="rotulo">Registrar</span>
+        <NavLink to="/tarefas">
+          <ListChecks aria-hidden="true" />
+          Tarefas
+        </NavLink>
+        <button className="principal" aria-label="Registrar" onClick={() => setRegistrando(true)}>
+          <Plus aria-hidden="true" />
         </button>
-        <NavLink to="/agenda">Agenda</NavLink>
-        <Link to="/mais" className={emMais ? "so-estreita active" : "so-estreita"}>
+        <NavLink to="/agenda">
+          <CalendarDays aria-hidden="true" />
+          Agenda
+        </NavLink>
+        <Link to="/mais" className={noMenuInferior ? undefined : "active"}>
+          <Ellipsis aria-hidden="true" />
           Mais
         </Link>
-        {SECUNDARIAS.map(([rota, nome]) => (
-          <NavLink key={rota} to={rota} className="so-larga">
-            {nome}
-          </NavLink>
-        ))}
       </nav>
-      <main className="pagina">
-        <Routes>
-          <Route path="/" element={<Hoje />} />
-          <Route path="/tarefas" element={<Tarefas />} />
-          <Route path="/tarefas/:id" element={<DetalheTarefa />} />
-          <Route path="/agenda" element={<Agenda />} />
-          <Route path="/mais" element={<Mais />} />
-          <Route path="/saude" element={<Saude />} />
-          <Route path="/saude/medico" element={<Medico />} />
-          <Route path="/saude/consultas/:id" element={<PaginaConsulta />} />
-          <Route path="/saude/exames/:id" element={<PaginaExame />} />
-          <Route path="/recordacoes" element={<Recordacoes />} />
-          <Route path="/recordacoes/:id" element={<PaginaRecordacao />} />
-          <Route path="/mapa" element={<PaginaMapa />} />
-          <Route path="/estudos" element={<Estudos />} />
-          <Route path="/estudos/:id" element={<PaginaCurso />} />
-          <Route path="/busca" element={<Busca />} />
-          <Route path="/pessoas" element={<ListaPessoas />} />
-          <Route path="/pessoas/:id" element={<PaginaPessoa />} />
-          <Route path="/locais" element={<ListaLocais />} />
-          <Route path="/locais/:id" element={<PaginaLocal />} />
-          <Route path="/entrar" element={<Navigate to={state?.de ?? "/"} replace />} />
-          <Route path="*" element={<p className="vazio">Esta página não existe.</p>} />
-        </Routes>
-      </main>
       {registrando && <Registrar aoFechar={() => setRegistrando(false)} />}
+      {buscando && <Paleta aoFechar={() => setBuscando(false)} />}
     </>
   );
 }
 
+/** No celular, reúne o que não cabe no menu inferior. */
 const Mais = () => (
   <>
-    <h1>Mais</h1>
-    <ul className="simples">
-      {SECUNDARIAS.map(([rota, nome]) => (
-        <li key={rota}>
-          <Link to={rota}>{nome}</Link>
-        </li>
-      ))}
-    </ul>
+    <Cabecalho titulo="Mais" />
+    <Painel>
+      <ul className="itens">
+        {NAVEGACAO.flatMap((g) => g.itens)
+          .filter((i) => !["/", "/tarefas", "/agenda"].includes(i.rota))
+          .map((i) => (
+            <li key={i.rota}>
+              <Azulejo modulo={moduloDaRota(i.rota)} icone={i.icone} />
+              <Link to={i.rota} className="corpo">
+                {i.nome}
+              </Link>
+            </li>
+          ))}
+      </ul>
+    </Painel>
+    <div className="linha">
+      <BotaoTema comTexto />
+      <button onClick={sair}>
+        <LogOut aria-hidden="true" />
+        Sair
+      </button>
+    </div>
   </>
 );

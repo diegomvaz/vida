@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { type FormEvent, type ReactNode, useState } from "react";
 
 import { api, atualizarDados } from "../api";
 import { AREAS, codigoArea, isoEm, nomeArea, SEMANA } from "../formato";
@@ -25,7 +26,7 @@ const REGRA_INICIAL: Record<Tarefa["repeticao"], Regra> = {
 
 const unicos = (valores: string[]) => [...new Set(valores.filter(Boolean))];
 
-export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void }) {
+export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra?: ReactNode }) {
   const { tarefa } = props;
   const avisar = useAviso();
   const todas = useQuery<Tarefa[]>({ queryKey: ["tarefas"] }).data ?? [];
@@ -176,14 +177,18 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void }) {
           </Campo>
         </>
       ) : (
-        <button type="button" className="discreto" onClick={() => setCompleto(true)}>
+        <button type="button" onClick={() => setCompleto(true)}>
+          <ChevronDown aria-hidden="true" />
           Repetição, área e detalhes
         </button>
       )}
       <Erro>{salvar.error?.message}</Erro>
-      <button className="principal" disabled={salvar.isPending}>
-        Salvar tarefa
-      </button>
+      <div className="form-acoes">
+        <button className="principal" disabled={salvar.isPending}>
+          Salvar tarefa
+        </button>
+        {props.extra}
+      </div>
     </form>
   );
 }
@@ -212,7 +217,7 @@ function EditorRegra(props: {
 
   if (tipo === "apos_conclusao")
     return (
-      <div className="linha regra">
+      <div className="linha bloco-linha">
         <span>Refazer</span>
         {intervalo}
         <select
@@ -240,7 +245,7 @@ function EditorRegra(props: {
     });
 
   return (
-    <div className="regra">
+    <div className="bloco-form">
       <div className="linha">
         <span>A cada</span>
         {intervalo}

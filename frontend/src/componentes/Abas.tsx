@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router";
+import { NavLink, useSearchParams } from "react-router";
 
 /** Abas guardadas no endereço, para voltar ao mesmo ponto. */
 export function useAba<T extends string>(abas: Record<T, string>) {
@@ -7,11 +7,10 @@ export function useAba<T extends string>(abas: Record<T, string>) {
   const nomes = Object.keys(abas) as T[];
   const aba = nomes.includes(pedida) ? pedida : nomes[0];
   const barra = (
-    <div className="linha" role="group" aria-label="Seções">
+    <div className="abas" role="group" aria-label="Seções">
       {nomes.map((a) => (
         <button
           key={a}
-          className="opcao"
           aria-pressed={a === aba}
           onClick={() => setParams({ aba: a }, { replace: true })}
         >
@@ -22,3 +21,15 @@ export function useAba<T extends string>(abas: Record<T, string>) {
   );
   return [aba, barra] as const;
 }
+
+export const AbasSaude = () => (
+  <nav className="abas" aria-label="Saúde">
+    <NavLink to="/saude" end>
+      Semana
+    </NavLink>
+    <NavLink to="/saude/consultas">Consultas</NavLink>
+    <NavLink to="/saude/exames">Exames</NavLink>
+    <NavLink to="/saude/resultados">Resultados</NavLink>
+    <NavLink to="/saude/profissionais">Profissionais</NavLink>
+  </nav>
+);

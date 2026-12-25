@@ -1,12 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
+import { BookHeart, Map, MapPin, Pencil, Plus } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import Markdown from "react-markdown";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { Carregando, Folha } from "../componentes/base";
 import { FormRegistro } from "../componentes/FormRegistro";
-import { ListaRecordacoes, Nota } from "../componentes/ListaRecordacoes";
-import { dataAproximada } from "../formato";
+import { iconeDoTipo, ListaRecordacoes } from "../componentes/ListaRecordacoes";
+import { useNomes } from "../componentes/nomes";
+import {
+  Avatar,
+  Azulejo,
+  Cabecalho,
+  Fatos,
+  Painel,
+  Selo,
+  Vazio,
+} from "../componentes/ui";
+import { dataAproximada, plural } from "../formato";
 import {
   camposRecordacao,
   DETALHES,
@@ -14,21 +25,14 @@ import {
   novaRecordacao,
   prepararRecordacao,
 } from "../modulos/recordacoes";
-import type { Local, Pessoa, Recordacao } from "../tipos";
-import { Fatos } from "./Medico";
+import type { Recordacao } from "../tipos";
 
-const MapaLeaflet = lazy(() => import("../componentes/Mapa"));
-
-function useNomes() {
-  const pessoas = useQuery<Pessoa[]>({ queryKey: ["pessoas"] }).data ?? [];
-  const locais = useQuery<Local[]>({ queryKey: ["locais"] }).data ?? [];
-  const nomes = new Map([...pessoas, ...locais].map((i) => [i.id, i.nome]));
-  return { pessoas, locais, nomes: (ids: string[]) => ids.map((i) => nomes.get(i)).filter(Boolean).join(", ") };
-}
+const Mapa = lazy(() => import("../componentes/Mapa"));
 
 export function Recordacoes() {
   const [params, setParams] = useSearchParams();
-  const { pessoas, locais, nomes } = useNomes();
+  const [criando, setCriando] = useState(false);
+  const { pessoas, locais } = useNomes();
   const consulta = useQuery<Recordacao[]>({ queryKey: ["recordacoes"] });
   if (!consulta.data) return <Carregando consulta={consulta} />;
 
@@ -50,22 +54,29 @@ export function Recordacoes() {
     ["pessoa", "Pessoa", usados(todas.flatMap((r) => r.pessoas), pessoas)],
     ["local", "Local", usados(todas.flatMap((r) => r.locais), locais)],
   ];
+  const filtrando = filtros.some(([nome]) => filtro(nome));
 
   return (
     <>
-      <header className="topo">
-        <h1>Recordações</h1>
+      <Cabecalho
+        titulo="Recordações"
+        sub={todas.length > 0 && plural(todas.length, "momento guardado", "momentos guardados")}
+      >
         <Link to="/mapa" className="botao">
+          <Map aria-hidden="true" />
           Mapa
         </Link>
-      </header>
+        <button className="principal" onClick={() => setCriando(true)}>
+          <Plus aria-hidden="true" />
+          Nova recordação
+        </button>
+      </Cabecalho>
       {todas.length === 0 ? (
-        <p className="vazio">
-          Shows, viagens, encontros: toque em + para guardar o primeiro. Vale também o que é antigo,
-          mesmo sem lembrar o dia.
-        </p>
+        <Vazio icone={BookHeart} titulo="Guarde o primeiro momento">
+          <p>Shows, viagens, encontros. Vale também o que é antigo, mesmo sem lembrar o dia.</p>
+        </Vazio>
       ) : (
-        <div className="filtros">
+        <div className="ferramentas">
           {filtros
             .filter(([, , opcoes]) => opcoes.length > 0)
             .map(([nome, rotulo, opcoes]) => (
@@ -84,7 +95,7 @@ export function Recordacoes() {
                   )
                 }
               >
-                <option value="">{rotulo}: todos</option>
+                <option value="">{rotulo}</option>
                 {opcoes.map(([valor, texto]) => (
                   <option key={valor} value={valor}>
                     {texto}
@@ -92,20 +103,35 @@ export function Recordacoes() {
                 ))}
               </select>
             ))}
+          {filtrando && (
+            <button className="discreto" onClick={() => setParams({}, { replace: true })}>
+              Limpar filtros
+            </button>
+          )}
         </div>
       )}
       {todas.length > 0 && visiveis.length === 0 && (
-        <p className="vazio">Nada com esses filtros.</p>
+        <Vazio icone={BookHeart} titulo="Nada com esses filtros" />
       )}
       {[...new Set(visiveis.map(ano))].map((a) => (
-        <section key={a}>
+        <section key={a} className="ano">
           <h2>{a}</h2>
-          <ListaRecordacoes
-            recordacoes={visiveis.filter((r) => ano(r) === a)}
-            resumo={(r) => nomes([...r.locais, ...r.pessoas])}
-          />
+          <Painel>
+            <ListaRecordacoes recordacoes={visiveis.filter((r) => ano(r) === a)} />
+          </Painel>
         </section>
       ))}
+      {criando && (
+        <Folha titulo="Nova recordação" aoFechar={() => setCriando(false)}>
+          <FormRegistro
+            rota="recordacoes"
+            campos={camposRecordacao()}
+            inicial={novaRecordacao()}
+            preparar={prepararRecordacao}
+            aoSalvar={() => setCriando(false)}
+          />
+        </Folha>
+      )}
     </>
   );
 }
@@ -120,72 +146,102 @@ export function PaginaRecordacao() {
   if (!consulta.data) return <Carregando consulta={consulta} />;
   const r = consulta.data;
   const fechar = () => setFolha(null);
-  const ligacoes = (ids: string[], itens: { id: string; nome: string }[], rota: string) => (
-    <div className="linha">
-      {itens
-        .filter((i) => ids.includes(i.id))
-        .map((i) => (
-          <Link key={i.id} className="ficha" to={`/${rota}/${i.id}`}>
-            {i.nome}
-          </Link>
-        ))}
-    </div>
-  );
+  const quando = [
+    dataAproximada(r.inicio, r.inicio_precisao),
+    r.fim && dataAproximada(r.fim, r.fim_precisao),
+  ]
+    .filter(Boolean)
+    .join(" até ");
+  const comQuem = pessoas.filter((p) => r.pessoas.includes(p.id));
+  const onde = locais.filter((l) => r.locais.includes(l.id));
 
   return (
     <>
-      <header className="topo">
-        <h1>{r.titulo}</h1>
-        <button className="discreto" onClick={() => setFolha("editar")}>
+      <Cabecalho
+        titulo={r.titulo}
+        sub={quando}
+        voltar={
+          r.parte_de
+            ? [`/recordacoes/${r.parte_de}`, r.parte_de_titulo ?? "Voltar"]
+            : ["/recordacoes", "Recordações"]
+        }
+        icone={<Azulejo modulo="recordacoes" icone={iconeDoTipo(r.tipo)} grande />}
+      >
+        <button onClick={() => setFolha("editar")}>
+          <Pencil aria-hidden="true" />
           Editar
         </button>
-      </header>
-      {r.parte_de && (
-        <p>
-          Parte de <Link to={`/recordacoes/${r.parte_de}`}>{r.parte_de_titulo}</Link>
-        </p>
-      )}
-      <Fatos
-        itens={[
-          ["Tipo", nomeTipo(r.tipo)],
-          ["Quando", dataAproximada(r.inicio, r.inicio_precisao)],
-          ["Até", r.fim && dataAproximada(r.fim, r.fim_precisao)],
-          ...Object.entries(DETALHES[r.tipo] ?? {}).map(
-            ([campo, rotulo]) => [rotulo, r.detalhes[campo]] as [string, string],
-          ),
-        ]}
-      />
-      {r.nota && (
-        <p>
-          <Nota valor={r.nota} />
-        </p>
-      )}
-      {r.relato && (
-        <section className="markdown">
-          <Markdown>{r.relato}</Markdown>
-        </section>
-      )}
-      {r.pessoas.length > 0 && (
-        <section>
-          <h2>Com quem</h2>
-          {ligacoes(r.pessoas, pessoas, "pessoas")}
-        </section>
-      )}
-      {r.locais.length > 0 && (
-        <section>
-          <h2>Onde</h2>
-          {ligacoes(r.locais, locais, "locais")}
-        </section>
-      )}
-      <section>
-        <header className="topo">
-          <h2>O que fez parte</h2>
-          <button className="discreto" onClick={() => setFolha("parte")}>
-            Adicionar
-          </button>
-        </header>
-        {partes.length > 0 && <ListaRecordacoes recordacoes={[...partes].reverse()} />}
-      </section>
+      </Cabecalho>
+      <div className="colunas">
+        <div className="pilha">
+          <Painel titulo="Como foi">
+            <div className="recheio markdown">
+              {r.relato ? <Markdown>{r.relato}</Markdown> : <p>Sem relato ainda.</p>}
+            </div>
+          </Painel>
+          <Painel
+            titulo="O que fez parte"
+            total={partes.length}
+            acao={
+              <button className="discreto" onClick={() => setFolha("parte")}>
+                <Plus aria-hidden="true" />
+                Adicionar
+              </button>
+            }
+          >
+            {partes.length > 0 ? (
+              <ListaRecordacoes recordacoes={[...partes].reverse()} />
+            ) : (
+              <div className="recheio apoio">
+                Passeios, shows e encontros que aconteceram dentro deste momento.
+              </div>
+            )}
+          </Painel>
+        </div>
+        <div className="pilha">
+          <Painel titulo="Informações">
+            <div className="recheio">
+              <Fatos
+                itens={[
+                  ["Tipo", <Selo>{nomeTipo(r.tipo)}</Selo>],
+                  ...Object.entries(DETALHES[r.tipo] ?? {}).map(
+                    ([campo, rotulo]) => [rotulo, r.detalhes[campo]] as [string, string],
+                  ),
+                ]}
+              />
+            </div>
+          </Painel>
+          {comQuem.length > 0 && (
+            <Painel titulo="Com quem">
+              <ul className="itens">
+                {comQuem.map((p) => (
+                  <li key={p.id}>
+                    <Avatar nome={p.nome} />
+                    <Link to={`/pessoas/${p.id}`} className="corpo">
+                      {p.nome}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Painel>
+          )}
+          {onde.length > 0 && (
+            <Painel titulo="Onde">
+              <ul className="itens">
+                {onde.map((l) => (
+                  <li key={l.id}>
+                    <Azulejo modulo="pessoas" icone={MapPin} />
+                    <Link to={`/locais/${l.id}`} className="corpo">
+                      {l.nome}
+                      {l.cidade && l.cidade !== l.nome && <small>{l.cidade}</small>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Painel>
+          )}
+        </div>
+      </div>
       {folha === "editar" && (
         <Folha titulo="Editar recordação" aoFechar={fechar}>
           <FormRegistro
@@ -216,39 +272,45 @@ export function PaginaRecordacao() {
 
 export function PaginaMapa() {
   const navegar = useNavigate();
+  const { locais } = useNomes();
   const recordacoes = useQuery<Recordacao[]>({ queryKey: ["recordacoes"] });
-  const locais = useQuery<Local[]>({ queryKey: ["locais"] });
-  if (!locais.data) return <Carregando consulta={locais} />;
   if (!recordacoes.data) return <Carregando consulta={recordacoes} />;
-  const visitados = new Set(recordacoes.data.flatMap((r) => r.locais));
-  const lista = locais.data.filter((l) => visitados.has(l.id));
-  const semPonto = lista.filter((l) => !l.latitude);
+  const visitas = (id: string) => recordacoes.data.filter((r) => r.locais.includes(id)).length;
+  const lista = locais.filter((l) => visitas(l.id) > 0);
   return (
     <>
-      <h1>Mapa</h1>
-      <Suspense fallback={<p className="vazio">Carregando o mapa…</p>}>
-        <MapaLeaflet
-          pontos={lista
-            .filter((l) => l.latitude)
-            .map((l) => ({ id: l.id, nome: l.nome, lat: +l.latitude!, lon: +l.longitude! }))}
-          aoAbrir={(id) => navegar(`/locais/${id}`)}
-        />
-      </Suspense>
-      {lista.length === 0 && (
-        <p className="vazio">O mapa mostra os locais das suas recordações. Ainda não há nenhum.</p>
-      )}
-      {semPonto.length > 0 && (
-        <section>
-          <h2>Ainda sem ponto no mapa</h2>
-          <ul className="simples">
-            {semPonto.map((l) => (
-              <li key={l.id}>
-                <Link to={`/locais/${l.id}`}>{l.nome}</Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Cabecalho titulo="Mapa" sub="Os lugares das suas recordações." />
+      <div className="colunas">
+        <Suspense fallback={<div className="mapa alto" />}>
+          <Mapa
+            alto
+            pontos={lista
+              .filter((l) => l.latitude)
+              .map((l) => ({ id: l.id, nome: l.nome, lat: +l.latitude!, lon: +l.longitude! }))}
+            aoAbrir={(id) => navegar(`/locais/${id}`)}
+          />
+        </Suspense>
+        <Painel titulo="Lugares visitados" total={lista.length}>
+          {lista.length ? (
+            <ul className="itens">
+              {lista.map((l) => (
+                <li key={l.id}>
+                  <Azulejo modulo="recordacoes" icone={MapPin} />
+                  <Link to={`/locais/${l.id}`} className="corpo">
+                    {l.nome}
+                    <small>{plural(visitas(l.id), "visita", "visitas")}</small>
+                  </Link>
+                  {!l.latitude && <Selo>fora do mapa</Selo>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Vazio icone={MapPin} titulo="Nenhum lugar ainda">
+              <p>Escolha um local ao guardar uma recordação.</p>
+            </Vazio>
+          )}
+        </Painel>
+      </div>
     </>
   );
 }

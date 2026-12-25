@@ -1,3 +1,4 @@
+import { Trash2, X } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -8,18 +9,29 @@ import {
   useState,
 } from "react";
 
+import { BotaoIcone } from "./ui";
+
 type Consulta = { error: Error | null; refetch: () => unknown };
 
 export function Carregando({ consulta }: { consulta: Consulta }) {
-  if (!consulta.error) return <p className="vazio">Carregando…</p>;
+  if (!consulta.error)
+    return (
+      <div className="esqueleto" role="status" aria-label="Carregando">
+        <i />
+        <i />
+        <i />
+      </div>
+    );
   return (
     <div className="vazio" role="alert">
+      <strong>Não foi possível carregar</strong>
       <p>{consulta.error.message}</p>
       <button onClick={() => consulta.refetch()}>Tentar de novo</button>
     </div>
   );
 }
 
+/** Painel lateral no computador; sobe de baixo no celular. */
 export function Folha(props: { titulo: string; aoFechar: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -32,11 +44,9 @@ export function Folha(props: { titulo: string; aoFechar: () => void; children: R
     <dialog ref={ref} className="folha" aria-label={props.titulo} onClose={props.aoFechar}>
       <header>
         <h2>{props.titulo}</h2>
-        <button type="button" className="discreto" onClick={() => ref.current?.close()}>
-          Fechar
-        </button>
+        <BotaoIcone icone={X} rotulo="Fechar" onClick={() => ref.current?.close()} />
       </header>
-      {props.children}
+      <div className="folha-corpo">{props.children}</div>
     </dialog>
   );
 }
@@ -64,6 +74,7 @@ export function BotaoExcluir({ aoConfirmar }: { aoConfirmar: () => void }) {
   if (!confirmando)
     return (
       <button type="button" className="discreto" onClick={() => setConfirmando(true)}>
+        <Trash2 aria-hidden="true" />
         Excluir
       </button>
     );
@@ -89,7 +100,7 @@ export function AvisoProvedor({ children }: { children: ReactNode }) {
   const mostrar = useCallback((novo: Aviso) => {
     window.clearTimeout(relogio.current);
     setAviso(novo);
-    relogio.current = window.setTimeout(() => setAviso(null), 7000);
+    relogio.current = window.setTimeout(() => setAviso(null), novo.desfazer ? 7000 : 3500);
   }, []);
   return (
     <ContextoAviso.Provider value={mostrar}>

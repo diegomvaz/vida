@@ -79,7 +79,7 @@ export const camposAtividade: CampoDef[] = [
       <EditorSeries atividade={d.id} series={d.series ?? []} aoMudar={(series) => mudar({ series })} />
     ),
   },
-  { nome: "esforco", rotulo: "Esforço percebido, de 1 (leve) a 5 (máximo)", tipo: "nota" },
+  { nome: "esforco", rotulo: "Esforço percebido, de 1 (leve) a 5 (máximo)", tipo: "escala" },
   { nome: "observacao", rotulo: "Observação" },
 ];
 
@@ -183,7 +183,7 @@ export const camposProfissional: CampoDef[] = [
   { nome: "ativo", rotulo: "Ainda me atendo com este profissional", tipo: "caixa" },
 ];
 export const camposNovoProfissional: CampoDef[] = [
-  { nome: "pessoa", rotulo: "Nome", tipo: "ref", rota: "pessoas", criar: true, obrigatorio: true, foco: true },
+  { nome: "pessoa", rotulo: "Nome", tipo: "ref", rota: "pessoas", criar: true, criarCom: { vinculo: "profissional" }, obrigatorio: true, foco: true },
   ...camposProfissional.slice(0, 3),
 ];
 
@@ -305,7 +305,7 @@ function EditorResultados(props: { resultados: Resultado[]; aoMudar: (r: Resulta
     <fieldset>
       <legend>Resultados, como estão no laudo</legend>
       {resultados.map((_, i) => (
-        <div key={i} className="cartao">
+        <div key={i} className="bloco-form">
           {texto(i, "marcador", "Marcador (ex.: Glicose)")}
           <div className="dupla">
             {texto(i, "valor", "Valor")}

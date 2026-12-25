@@ -1,9 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import { ListChecks, Search } from "lucide-react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { Carregando } from "../componentes/base";
 import { ItemTarefa } from "../componentes/ItemTarefa";
-import { dataCurta, diasAte, nomeArea } from "../formato";
+import { NovaRapida } from "../componentes/NovaRapida";
+import { Azulejo, Cabecalho, Painel, Partes, Segmentado, Vazio } from "../componentes/ui";
+import { dataCurta, diasAte, nomeArea, plural, semAcento } from "../formato";
 import type { Tarefa } from "../tipos";
 
 const GRUPOS_PRAZO = ["De outros dias", "Hoje", "Próximos 7 dias", "Mais adiante", "Sem prazo"];
@@ -14,91 +18,114 @@ function grupoPrazo({ proximo_prazo }: Tarefa) {
   return GRUPOS_PRAZO[dias < 0 ? 0 : dias === 0 ? 1 : dias <= 7 ? 2 : 3];
 }
 
-const VISOES = {
-  prazo: { nome: "Prazo", grupo: grupoPrazo },
-  area: { nome: "Área", grupo: (t: Tarefa) => nomeArea(t.area) },
-  comodo: { nome: "Cômodo", grupo: (t: Tarefa) => t.comodo || "Sem cômodo" },
+const VISOES = { prazo: "Por prazo", area: "Por área", comodo: "Por cômodo" };
+type Visao = keyof typeof VISOES;
+const GRUPO: Record<Visao, (t: Tarefa) => string> = {
+  prazo: grupoPrazo,
+  area: (t) => nomeArea(t.area),
+  comodo: (t) => t.comodo || "Sem cômodo",
 };
-const SITUACOES = { ativa: "Ativas", pausada: "Pausadas", concluida: "Concluídas", cancelada: "Canceladas" };
+const SITUACOES = {
+  ativa: "Ativas",
+  pausada: "Pausadas",
+  concluida: "Concluídas",
+  cancelada: "Canceladas",
+};
+type Situacao = keyof typeof SITUACOES;
 
 export function Tarefas() {
   const [params, setParams] = useSearchParams();
-  const visao = (params.get("por") ?? "prazo") as keyof typeof VISOES;
-  const situacao = (params.get("situacao") ?? "ativa") as keyof typeof SITUACOES;
+  const [filtro, setFiltro] = useState("");
+  const por = params.get("por") as Visao;
+  const visao = por in VISOES ? por : "prazo";
+  const pedida = params.get("situacao") as Situacao;
+  const situacao = pedida in SITUACOES ? pedida : "ativa";
   const mudar = (chave: string, valor: string) =>
     setParams((p) => (p.set(chave, valor), p), { replace: true });
 
   const consulta = useQuery<Tarefa[]>({ queryKey: ["tarefas"] });
   if (!consulta.data) return <Carregando consulta={consulta} />;
 
-  const visiveis = consulta.data.filter((t) => t.situacao === situacao);
+  const ativas = consulta.data.filter((t) => t.situacao === "ativa");
+  const visiveis = consulta.data.filter(
+    (t) =>
+      t.situacao === situacao &&
+      semAcento(`${t.titulo} ${t.comodo} ${nomeArea(t.area)}`).includes(semAcento(filtro)),
+  );
   const grupos = new Map<string, Tarefa[]>();
   for (const t of visiveis) {
-    const nome = (VISOES[visao] ?? VISOES.prazo).grupo(t);
+    const nome = GRUPO[visao](t);
     grupos.set(nome, [...(grupos.get(nome) ?? []), t]);
   }
   const nomes = [...grupos.keys()];
-  if (visao !== "prazo") nomes.sort((a, b) => a.localeCompare(b, "pt-BR"));
+  nomes.sort((a, b) =>
+    visao === "prazo" ? GRUPOS_PRAZO.indexOf(a) - GRUPOS_PRAZO.indexOf(b) : a.localeCompare(b, "pt-BR"),
+  );
 
   return (
     <>
-      <header className="topo">
-        <h1>Tarefas</h1>
-        <select
-          aria-label="Situação"
-          value={situacao}
-          onChange={(e) => mudar("situacao", e.target.value)}
-        >
-          {Object.entries(SITUACOES).map(([valor, nome]) => (
-            <option key={valor} value={valor}>
-              {nome}
-            </option>
-          ))}
-        </select>
-      </header>
-      {visiveis.length === 0 && (
-        <p className="vazio">
-          {situacao === "ativa"
-            ? "Nenhuma tarefa ativa. Toque em + para criar uma."
-            : "Nenhuma tarefa nesta situação."}
-        </p>
-      )}
-      {situacao === "ativa" && visiveis.length > 0 && (
-        <>
-          <div className="linha" role="group" aria-label="Agrupar por">
-            {Object.entries(VISOES).map(([valor, { nome }]) => (
-              <button
-                key={valor}
-                className="opcao"
-                aria-pressed={visao === valor}
-                onClick={() => mudar("por", valor)}
-              >
+      <Cabecalho titulo="Tarefas" sub={plural(ativas.length, "tarefa ativa", "tarefas ativas")} />
+      <div className="ferramentas">
+        <Segmentado rotulo="Situação" opcoes={SITUACOES} valor={situacao} aoMudar={(v) => mudar("situacao", v)} />
+        <span className="com-lupa empurra">
+          <Search aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Filtrar tarefas"
+            placeholder="Filtrar"
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value)}
+          />
+        </span>
+        {situacao === "ativa" && (
+          <select aria-label="Agrupar" value={visao} onChange={(e) => mudar("por", e.target.value)}>
+            {Object.entries(VISOES).map(([v, nome]) => (
+              <option key={v} value={v}>
                 {nome}
-              </button>
+              </option>
             ))}
-          </div>
-          {nomes.map((nome) => (
-            <section key={nome}>
-              <h2>{nome}</h2>
-              <ul className="lista">
+          </select>
+        )}
+      </div>
+
+      {situacao === "ativa" && (
+        <Painel>
+          <NovaRapida prazo={null} rotulo="Adicionar tarefa sem prazo" />
+        </Painel>
+      )}
+      {visiveis.length === 0 && (
+        <Vazio icone={ListChecks} titulo="Nenhuma tarefa aqui">
+          <p>{filtro ? "Tente outro termo no filtro." : "Quando houver, elas aparecem nesta lista."}</p>
+        </Vazio>
+      )}
+      {situacao === "ativa"
+        ? nomes.map((nome) => (
+            <Painel key={nome} titulo={nome} total={grupos.get(nome)!.length}>
+              <ul className="itens">
                 {grupos.get(nome)!.map((t) => (
-                  <ItemTarefa key={t.id} tarefa={t} />
+                  <ItemTarefa key={t.id} tarefa={t} semPrazo={visao === "prazo"} />
                 ))}
               </ul>
-            </section>
-          ))}
-        </>
-      )}
-      {situacao !== "ativa" && (
-        <ul className="simples">
-          {visiveis.map((t) => (
-            <li key={t.id}>
-              <Link to={`/tarefas/${t.id}`}>{t.titulo}</Link>
-              <small>{t.ultima_vez ? `feita em ${dataCurta(t.ultima_vez)}` : nomeArea(t.area)}</small>
-            </li>
-          ))}
-        </ul>
-      )}
+            </Painel>
+          ))
+        : visiveis.length > 0 && (
+            <Painel>
+              <ul className="itens">
+                {visiveis.map((t) => (
+                  <li key={t.id}>
+                    <Azulejo modulo="tarefas" />
+                    <Link to={`/tarefas/${t.id}`} className="corpo">
+                      {t.titulo}
+                      <Partes itens={[nomeArea(t.area), t.comodo]} />
+                    </Link>
+                    {t.ultima_vez && (
+                      <span className="lado passa">feita em {dataCurta(t.ultima_vez)}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Painel>
+          )}
     </>
   );
 }

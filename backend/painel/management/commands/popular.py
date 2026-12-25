@@ -1,0 +1,376 @@
+"""Dados fictícios para ver o app funcionando. Só roda com DEBUG ligado.
+
+Todo registro criado aqui tem um id com o prefixo `fa15e000`. É assim que
+`--limpar` remove só os exemplos, sem tocar no que foi cadastrado de verdade.
+"""
+
+import random
+from datetime import datetime, time, timedelta
+from uuid import UUID, uuid4
+
+from django.conf import settings
+from django.contrib.contenttypes.models import ContentType
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.utils import timezone
+
+from estudos.models import (
+    Avaliacao,
+    Certificado,
+    Curso,
+    Disciplina,
+    Material,
+    Sessao,
+    Topico,
+)
+from nucleo.models import Local, Pessoa
+from recordacoes.models import Recordacao
+from saude.models import Atividade, Consulta, Exame, Profissional, Refeicao
+from tarefas.models import Execucao, Tarefa
+from tarefas.repeticao import proxima_do_calendario
+
+FAIXA = (
+    UUID("fa15e000-0000-0000-0000-000000000000"),
+    UUID("fa15e000-ffff-ffff-ffff-ffffffffffff"),
+)
+# Na ordem em que podem ser apagados: consultas protegem profissionais.
+MODELOS = [Tarefa, Exame, Consulta, Profissional, Refeicao, Atividade, Recordacao, Curso, Pessoa, Local]
+
+
+def limpar():
+    return sum(m.objects.filter(id__range=FAIXA).delete()[0] for m in MODELOS)
+
+
+def novo(modelo, **campos):
+    return modelo.objects.create(id=UUID("fa15e000" + uuid4().hex[8:]), **campos)
+
+
+class Command(BaseCommand):
+    help = "Cria dados fictícios (recria se já existirem). Use --limpar para removê-los."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--limpar", action="store_true", help="só remove os exemplos")
+
+    @transaction.atomic
+    def handle(self, limpar=False, **opcoes):
+        if not settings.DEBUG:
+            raise CommandError("Este comando só funciona com DEBUG ligado.")
+        removidos = globals()["limpar"]()
+        if limpar:
+            self.stdout.write(f"{removidos} registros de exemplo removidos.")
+            return
+        self.sorteio = random.Random(7)
+        self.hoje = timezone.localdate()
+        self.pessoas_e_locais()
+        self.tarefas()
+        self.saude()
+        self.recordacoes()
+        self.estudos()
+        self.stdout.write("Dados de exemplo criados. Para remover: manage.py popular --limpar")
+
+    def dia(self, dias):
+        return self.hoje + timedelta(days=dias)
+
+    def momento(self, dias, hora, minuto=0):
+        return timezone.make_aware(datetime.combine(self.dia(dias), time(hora, minuto)))
+
+    def pessoas_e_locais(self):
+        self.p = {}
+        for nome, apelido, vinculo, em, idade, conheci, obs in (
+            ("Marina Duarte", "Má", "amizade", 0, 34, "Na faculdade, no primeiro dia de aula.", "Alérgica a camarão. Adora plantas e café coado."),
+            ("Rafael Nogueira", "Rafa", "amizade", 3, 36, "Banda da escola.", "Ideia de presente: vinil do Clube da Esquina."),
+            ("Helena Prado", "Vó Lena", "familia", 6, 81, "", "Gosta de ligação aos domingos. Receita do bolo de fubá está no caderno azul."),
+            ("Antônio Prado", "", "familia", 47, 58, "", "Torce pelo Bahia."),
+            ("Beatriz Prado", "Bia", "familia", 120, 29, "", "Veste M. Está aprendendo cerâmica."),
+            ("Caio Menezes", "", "trabalho", 75, None, "Projeto de migração de dados.", ""),
+            ("Júlia Sampaio", "Ju", "amizade", 200, 33, "Aula de dança.", "Vegetariana."),
+            ("Dra. Lívia Torres", "", "profissional", None, None, "", ""),
+            ("Dr. Paulo Siqueira", "", "profissional", None, None, "", ""),
+            ("Dra. Renata Alves", "", "profissional", None, None, "", ""),
+            ("Seu Jorge Encanador", "", "profissional", None, None, "Indicação do porteiro.", "Atende aos sábados."),
+            ("Prof. Marcos Leal", "", "outro", None, None, "", ""),
+        ):
+            aniversario = self.dia(em) if em is not None else None
+            self.p[nome.split()[1] if nome[:2] in ("Dr", "Se", "Pr") else nome.split()[0]] = novo(
+                Pessoa,
+                nome=nome,
+                apelido=apelido,
+                vinculo=vinculo,
+                aniversario_dia=aniversario and aniversario.day,
+                aniversario_mes=aniversario and aniversario.month,
+                aniversario_ano=aniversario.year - idade if idade else None,
+                telefone="(00) 90000-0000" if vinculo != "outro" else "",
+                email=f"{nome.split()[0].lower()}@exemplo.com" if vinculo == "amizade" else "",
+                como_conheci=conheci,
+                observacoes=obs,
+            )
+        self.l = {
+            chave: novo(
+                Local, nome=nome, categoria=categoria, cidade=cidade, pais=pais, latitude=lat, longitude=lon
+            )
+            for chave, nome, categoria, cidade, pais, lat, lon in (
+                ("masp", "MASP", "Museu", "São Paulo", "Brasil", "-23.561414", "-46.655881"),
+                ("pina", "Pinacoteca", "Museu", "São Paulo", "Brasil", "-23.534350", "-46.633900"),
+                ("circo", "Circo Voador", "Casa de show", "Rio de Janeiro", "Brasil", "-22.913000", "-43.180300"),
+                ("pelo", "Pelourinho", "Bairro histórico", "Salvador", "Brasil", "-12.971800", "-38.508500"),
+                ("inhotim", "Inhotim", "Museu", "Brumadinho", "Brasil", "-20.123800", "-44.220300"),
+                ("chapada", "Chapada Diamantina", "Parque", "Lençóis", "Brasil", "-12.560600", "-41.390000"),
+                ("lisboa", "Lisboa", "Cidade", "Lisboa", "Portugal", "38.722300", "-9.139300"),
+                ("porto", "Livraria Lello", "Livraria", "Porto", "Portugal", "41.146900", "-8.614800"),
+                ("bistro", "Bistrô da Esquina", "Restaurante", "São Paulo", "Brasil", None, None),
+                ("clinica", "Clínica Vila Nova", "Clínica", "São Paulo", "Brasil", None, None),
+                ("lab", "Laboratório Central", "Laboratório", "São Paulo", "Brasil", None, None),
+                ("campus", "Campus Norte", "Faculdade", "São Paulo", "Brasil", None, None),
+            )
+        }
+
+    def tarefa(self, titulo, prazo, area="outras", historico=(), **campos):
+        regra = campos.get("regra_repeticao")
+        if campos.get("repeticao") == "calendario":
+            regra["ancora"] = self.dia(prazo).isoformat()
+        t = novo(
+            Tarefa,
+            titulo=titulo,
+            area=area,
+            proximo_prazo=None if prazo is None else self.dia(prazo),
+            **campos,
+        )
+        for dias, resultado, *resto in historico:
+            Execucao.objects.create(
+                tarefa=t,
+                data=self.dia(-dias),
+                resultado=resultado,
+                observacao=resto[0] if resto else "",
+                profissional=resto[1] if len(resto) > 1 else None,
+                prazo_anterior=self.dia(-dias),
+            )
+        return t
+
+    def tarefas(self):
+        def semanal(*dias, intervalo=1):
+            return {
+                "repeticao": "calendario",
+                "regra_repeticao": {"frequencia": "semanal", "intervalo": intervalo, "dias_semana": list(dias)},
+            }
+
+        def mensal(dia, intervalo=1):
+            return {
+                "repeticao": "calendario",
+                "regra_repeticao": {"frequencia": "mensal", "intervalo": intervalo, "dias_mes": [dia]},
+            }
+
+        def apos(n, unidade="dias"):
+            return {"repeticao": "apos_conclusao", "regra_repeticao": {"intervalo": n, "unidade": unidade}}
+
+        jorge = self.p["Jorge"]
+        ontem = self.dia(-1)
+        sabado = (
+            proxima_do_calendario(
+                {"frequencia": "semanal", "intervalo": 1, "dias_semana": [5], "ancora": ontem.isoformat()}, ontem
+            )
+            - self.hoje
+        ).days
+        feitas = [(7, "feita"), (14, "feita"), (21, "pulada"), (28, "feita"), (35, "feita")]
+        t = self.tarefa
+        t("Regar as plantas da varanda", 0, "outras", [(3, "feita"), (6, "feita"), (10, "feita")], comodo="Varanda", **apos(3))
+        t("Lavar roupa clara", 0, "roupa", feitas, comodo="Lavanderia", **semanal(self.hoje.weekday()))
+        t("Responder o síndico sobre a obra", 0, prioridade="alta", detalhes="Confirmar:\n\n- horário permitido\n- uso do elevador de serviço")
+        t("Comprar ração e areia do gato", 0)
+        t("Trocar o filtro de água", -4, "manutencao", [(94, "feita", "Refil original"), (186, "feita", "Refil original"), (280, "feita")], comodo="Cozinha", prioridade="alta", detalhes="1. Fechar o registro\n2. Girar o refil para a **esquerda**\n3. Deixar correr água por 2 minutos", **apos(90))
+        t("Limpar os armários da cozinha", -2, "limpeza", [(62, "feita"), (121, "feita")], comodo="Cozinha", **apos(2, "meses"))
+        t("Devolver o livro da Marina", -9)
+        t("Trocar a roupa de cama", sabado, "roupa", feitas, comodo="Quarto", **semanal(5))
+        t("Aspirar a casa", sabado, "limpeza", feitas, comodo="Sala", **semanal(5))
+        t("Lavar o banheiro", sabado + 1, "limpeza", feitas[:3], comodo="Banheiro", **semanal(6))
+        t("Pagar o condomínio", 12, "outras", [(18, "feita"), (48, "feita")], **mensal(self.dia(12).day))
+        t("Limpar o ar-condicionado", 21, "manutencao", [(69, "feita", "Limpeza completa", jorge)], comodo="Quarto", **apos(90))
+        t("Revisar a caixa de gordura", 40, "manutencao", [(140, "feita", "Trocou a vedação", jorge)], comodo="Cozinha", **apos(6, "meses"))
+        t("Organizar as fotos da viagem", 5)
+        t("Levar o casaco para consertar", 2, "roupa")
+        t("Descobrir de onde vem o barulho da geladeira", None, "manutencao", comodo="Cozinha", prioridade="baixa")
+        t("Doar as roupas que não uso", None, "roupa", prioridade="baixa")
+        t("Pintar a parede do escritório", None, "manutencao", comodo="Escritório", situacao="pausada")
+        t("Instalar a prateleira da sala", -6, "manutencao", [(6, "feita", "Usou bucha de 8 mm")], comodo="Sala", situacao="concluida")
+        t("Renovar o passaporte", -15, historico=[(15, "feita")], situacao="concluida")
+        t("Passar aspirador no carro", 0, "limpeza", [(0, "feita")], situacao="concluida")
+
+    def ligada(self, titulo, prazo, origem):
+        tipo = ContentType.objects.get_for_model(origem)
+        return self.tarefa(titulo, prazo, origem_tipo=tipo, origem_id=origem.pk)
+
+    def saude(self):
+        cafes = ["Café com leite, pão integral e ovo", "Iogurte com granola e banana", "Tapioca com queijo", "Vitamina de mamão e aveia"]
+        almocos = ["Arroz, feijão, frango grelhado e salada", "Macarrão ao molho de tomate", "Salada de grão-de-bico", "Peixe assado com legumes", "Prato feito do restaurante"]
+        jantares = ["Sopa de legumes", "Omelete com salada", "Sanduíche natural", "Pizza de margherita", "Wrap de frango"]
+        for d in range(0, 24):
+            for tipo, opcoes, hora, chance in (
+                ("cafe", cafes, 7, 0.9),
+                ("almoco", almocos, 12, 0.95),
+                ("lanche", ["Maçã", "Café e pão de queijo", "Castanhas"], 16, 0.4),
+                ("jantar", jantares, 20, 0.8),
+            ):
+                if self.sorteio.random() < chance and self.momento(-d, hora) < timezone.now():
+                    novo(Refeicao, data_hora=self.momento(-d, hora, self.sorteio.randrange(60)), tipo=tipo, descricao=self.sorteio.choice(opcoes))
+        for descricao, tipo in ((cafes[0], "cafe"), (cafes[1], "cafe"), (almocos[0], "almoco")):
+            novo(Refeicao, data_hora=self.momento(-26, 8), tipo=tipo, descricao=descricao, favorita=True)
+
+        treinos = {
+            "A": [("Supino reto", 10, 40), ("Supino reto", 8, 45), ("Desenvolvimento", 10, 16), ("Tríceps na polia", 12, 25)],
+            "B": [("Agachamento", 10, 60), ("Agachamento", 8, 70), ("Leg press", 12, 140), ("Panturrilha", 15, 50)],
+        }
+        for d, modalidade, minutos, km, esforco, treino in (
+            (1, "Corrida", 38, "6.2", 4, None), (2, "Musculação", 55, None, 4, "A"), (4, "Musculação", 60, None, 4, "B"),
+            (5, "Caminhada", 45, "4.1", 2, None), (7, "Corrida", 33, "5.4", 3, None), (9, "Musculação", 52, None, 3, "A"),
+            (10, "Ioga", 40, None, 2, None), (12, "Corrida", 41, "6.5", 4, None), (13, "Musculação", 58, None, 4, "B"),
+            (15, "Bicicleta", 70, "18.3", 3, None), (17, "Caminhada", 50, "4.6", 2, None), (20, "Corrida", 30, "5", 3, None),
+        ):
+            a = novo(
+                Atividade,
+                data_hora=self.momento(-d, 18, self.sorteio.randrange(60)),
+                modalidade=modalidade,
+                duracao_min=minutos,
+                distancia_km=km,
+                esforco=esforco,
+                observacao="Treino leve, joelho sem dor." if d == 1 else "",
+            )
+            for ordem, (exercicio, repeticoes, carga) in enumerate(treinos.get(treino, [])):
+                a.series.create(ordem=ordem, exercicio=exercicio, repeticoes=repeticoes, carga_kg=carga)
+
+        clinica, lab = self.l["clinica"], self.l["lab"]
+        livia, paulo, renata = (
+            novo(Profissional, pessoa=self.p[nome], especialidade=especialidade, registro="CRM 000000 (fictício)", local=clinica)
+            for nome, especialidade in (("Lívia", "Clínica geral"), ("Paulo", "Cardiologia"), ("Renata", "Dermatologia"))
+        )
+        geral = novo(
+            Consulta, profissional=livia, data_hora=self.momento(-40, 9), local=clinica, situacao="realizada",
+            motivo="Consulta anual",
+            perguntas=[{"texto": "Preciso repetir os exames todo ano?", "respondida": True}, {"texto": "Posso voltar a correr?", "respondida": True}],
+            anotacoes="Manter a rotina de atividade física.\n\n- Repetir exames em 6 meses\n- Trazer os resultados na volta",
+            retorno_previsto=self.dia(25),
+        )
+        novo(Consulta, profissional=livia, data_hora=self.momento(-400, 10), local=clinica, situacao="realizada", motivo="Consulta anual", anotacoes="Exames pedidos.")
+        novo(Consulta, profissional=renata, data_hora=self.momento(-90, 15), local=clinica, situacao="cancelada", motivo="Revisão de pele")
+        novo(
+            Consulta, profissional=paulo, data_hora=self.momento(4, 14, 30), local=clinica, motivo="Avaliação para corrida",
+            perguntas=[{"texto": "Preciso de teste ergométrico?", "respondida": False}, {"texto": "Qual a frequência cardíaca segura?", "respondida": False}],
+        )
+        novo(Consulta, profissional=renata, data_hora=self.momento(18, 11), local=clinica, motivo="Revisão de pele")
+        self.ligada("Marcar retorno com Dra. Lívia Torres", 11, geral)
+
+        marcadores = (
+            ("Glicose", "mg/dL", 70, 99, (94, 101, 96, 91, 88)),
+            ("Colesterol total", "mg/dL", None, 190, (212, 205, 198, 187, 181)),
+            ("Vitamina D", "ng/mL", 30, 100, (22, 27, 31, 36, 41)),
+            ("Hemoglobina", "g/dL", 13, 17, ("14,2", "14,5", "14,1", "14,8", "14,6")),
+        )
+        for i, dias in enumerate((760, 580, 395, 210, 32)):
+            e = novo(Exame, nome="Exames de sangue", situacao="com_resultado", data_realizacao=self.dia(-dias), local=lab, consulta=geral if i == 4 else None)
+            for ordem, (marcador, unidade, minimo, maximo, valores) in enumerate(marcadores):
+                e.resultados.create(ordem=ordem, marcador=marcador, valor=str(valores[i]), unidade=unidade, referencia_min=minimo, referencia_max=maximo)
+        novo(Exame, nome="Eletrocardiograma", situacao="agendado", data_agendada=self.momento(3, 8), local=lab)
+        ergometrico = novo(Exame, nome="Teste ergométrico", consulta=geral)
+        novo(Exame, nome="Ultrassom abdominal", situacao="realizado", data_realizacao=self.dia(-120), local=lab, observacao="Aguardando o laudo.")
+        self.ligada("Agendar exame: Teste ergométrico", 1, ergometrico)
+
+    def recordacoes(self):
+        p, l = self.p, self.l
+
+        def r(titulo, tipo, inicio, precisao="dia", pessoas=(), locais=(), **campos):
+            nova = novo(Recordacao, titulo=titulo, tipo=tipo, inicio=inicio, inicio_precisao=precisao, **campos)
+            nova.pessoas.set(p[n] for n in pessoas)
+            nova.locais.set(l[n] for n in locais)
+            return nova
+
+        def ha(anos):
+            return self.hoje.replace(year=self.hoje.year - anos, day=min(self.hoje.day, 28))
+
+        def em(anos, mes, dia):
+            return self.hoje.replace(year=self.hoje.year - anos, month=mes, day=dia)
+
+        portugal = r(
+            "Duas semanas em Portugal", "viagem", em(1, 5, 3), pessoas=("Marina", "Rafael"), locais=("lisboa", "porto"),
+            fim=em(1, 5, 17), detalhes={"motivo": "Férias", "transporte": "Avião e trem", "hospedagem": "Apartamento em Alfama"},
+            relato="Lisboa a pé, muito pastel de nata e um trem até o Porto.\n\nA melhor parte foi **se perder em Alfama** sem pressa nenhuma.",
+        )
+        r("Noite de fado em Alfama", "show", em(1, 5, 6), pessoas=("Marina", "Rafael"), locais=("lisboa",), parte_de=portugal, relato="Casa minúscula, sem microfone. Todo mundo em silêncio.")
+        r("Tarde na Livraria Lello", "passeio", em(1, 5, 12), pessoas=("Marina",), locais=("porto",), parte_de=portugal)
+        bahia = r("Bahia com a família", "viagem", em(3, 7, 8), pessoas=("Helena", "Antônio", "Beatriz"), locais=("pelo", "chapada"), fim=em(3, 7, 20), relato="Primeira viagem da vó de avião.")
+        r("Trilha da Fumacinha", "passeio", em(3, 7, 15), pessoas=("Beatriz",), locais=("chapada",), parte_de=bahia)
+        r("Show no Circo Voador", "show", em(0, 3, 14) if self.hoje.month > 3 else em(1, 3, 14), pessoas=("Rafael", "Júlia"), locais=("circo",), detalhes={"artistas": "Banda fictícia", "setor": "Pista", "musicas": "O bis inteiro"}, relato="Chuva na fila, calor lá dentro.")
+        r("Exposição de arte popular", "exposicao", em(1, 9, 21), pessoas=("Júlia",), locais=("masp",), detalhes={"obras": "Os ex-votos do segundo andar"})
+        r("Jantar de aniversário da Marina", "encontro", ha(2), pessoas=("Marina", "Rafael", "Júlia"), locais=("bistro",), relato="Dividimos quatro sobremesas.")
+        r("Mudança para o apartamento novo", "evento", ha(5), pessoas=("Antônio", "Beatriz"), relato="Dormimos no colchão na sala, comendo pizza na caixa.")
+        r("Fim de semana em Inhotim", "viagem", em(2, 10, 12), pessoas=("Marina",), locais=("inhotim",), fim=em(2, 10, 14))
+        r("Primeiro show que fui sozinho", "show", em(17, 1, 1), "ano", relato="Não lembro o dia, só que voltei de ônibus às 3 da manhã.")
+        r("Formatura do colégio", "evento", em(16, 12, 1), "mes", pessoas=("Rafael",))
+        r("Café com o Caio", "encontro", self.dia(-6), pessoas=("Caio",), locais=("bistro",))
+        r("Manhã na Pinacoteca", "exposicao", self.dia(-19), pessoas=("Beatriz",), locais=("pina",), relato="A Bia quis ver cada escultura duas vezes.")
+
+    def estudos(self):
+        ads = novo(
+            Curso, nome="Análise e Desenvolvimento de Sistemas", tipo="graduacao", instituicao="Faculdade Exemplo",
+            inicio=self.dia(-500), fim_previsto=self.dia(400), meta_semanal_min=360, link="https://example.com",
+            detalhes={"matricula": "2025-0000", "carga_horaria": "2.000 h"},
+        )
+        nuvem = novo(
+            Curso, nome="Fundamentos de Nuvem", tipo="certificacao", instituicao="Emissor Exemplo", inicio=self.dia(-45),
+            fim_previsto=self.dia(30), meta_semanal_min=180, detalhes={"codigo_prova": "EX-900"},
+        )
+        ingles = novo(Curso, nome="Escrita acadêmica", tipo="curso_livre", instituicao="Plataforma Exemplo", situacao="concluido", inicio=self.dia(-300), fim=self.dia(-200))
+        novo(Curso, nome="Especialização em Dados", tipo="pos_graduacao", instituicao="Faculdade Exemplo", situacao="planejado")
+
+        def disciplina(nome, **campos):
+            return novo(Disciplina, curso=ads, nome=nome, media_minima=6, professor=self.p["Marcos"], carga_horaria=80, **campos)
+
+        bd = disciplina("Banco de Dados", periodo="Atual", faltas=2, limite_faltas=10)
+        web = disciplina("Programação Web", periodo="Atual", faltas=5, limite_faltas=10)
+        eng = disciplina("Engenharia de Software", periodo="Atual", faltas=0, limite_faltas=10)
+        disciplina("Lógica de Programação", periodo="Anterior", situacao="aprovada", nota_final="8.7")
+        disciplina("Matemática Discreta", periodo="Anterior", situacao="aprovada", nota_final="7.2")
+
+        def prova(curso, titulo, dias, hora=19, nota=None, **campos):
+            return novo(Avaliacao, curso=curso, titulo=titulo, data_hora=self.momento(dias, hora), nota=nota, situacao="prevista" if dias >= 0 else "realizada", **campos)
+
+        campus = self.l["campus"]
+        prova(ads, "P1 de Banco de Dados", -35, nota="8.5", disciplina=bd, peso=3, local=campus)
+        prova(ads, "Projeto de modelagem", -14, nota="9", disciplina=bd, peso=2, tipo="trabalho")
+        prova(ads, "P2 de Banco de Dados", 6, disciplina=bd, peso=5, local=campus)
+        prova(ads, "Entrega do site responsivo", 2, 23, disciplina=web, peso=4, tipo="trabalho")
+        prova(ads, "P1 de Programação Web", -28, nota="6.5", disciplina=web, peso=6, local=campus)
+        prova(ads, "Seminário de Engenharia", 13, disciplina=eng, peso=4, tipo="trabalho", local=campus)
+        prova(nuvem, "Simulado 1", -12, 10, nota=62, nota_maxima=100, nota_minima=70, tipo="simulado")
+        prova(nuvem, "Simulado 2", -3, 10, nota=78, nota_maxima=100, nota_minima=70, tipo="simulado")
+        oficial = prova(nuvem, "Prova EX-900", 20, 9, nota_maxima=100, nota_minima=70, tipo="prova_certificacao")
+        self.ligada("Fazer o simulado 3", 8, oficial)
+
+        ordem = 0
+        topicos = {}
+        for curso, pai, peso, filhos in (
+            (nuvem, "Conceitos de nuvem", None, (("Modelos de serviço", 15, "dominado"), ("Nuvem pública e privada", 10, "dominado"))),
+            (nuvem, "Arquitetura e serviços", None, (("Computação", 15, "dominado"), ("Redes", 10, "revisar"), ("Armazenamento", 10, "estudando"))),
+            (nuvem, "Gestão e governança", None, (("Custos", 20, "estudando"), ("Segurança", 20, "nao_iniciado"))),
+            (ads, "Banco de Dados", None, (("Modelo relacional", None, "dominado"), ("SQL", None, "dominado"), ("Normalização", None, "revisar"), ("Índices e transações", None, "estudando"))),
+            (ads, "Programação Web", None, (("HTML e CSS", None, "dominado"), ("JavaScript", None, "estudando"), ("APIs REST", None, "nao_iniciado"))),
+        ):
+            ordem += 1
+            acima = novo(Topico, curso=curso, nome=pai, ordem=ordem, peso=peso)
+            for nome, peso_filho, situacao in filhos:
+                ordem += 1
+                topicos[nome] = novo(Topico, curso=curso, nome=nome, ordem=ordem, topico_pai=acima, peso=peso_filho, situacao=situacao)
+
+        livro = novo(Material, curso=ads, titulo="Sistemas de Banco de Dados", tipo="livro", autor="Autora Exemplo", situacao="em_uso")
+        novo(Material, curso=ads, titulo="Guia de JavaScript", tipo="site", link="https://example.com/js", situacao="em_uso")
+        aulas = novo(Material, curso=nuvem, titulo="Trilha oficial em vídeo", tipo="videoaula", link="https://example.com/aulas", situacao="em_uso")
+        novo(Material, curso=nuvem, titulo="Apostila de exercícios", tipo="apostila", situacao="a_ver")
+
+        for d, curso, minutos, topico, material, obs in (
+            (0, nuvem, 50, "Custos", aulas, "Parei na aula 14."), (1, ads, 90, "Índices e transações", livro, "Capítulo 8 até a página 212."),
+            (2, nuvem, 45, "Armazenamento", aulas, ""), (3, ads, 75, "JavaScript", None, "Exercícios de promessas."),
+            (4, ads, 60, "Normalização", livro, ""), (6, nuvem, 60, "Redes", aulas, ""), (8, ads, 120, "SQL", livro, "Lista 3 completa."),
+            (9, nuvem, 40, "Computação", aulas, ""), (11, ads, 55, "HTML e CSS", None, ""), (14, nuvem, 80, "Modelos de serviço", aulas, ""),
+        ):
+            s = novo(Sessao, curso=curso, data_hora=self.momento(-d, 6 if d == 0 else 20, 30), duracao_min=minutos, material=material, observacao=obs)
+            s.topicos.add(topicos[topico])
+
+        certificado = novo(Certificado, curso=ingles, data_emissao=self.dia(-195), validade=self.dia(170), codigo="EXEMPLO-0001")
+        self.ligada("Renovar certificado: Escrita acadêmica", 80, certificado)

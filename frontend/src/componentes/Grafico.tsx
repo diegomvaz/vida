@@ -59,13 +59,19 @@ export function Grafico({ dados }: { dados: Marcador }) {
   }
 
   return (
-    <figure className="cartao grafico">
+    <figure className="cartao grafico mod-saude">
       <figcaption>
-        <h2>{dados.marcador}</h2>
+        <div>
+          <h2>{dados.marcador}</h2>
+          <small>
+            {textoFaixa(p.minimo, p.maximo) && `faixa do laudo: ${textoFaixa(p.minimo, p.maximo)}`}
+          </small>
+        </div>
         <p>
-          <strong>
+          <strong className="num">
             {numero(p.valor)} {unidade}
-          </strong>{" "}
+          </strong>
+          <br />
           <small>{[dataCurta(p.data), situacao(p.dentro)].filter(Boolean).join(", ")}</small>
         </p>
       </figcaption>
@@ -83,7 +89,7 @@ export function Grafico({ dados }: { dados: Marcador }) {
           >
             {marcas.map((m) => (
               <g key={m}>
-                <line className="grade" x1={MARGEM.esquerda} x2={largura - MARGEM.direita} y1={y(m)} y2={y(m)} />
+                <line className="grade-y" x1={MARGEM.esquerda} x2={largura - MARGEM.direita} y1={y(m)} y2={y(m)} />
                 <text x={MARGEM.esquerda - 8} y={y(m) + 4} textAnchor="end">
                   {m.toLocaleString("pt-BR", { maximumFractionDigits: casas })}
                 </text>
@@ -119,7 +125,7 @@ export function Grafico({ dados }: { dados: Marcador }) {
         )}
       </div>
       <details>
-        <summary>Tabela</summary>
+        <summary>Ver tabela</summary>
         <div className="rolagem">
           <table>
             <thead>

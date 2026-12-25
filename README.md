@@ -60,6 +60,9 @@ autenticador (Google Authenticator, Aegis, 1Password etc.).
 Com `DEBUG=true`, o usuário `admin` com senha `admin` entra com o código fixo `123456`, para
 testes. No servidor, `DEBUG` fica desligado e esse atalho não existe.
 
+Para ver o app cheio, `python manage.py popular` cria dados fictícios em todos os módulos, e
+`python manage.py popular --limpar` remove só eles. O comando se recusa a rodar sem `DEBUG`.
+
 Sem `DATABASE_URL`, os dados ficam em `backend/dev.sqlite3`. Para usar Postgres, rode
 `docker compose up -d` e descomente a linha em `.env`.
 

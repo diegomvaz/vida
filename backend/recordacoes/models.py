@@ -1,7 +1,6 @@
 import calendar
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from nucleo.models import Local, ModeloBase, Pessoa
@@ -48,9 +47,6 @@ class Recordacao(ModeloBase):
     locais = models.ManyToManyField(Local, blank=True, related_name="recordacoes")
     pessoas = models.ManyToManyField(Pessoa, blank=True, related_name="recordacoes")
     relato = models.TextField(blank=True)
-    nota = models.PositiveSmallIntegerField(
-        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(5)]
-    )
     detalhes = models.JSONField(default=dict, blank=True)
     parte_de = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="partes"

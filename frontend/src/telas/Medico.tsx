@@ -1,15 +1,39 @@
 import { useQuery } from "@tanstack/react-query";
+import {
+  ChartLine,
+  Check,
+  FileDown,
+  FlaskConical,
+  ListTodo,
+  Pencil,
+  Plus,
+  Stethoscope,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import Markdown from "react-markdown";
 import { Link, useNavigate, useParams } from "react-router";
 
-import { useAba } from "../componentes/Abas";
+import { AbasSaude } from "../componentes/Abas";
 import { Campo, Carregando, Folha } from "../componentes/base";
 import { useEnviar } from "../componentes/enviar";
 import { FormRegistro } from "../componentes/FormRegistro";
 import { Grafico, textoFaixa } from "../componentes/Grafico";
 import { TarefasLigadas } from "../componentes/TarefasLigadas";
-import { dataCurta, dataHora, isoEm } from "../formato";
+import {
+  Avatar,
+  Azulejo,
+  BotaoIcone,
+  Cabecalho,
+  DataBloco,
+  Fatos,
+  Painel,
+  Partes,
+  Selo,
+  Situacao,
+  Vazio,
+} from "../componentes/ui";
+import { dataCurta, dataHora, hora, isoEm } from "../formato";
 import {
   camposConsulta,
   camposDepoisDaConsulta,
@@ -23,79 +47,63 @@ import {
 } from "../modulos/saude";
 import type { Consulta, Exame, Marcador, Profissional } from "../tipos";
 
-const ABAS = {
-  consultas: "Consultas",
-  exames: "Exames",
-  resultados: "Resultados",
-  profissionais: "Profissionais",
-};
-
-export function Medico() {
-  const [aba, barra] = useAba(ABAS);
-  const [exportando, setExportando] = useState(false);
+function BotaoExportar() {
+  const [aberto, setAberto] = useState(false);
+  const [de, setDe] = useState(isoEm(-365));
+  const [ate, setAte] = useState(isoEm(0));
   return (
     <>
-      <h1>Acompanhamento médico</h1>
-      {barra}
-      {aba === "consultas" && <Consultas />}
-      {aba === "exames" && <Exames />}
-      {aba === "resultados" && <Resultados />}
-      {aba === "profissionais" && <Profissionais />}
-      <div className="rodape">
-        <button onClick={() => setExportando(true)}>Exportar PDF</button>
-      </div>
-      {exportando && (
-        <Folha titulo="Histórico em PDF" aoFechar={() => setExportando(false)}>
-          <Exportar />
+      <button onClick={() => setAberto(true)}>
+        <FileDown aria-hidden="true" />
+        Exportar PDF
+      </button>
+      {aberto && (
+        <Folha titulo="Histórico em PDF" aoFechar={() => setAberto(false)}>
+          <p className="apoio">
+            Reúne as consultas realizadas e os exames do período, com as faixas de cada laudo.
+          </p>
+          <div className="dupla">
+            <Campo rotulo="De">
+              <input type="date" value={de} max={ate} onChange={(e) => setDe(e.target.value)} />
+            </Campo>
+            <Campo rotulo="Até">
+              <input type="date" value={ate} min={de} onChange={(e) => setAte(e.target.value)} />
+            </Campo>
+          </div>
+          {de && ate && de <= ate ? (
+            <a className="botao principal" href={`/api/historico.pdf?de=${de}&ate=${ate}`} download>
+              <FileDown aria-hidden="true" />
+              Baixar PDF
+            </a>
+          ) : (
+            <p className="erro">Escolha um período válido.</p>
+          )}
         </Folha>
       )}
     </>
   );
 }
 
-function Exportar() {
-  const [de, setDe] = useState(isoEm(-365));
-  const [ate, setAte] = useState(isoEm(0));
-  return (
-    <div className="grupo">
-      <p>Consultas realizadas e exames do período, com as faixas de cada laudo.</p>
-      <div className="dupla">
-        <Campo rotulo="De">
-          <input type="date" value={de} max={ate} onChange={(e) => setDe(e.target.value)} />
-        </Campo>
-        <Campo rotulo="Até">
-          <input type="date" value={ate} min={de} onChange={(e) => setAte(e.target.value)} />
-        </Campo>
-      </div>
-      {de && ate && de <= ate ? (
-        <a className="botao principal" href={`/api/historico.pdf?de=${de}&ate=${ate}`} download>
-          Baixar PDF
-        </a>
-      ) : (
-        <p className="erro">Escolha um período válido.</p>
-      )}
-    </div>
-  );
-}
-
-const LinhasConsultas = ({ consultas }: { consultas: Consulta[] }) => (
-  <ul className="simples">
+const ItensConsultas = ({ consultas }: { consultas: Consulta[] }) => (
+  <ul className="itens">
     {consultas.map((c) => (
       <li key={c.id}>
-        <Link to={`/saude/consultas/${c.id}`}>
+        <DataBloco iso={c.data_hora.slice(0, 10)} modulo="saude" />
+        <Link to={`/saude/consultas/${c.id}`} className="corpo">
           {c.profissional_nome}
-          <small className="bloco">{[c.especialidade, c.motivo].filter(Boolean).join(", ")}</small>
+          <Partes
+            itens={[hora(c.data_hora), c.data_hora.slice(0, 4), c.especialidade, c.motivo]}
+          />
         </Link>
-        <small>
-          {dataHora(c.data_hora)}
-          <span className="bloco">{CONSULTAS[c.situacao].toLowerCase()}</span>
-        </small>
+        <span className="passa">
+          <Situacao valor={c.situacao} nomes={CONSULTAS} />
+        </span>
       </li>
     ))}
   </ul>
 );
 
-function Consultas() {
+export function Consultas() {
   const navegar = useNavigate();
   const [criando, setCriando] = useState(false);
   const consulta = useQuery<Consulta[]>({ queryKey: ["consultas"] });
@@ -106,21 +114,28 @@ function Consultas() {
   const outras = consulta.data.filter((c) => !proximas.includes(c));
   return (
     <>
-      <div>
-        <button onClick={() => setCriando(true)}>Nova consulta</button>
-      </div>
-      {consulta.data.length === 0 && <p className="vazio">Nenhuma consulta cadastrada.</p>}
+      <Cabecalho titulo="Consultas">
+        <BotaoExportar />
+        <button className="principal" onClick={() => setCriando(true)}>
+          <Plus aria-hidden="true" />
+          Nova consulta
+        </button>
+      </Cabecalho>
+      <AbasSaude />
+      {consulta.data.length === 0 && (
+        <Vazio icone={Stethoscope} titulo="Nenhuma consulta cadastrada">
+          <p>Anote a data, prepare as perguntas e guarde as orientações no mesmo lugar.</p>
+        </Vazio>
+      )}
       {proximas.length > 0 && (
-        <section>
-          <h2>Próximas</h2>
-          <LinhasConsultas consultas={proximas} />
-        </section>
+        <Painel titulo="Próximas" total={proximas.length}>
+          <ItensConsultas consultas={proximas} />
+        </Painel>
       )}
       {outras.length > 0 && (
-        <section>
-          <h2>Anteriores</h2>
-          <LinhasConsultas consultas={outras} />
-        </section>
+        <Painel titulo="Anteriores" total={outras.length}>
+          <ItensConsultas consultas={outras} />
+        </Painel>
       )}
       {criando && (
         <Folha titulo="Nova consulta" aoFechar={() => setCriando(false)}>
@@ -136,22 +151,31 @@ function Consultas() {
   );
 }
 
-const dataExame = (e: Exame) =>
+const quandoExame = (e: Exame) =>
   e.data_realizacao
     ? dataCurta(e.data_realizacao)
     : e.situacao === "agendado" && e.data_agendada
       ? dataHora(e.data_agendada)
       : "";
 
-const LinhasExames = ({ exames }: { exames: Exame[] }) => (
-  <ul className="simples">
+const ItensExames = ({ exames }: { exames: Exame[] }) => (
+  <ul className="itens">
     {exames.map((e) => (
       <li key={e.id}>
-        <Link to={`/saude/exames/${e.id}`}>
+        <Azulejo modulo="saude" icone={FlaskConical} />
+        <Link to={`/saude/exames/${e.id}`} className="corpo">
           {e.nome}
-          <small className="bloco">{EXAMES[e.situacao].toLowerCase()}</small>
+          <Partes
+            itens={[
+              quandoExame(e),
+              e.local_nome,
+              e.resultados.length > 0 && `${e.resultados.length} resultados`,
+            ]}
+          />
         </Link>
-        <small>{dataExame(e)}</small>
+        <span className="passa">
+          <Situacao valor={e.situacao} nomes={EXAMES} />
+        </span>
       </li>
     ))}
   </ul>
@@ -171,64 +195,94 @@ function NovoExame({ consulta, aoFechar }: { consulta?: string; aoFechar: () => 
   );
 }
 
-function Exames() {
+export function Exames() {
   const [criando, setCriando] = useState(false);
   const consulta = useQuery<Exame[]>({ queryKey: ["exames"] });
   if (!consulta.data) return <Carregando consulta={consulta} />;
+  const abertos = consulta.data.filter((e) => ["pedido", "agendado"].includes(e.situacao));
+  const feitos = consulta.data.filter((e) => !abertos.includes(e));
   return (
     <>
-      <div>
-        <button onClick={() => setCriando(true)}>Novo exame</button>
-      </div>
-      {consulta.data.length ? (
-        <LinhasExames exames={consulta.data} />
-      ) : (
-        <p className="vazio">Nenhum exame cadastrado.</p>
+      <Cabecalho titulo="Exames">
+        <button className="principal" onClick={() => setCriando(true)}>
+          <Plus aria-hidden="true" />
+          Novo exame
+        </button>
+      </Cabecalho>
+      <AbasSaude />
+      {consulta.data.length === 0 && (
+        <Vazio icone={FlaskConical} titulo="Nenhum exame cadastrado">
+          <p>Acompanhe do pedido ao resultado.</p>
+        </Vazio>
+      )}
+      {abertos.length > 0 && (
+        <Painel titulo="Para fazer" total={abertos.length}>
+          <ItensExames exames={abertos} />
+        </Painel>
+      )}
+      {feitos.length > 0 && (
+        <Painel titulo="Feitos" total={feitos.length}>
+          <ItensExames exames={feitos} />
+        </Painel>
       )}
       {criando && <NovoExame aoFechar={() => setCriando(false)} />}
     </>
   );
 }
 
-function Resultados() {
+export function Resultados() {
   const consulta = useQuery<Marcador[]>({ queryKey: ["marcadores"] });
   if (!consulta.data) return <Carregando consulta={consulta} />;
-  if (!consulta.data.length)
-    return <p className="vazio">Os gráficos aparecem quando um exame tem resultados numéricos.</p>;
   return (
     <>
-      <small>A barra clara é a faixa de referência impressa em cada laudo.</small>
-      {consulta.data.map((m) => (
-        <Grafico key={`${m.marcador}|${m.unidade}`} dados={m} />
-      ))}
+      <Cabecalho titulo="Resultados" sub="A coluna clara é a faixa de referência impressa em cada laudo." />
+      <AbasSaude />
+      {consulta.data.length ? (
+        <div className="grade">
+          {consulta.data.map((m) => (
+            <Grafico key={`${m.marcador}|${m.unidade}`} dados={m} />
+          ))}
+        </div>
+      ) : (
+        <Vazio icone={ChartLine} titulo="Ainda não há gráficos">
+          <p>Eles aparecem quando um exame tem resultados numéricos.</p>
+        </Vazio>
+      )}
     </>
   );
 }
 
-function Profissionais() {
+export function Profissionais() {
   const [aberto, setAberto] = useState<Profissional | "novo" | null>(null);
   const consulta = useQuery<Profissional[]>({ queryKey: ["profissionais"] });
   if (!consulta.data) return <Carregando consulta={consulta} />;
   const fechar = () => setAberto(null);
   return (
     <>
-      <div>
-        <button onClick={() => setAberto("novo")}>Novo profissional</button>
-      </div>
+      <Cabecalho titulo="Profissionais">
+        <button className="principal" onClick={() => setAberto("novo")}>
+          <Plus aria-hidden="true" />
+          Novo profissional
+        </button>
+      </Cabecalho>
+      <AbasSaude />
       {consulta.data.length ? (
-        <ul className="simples">
-          {consulta.data.map((p) => (
-            <li key={p.id}>
-              <button className="abrir" onClick={() => setAberto(p)}>
-                {p.nome}
-                <small className="bloco">{p.especialidade}</small>
-              </button>
-              <small>{p.ativo ? "" : "inativo"}</small>
-            </li>
-          ))}
-        </ul>
+        <Painel>
+          <ul className="itens">
+            {consulta.data.map((p) => (
+              <li key={p.id}>
+                <Avatar nome={p.nome} />
+                <button className="corpo" onClick={() => setAberto(p)}>
+                  {p.nome}
+                  <Partes itens={[p.especialidade, p.registro]} />
+                </button>
+                {!p.ativo && <Selo>inativo</Selo>}
+              </li>
+            ))}
+          </ul>
+        </Painel>
       ) : (
-        <p className="vazio">Nenhum profissional cadastrado.</p>
+        <Vazio icone={Stethoscope} titulo="Nenhum profissional cadastrado" />
       )}
       {aberto === "novo" && (
         <Folha titulo="Novo profissional" aoFechar={fechar}>
@@ -242,6 +296,9 @@ function Profissionais() {
       )}
       {aberto && aberto !== "novo" && (
         <Folha titulo={aberto.nome} aoFechar={fechar}>
+          <p>
+            <Link to={`/pessoas/${aberto.pessoa}`}>Telefone e outros dados</Link>
+          </p>
           <FormRegistro
             rota="profissionais"
             id={aberto.id}
@@ -250,9 +307,6 @@ function Profissionais() {
             aoSalvar={fechar}
             aoExcluir={fechar}
           />
-          <p>
-            <Link to={`/pessoas/${aberto.pessoa}`}>Telefone e outros dados</Link>
-          </p>
         </Folha>
       )}
     </>
@@ -275,23 +329,16 @@ export function PaginaConsulta() {
 
   return (
     <>
-      <header className="topo">
-        <h1>{c.profissional_nome}</h1>
-        <button className="discreto" onClick={() => setFolha("editar")}>
+      <Cabecalho
+        titulo={c.profissional_nome}
+        sub={[c.especialidade, c.motivo].filter(Boolean).join(", ")}
+        voltar={["/saude/consultas", "Consultas"]}
+        icone={<Avatar nome={c.profissional_nome} grande />}
+      >
+        <button onClick={() => setFolha("editar")}>
+          <Pencil aria-hidden="true" />
           Editar
         </button>
-      </header>
-      <Fatos
-        itens={[
-          ["Quando", dataHora(c.data_hora)],
-          ["Situação", CONSULTAS[c.situacao]],
-          ["Especialidade", c.especialidade],
-          ["Local", c.local_nome],
-          ["Motivo", c.motivo],
-          ["Retorno previsto", c.retorno_previsto && dataCurta(c.retorno_previsto)],
-        ]}
-      />
-      <div className="linha">
         {c.situacao === "agendada" && (
           <button
             className="principal"
@@ -303,89 +350,125 @@ export function PaginaConsulta() {
               )
             }
           >
+            <Check aria-hidden="true" />
             Marcar como realizada
           </button>
         )}
-        <button onClick={() => setFolha("depois")}>Orientações e retorno</button>
-        {c.retorno_previsto && (
-          <button
-            disabled={enviando}
-            onClick={() => enviar({ rota: `consultas/${id}/gerar-tarefa`, aviso: "Tarefa criada." })}
-          >
-            Criar tarefa para marcar o retorno
-          </button>
-        )}
-      </div>
-
-      <section>
-        <h2>Perguntas para levar</h2>
-        {c.perguntas.length > 0 && (
-          <ul className="simples">
-            {c.perguntas.map((p, i) => (
-              <li key={i}>
-                <label className="caixa">
-                  <input
-                    type="checkbox"
-                    checked={p.respondida}
-                    disabled={enviando}
-                    onChange={() =>
-                      gravarPerguntas(
-                        c.perguntas.map((q, j) => (j === i ? { ...q, respondida: !q.respondida } : q)),
-                      )
-                    }
-                  />
-                  {p.texto}
-                </label>
-                <button
-                  className="discreto"
-                  aria-label={`Remover pergunta ${i + 1}`}
-                  disabled={enviando}
-                  onClick={() => gravarPerguntas(c.perguntas.filter((_, j) => j !== i))}
-                >
-                  ×
+      </Cabecalho>
+      <div className="colunas">
+        <div className="pilha">
+          <Painel titulo="Perguntas para levar" total={c.perguntas.length}>
+            {c.perguntas.length > 0 && (
+              <ul className="itens">
+                {c.perguntas.map((p, i) => (
+                  <li key={i}>
+                    <label className="caixa" style={{ flex: 1 }}>
+                      <input
+                        type="checkbox"
+                        checked={p.respondida}
+                        disabled={enviando}
+                        onChange={() =>
+                          gravarPerguntas(
+                            c.perguntas.map((q, j) =>
+                              j === i ? { ...q, respondida: !q.respondida } : q,
+                            ),
+                          )
+                        }
+                      />
+                      {p.texto}
+                    </label>
+                    <BotaoIcone
+                      icone={X}
+                      rotulo={`Remover pergunta ${i + 1}`}
+                      disabled={enviando}
+                      onClick={() => gravarPerguntas(c.perguntas.filter((_, j) => j !== i))}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form
+              className="rapida"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!pergunta.trim() || enviando) return;
+                gravarPerguntas([...c.perguntas, { texto: pergunta.trim(), respondida: false }]);
+                setPergunta("");
+              }}
+            >
+              <Plus aria-hidden="true" />
+              <input
+                aria-label="Nova pergunta"
+                placeholder="Adicionar pergunta"
+                maxLength={500}
+                value={pergunta}
+                onChange={(e) => setPergunta(e.target.value)}
+              />
+              {pergunta.trim() && (
+                <button className="principal" disabled={enviando}>
+                  Adicionar
                 </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form
-          className="linha estica"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!pergunta.trim() || enviando) return;
-            gravarPerguntas([...c.perguntas, { texto: pergunta.trim(), respondida: false }]);
-            setPergunta("");
-          }}
-        >
-          <input
-            aria-label="Nova pergunta"
-            placeholder="Nova pergunta"
-            maxLength={500}
-            value={pergunta}
-            onChange={(e) => setPergunta(e.target.value)}
-          />
-          <button disabled={enviando}>Adicionar</button>
-        </form>
-      </section>
-
-      {c.anotacoes && (
-        <section>
-          <h2>Orientações recebidas</h2>
-          <div className="markdown">
-            <Markdown>{c.anotacoes}</Markdown>
-          </div>
-        </section>
-      )}
-      <section>
-        <header className="topo">
-          <h2>Exames pedidos</h2>
-          <button className="discreto" onClick={() => setFolha("exame")}>
-            Novo exame
-          </button>
-        </header>
-        {exames.length > 0 && <LinhasExames exames={exames} />}
-      </section>
-      <TarefasLigadas origem={c.id} />
+              )}
+            </form>
+          </Painel>
+          <Painel
+            titulo="Orientações recebidas"
+            acao={
+              <button className="discreto" onClick={() => setFolha("depois")}>
+                {c.anotacoes ? "Editar" : "Anotar"}
+              </button>
+            }
+          >
+            <div className="recheio markdown">
+              {c.anotacoes ? <Markdown>{c.anotacoes}</Markdown> : <p>Nada anotado ainda.</p>}
+            </div>
+          </Painel>
+          <Painel
+            titulo="Exames pedidos"
+            total={exames.length}
+            acao={
+              <button className="discreto" onClick={() => setFolha("exame")}>
+                <Plus aria-hidden="true" />
+                Novo exame
+              </button>
+            }
+          >
+            {exames.length > 0 ? (
+              <ItensExames exames={exames} />
+            ) : (
+              <div className="recheio apoio">Nenhum exame ligado a esta consulta.</div>
+            )}
+          </Painel>
+        </div>
+        <div className="pilha">
+          <Painel titulo="Informações">
+            <div className="recheio">
+              <Fatos
+                itens={[
+                  ["Situação", <Situacao valor={c.situacao} nomes={CONSULTAS} />],
+                  ["Quando", dataHora(c.data_hora)],
+                  ["Local", c.local_nome],
+                  ["Retorno", c.retorno_previsto && dataCurta(c.retorno_previsto)],
+                ]}
+              />
+              {c.retorno_previsto ? (
+                <button
+                  disabled={enviando}
+                  onClick={() =>
+                    enviar({ rota: `consultas/${id}/gerar-tarefa`, aviso: "Tarefa criada." })
+                  }
+                >
+                  <ListTodo aria-hidden="true" />
+                  Lembrar de marcar o retorno
+                </button>
+              ) : (
+                <button onClick={() => setFolha("depois")}>Definir retorno</button>
+              )}
+            </div>
+          </Painel>
+          <TarefasLigadas origem={c.id} />
+        </div>
+      </div>
 
       {folha === "editar" && (
         <Folha titulo="Editar consulta" aoFechar={fechar}>
@@ -395,7 +478,7 @@ export function PaginaConsulta() {
             campos={camposConsulta}
             inicial={c}
             aoSalvar={fechar}
-            aoExcluir={() => navegar("/saude/medico", { replace: true })}
+            aoExcluir={() => navegar("/saude/consultas", { replace: true })}
           />
         </Folha>
       )}
@@ -423,78 +506,90 @@ export function PaginaExame() {
   const consulta = useQuery<Exame>({ queryKey: ["exames", id] });
   if (!consulta.data) return <Carregando consulta={consulta} />;
   const e = consulta.data;
+  const limite = (v: string | number | null) => (v === null ? null : Number(v));
   return (
     <>
-      <header className="topo">
-        <h1>{e.nome}</h1>
-        <button className="discreto" onClick={() => setEditando(true)}>
-          Editar
-        </button>
-      </header>
-      <Fatos
-        itens={[
-          ["Situação", EXAMES[e.situacao]],
-          [e.data_realizacao ? "Feito em" : "Marcado para", dataExame(e)],
-          ["Local", e.local_nome],
-          ["Observação", e.observacao],
-        ]}
-      />
-      {e.consulta && (
-        <p>
-          <Link to={`/saude/consultas/${e.consulta}`}>Ver a consulta que pediu</Link>
-        </p>
-      )}
-      <div className="linha">
+      <Cabecalho
+        titulo={e.nome}
+        sub={quandoExame(e)}
+        voltar={["/saude/exames", "Exames"]}
+        icone={<Azulejo modulo="saude" icone={FlaskConical} grande />}
+      >
         {e.situacao === "pedido" && (
           <button
             disabled={enviando}
             onClick={() => enviar({ rota: `exames/${id}/gerar-tarefa`, aviso: "Tarefa criada." })}
           >
+            <ListTodo aria-hidden="true" />
             Criar tarefa para agendar
           </button>
         )}
         <button className="principal" onClick={() => setEditando(true)}>
-          {e.resultados.length ? "Editar resultados" : "Atualizar situação ou resultados"}
+          <Pencil aria-hidden="true" />
+          Editar
         </button>
-      </div>
-      {e.resultados.length > 0 && (
-        <section>
-          <h2>Resultados</h2>
-          <div className="rolagem cartao">
-            <table>
-              <thead>
-                <tr>
-                  <th>Marcador</th>
-                  <th>Valor</th>
-                  <th>Faixa do laudo</th>
-                  <th>Situação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {e.resultados.map((r, i) => (
-                  <tr key={i}>
-                    <td>{r.marcador}</td>
-                    <td>
-                      {r.valor} {r.unidade}
-                    </td>
-                    <td>
-                      {textoFaixa(
-                        r.referencia_min === null ? null : Number(r.referencia_min),
-                        r.referencia_max === null ? null : Number(r.referencia_max),
-                      )}{" "}
-                      {r.referencia_texto}
-                    </td>
-                    <td>
-                      {r.dentro_da_faixa === null ? "" : r.dentro_da_faixa ? "dentro" : "fora"}
-                    </td>
+      </Cabecalho>
+      <div className="colunas">
+        <Painel titulo="Resultados" total={e.resultados.length}>
+          {e.resultados.length ? (
+            <div className="rolagem">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Marcador</th>
+                    <th>Valor</th>
+                    <th>Faixa do laudo</th>
+                    <th>Situação</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-      <TarefasLigadas origem={e.id} />
+                </thead>
+                <tbody>
+                  {e.resultados.map((r, i) => (
+                    <tr key={i}>
+                      <td>{r.marcador}</td>
+                      <td>
+                        <strong>{r.valor}</strong> {r.unidade}
+                      </td>
+                      <td>
+                        {textoFaixa(limite(r.referencia_min), limite(r.referencia_max))}{" "}
+                        {r.referencia_texto}
+                      </td>
+                      <td>
+                        {r.dentro_da_faixa !== null && (
+                          <Selo tom={r.dentro_da_faixa ? "neutro" : "alerta"}>
+                            {r.dentro_da_faixa ? "dentro" : "fora"}
+                          </Selo>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Vazio icone={ChartLine} titulo="Sem resultados ainda">
+              <p>Quando o laudo sair, edite o exame e copie os valores.</p>
+            </Vazio>
+          )}
+        </Painel>
+        <div className="pilha">
+          <Painel titulo="Informações">
+            <div className="recheio">
+              <Fatos
+                itens={[
+                  ["Situação", <Situacao valor={e.situacao} nomes={EXAMES} />],
+                  ["Local", e.local_nome],
+                  ["Observação", e.observacao],
+                  [
+                    "Pedido em",
+                    e.consulta && <Link to={`/saude/consultas/${e.consulta}`}>Ver a consulta</Link>,
+                  ],
+                ]}
+              />
+            </div>
+          </Painel>
+          <TarefasLigadas origem={e.id} />
+        </div>
+      </div>
       {editando && (
         <Folha titulo="Editar exame" aoFechar={() => setEditando(false)}>
           <FormRegistro
@@ -503,25 +598,10 @@ export function PaginaExame() {
             campos={camposExame}
             inicial={e}
             aoSalvar={() => setEditando(false)}
-            aoExcluir={() => navegar("/saude/medico?aba=exames", { replace: true })}
+            aoExcluir={() => navegar("/saude/exames", { replace: true })}
           />
         </Folha>
       )}
     </>
-  );
-}
-
-export function Fatos({ itens }: { itens: [string, string | null | undefined | false][] }) {
-  return (
-    <dl className="fatos">
-      {itens
-        .filter(([, valor]) => valor)
-        .map(([nome, valor]) => (
-          <div key={nome}>
-            <dt>{nome}</dt>
-            <dd>{valor}</dd>
-          </div>
-        ))}
-    </dl>
   );
 }

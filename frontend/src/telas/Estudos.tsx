@@ -1,4 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
+import {
+  Award,
+  BookOpen,
+  ClipboardList,
+  Clock,
+  ExternalLink,
+  GraduationCap,
+  ListTodo,
+  ListTree,
+  type LucideIcon,
+  Pencil,
+  Plus,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import Markdown from "react-markdown";
 import { Link, useNavigate, useParams } from "react-router";
@@ -8,7 +21,18 @@ import { Carregando, Folha } from "../componentes/base";
 import { useEnviar } from "../componentes/enviar";
 import { type CampoDef, type Dados, FormRegistro } from "../componentes/FormRegistro";
 import { TarefasLigadas } from "../componentes/TarefasLigadas";
-import { dataCurta, dataHora, duracao, isoEm, numero } from "../formato";
+import {
+  Azulejo,
+  BotaoIcone,
+  Cabecalho,
+  DataBloco,
+  Fatos,
+  Painel,
+  Partes,
+  Situacao,
+  Vazio,
+} from "../componentes/ui";
+import { dataCurta, dataHora, diasAte, duracao, hora, isoEm, numero, prazo } from "../formato";
 import {
   camposAvaliacao,
   camposCertificado,
@@ -17,6 +41,7 @@ import {
   camposMaterial,
   camposSessao,
   camposTopico,
+  Cronometro,
   novaSessao,
   novoCertificado,
   novoCurso,
@@ -38,28 +63,56 @@ import type {
   Sessao,
   Topico,
 } from "../tipos";
-import { Fatos } from "./Medico";
 
-function Progresso({ curso }: { curso: Curso }) {
-  if (curso.progresso === null) return null;
-  return (
-    <span className="progresso">
-      <progress max={100} value={curso.progresso} aria-label="Tópicos dominados" />
-      <small>{numero(curso.progresso)}% dominado</small>
+const Barra = (props: { nome: string; valor: string; atual: number; maximo: number }) => (
+  <div className="progresso mod-estudos">
+    <span>
+      {props.nome} <b>{props.valor}</b>
     </span>
+    <progress max={props.maximo} value={Math.min(props.atual, props.maximo)} aria-label={props.nome} />
+  </div>
+);
+
+function Andamento({ curso: c }: { curso: Curso }) {
+  return (
+    <>
+      {c.progresso !== null && (
+        <Barra
+          nome="Tópicos dominados"
+          valor={`${numero(c.progresso)}%`}
+          atual={c.progresso}
+          maximo={100}
+        />
+      )}
+      {c.meta_semanal_min ? (
+        <Barra
+          nome="Estudo na semana"
+          valor={`${duracao(c.minutos_semana)} de ${duracao(c.meta_semanal_min)}`}
+          atual={c.minutos_semana}
+          maximo={c.meta_semanal_min}
+        />
+      ) : null}
+    </>
   );
 }
 
-const semana = (c: Curso) =>
-  c.meta_semanal_min
-    ? `${duracao(c.minutos_semana)} de ${duracao(c.meta_semanal_min)} nesta semana`
-    : c.minutos_semana
-      ? `${duracao(c.minutos_semana)} nesta semana`
-      : "";
+const itensProvas = (provas: Avaliacao[]) =>
+  provas.map((a) => (
+    <li key={a.id}>
+      <DataBloco iso={a.data_hora.slice(0, 10)} modulo="estudos" />
+      <Link to={`/estudos/${a.curso}?aba=avaliacoes`} className="corpo">
+        {a.titulo}
+        <Partes itens={[TIPOS_AVALIACAO[a.tipo], hora(a.data_hora), a.disciplina_nome ?? a.curso_nome]} />
+      </Link>
+      {diasAte(a.data_hora.slice(0, 10)) < 7 && (
+        <span className="lado passa">{prazo(a.data_hora.slice(0, 10))}</span>
+      )}
+    </li>
+  ));
 
 export function Estudos() {
   const navegar = useNavigate();
-  const [criando, setCriando] = useState(false);
+  const [folha, setFolha] = useState<"curso" | number | null>(null);
   const consulta = useQuery<Curso[]>({ queryKey: ["cursos"] });
   const provas =
     useQuery<Avaliacao[]>({ queryKey: [`avaliacoes?de=${isoEm(0)}`] }).data?.filter(
@@ -67,64 +120,91 @@ export function Estudos() {
     ) ?? [];
   if (!consulta.data) return <Carregando consulta={consulta} />;
   const cursos = consulta.data;
+  const andamento = cursos.filter((c) => c.situacao === "em_andamento");
+  const outros = cursos.filter((c) => c.situacao !== "em_andamento");
   const total = cursos.reduce((s, c) => s + c.minutos_semana, 0);
 
   return (
     <>
-      <header className="topo">
-        <h1>Estudos</h1>
-        <button onClick={() => setCriando(true)}>Novo curso</button>
-      </header>
+      <Cabecalho
+        titulo="Estudos"
+        sub={total ? `${duracao(total)} de estudo nesta semana` : "Nenhum estudo registrado nesta semana"}
+      >
+        {cursos.length > 0 && <Cronometro aoParar={setFolha} />}
+        <button className="principal" onClick={() => setFolha("curso")}>
+          <Plus aria-hidden="true" />
+          Novo curso
+        </button>
+      </Cabecalho>
       {cursos.length === 0 && (
-        <p className="vazio">Cadastre uma graduação, uma certificação ou outro curso para começar.</p>
+        <Vazio icone={GraduationCap} titulo="Nenhum curso ainda">
+          <p>Cadastre uma graduação, uma certificação ou outro curso para começar.</p>
+        </Vazio>
       )}
-      {total > 0 && <p>Você estudou {duracao(total)} nesta semana.</p>}
-      {provas.length > 0 && (
-        <section>
-          <h2>Próximas provas e entregas</h2>
-          <ul className="simples">
-            {provas.slice(0, 5).map((a) => (
-              <li key={a.id}>
-                <Link to={`/estudos/${a.curso}?aba=avaliacoes`}>
-                  {a.titulo}
-                  <small className="bloco">{a.disciplina_nome ?? a.curso_nome}</small>
-                </Link>
-                <small>{dataHora(a.data_hora)}</small>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {Object.entries(SITUACOES_CURSO).map(([situacao, nome]) => {
-        const grupo = cursos.filter((c) => c.situacao === situacao);
-        return (
-          grupo.length > 0 && (
-            <section key={situacao}>
-              <h2>{nome}</h2>
-              <ul className="simples">
-                {grupo.map((c) => (
+      <div className="colunas">
+        <div className="pilha">
+          {andamento.length > 0 && (
+            <div className="grade">
+              {andamento.map((c) => (
+                <article key={c.id} className="cartao">
+                  <Link to={`/estudos/${c.id}`} className="titulo">
+                    <Azulejo modulo="estudos" icone={c.tipo === "certificacao" ? Award : GraduationCap} />
+                    <span>
+                      <b>{c.nome}</b>
+                      <small>{[TIPOS_CURSO[c.tipo], c.instituicao].filter(Boolean).join(", ")}</small>
+                    </span>
+                  </Link>
+                  <Andamento curso={c} />
+                </article>
+              ))}
+            </div>
+          )}
+          {outros.length > 0 && (
+            <Painel titulo="Outros cursos" total={outros.length}>
+              <ul className="itens">
+                {outros.map((c) => (
                   <li key={c.id}>
-                    <Link to={`/estudos/${c.id}`}>
+                    <Azulejo modulo="estudos" />
+                    <Link to={`/estudos/${c.id}`} className="corpo">
                       {c.nome}
-                      <small className="bloco">
-                        {[TIPOS_CURSO[c.tipo], c.instituicao, semana(c)].filter(Boolean).join(", ")}
-                      </small>
-                      <Progresso curso={c} />
+                      <Partes itens={[TIPOS_CURSO[c.tipo], c.instituicao]} />
                     </Link>
+                    <span className="passa">
+                      <Situacao valor={c.situacao} nomes={SITUACOES_CURSO} />
+                    </span>
                   </li>
                 ))}
               </ul>
-            </section>
-          )
-        );
-      })}
-      {criando && (
-        <Folha titulo="Novo curso" aoFechar={() => setCriando(false)}>
+            </Painel>
+          )}
+        </div>
+        {cursos.length > 0 && (
+          <Painel titulo="Próximas provas e entregas" total={provas.length}>
+            {provas.length ? (
+              <ul className="itens">{itensProvas(provas.slice(0, 6))}</ul>
+            ) : (
+              <Vazio icone={ClipboardList} titulo="Nada marcado" />
+            )}
+          </Painel>
+        )}
+      </div>
+      {folha === "curso" && (
+        <Folha titulo="Novo curso" aoFechar={() => setFolha(null)}>
           <FormRegistro<Curso>
             rota="cursos"
             campos={camposCurso}
             inicial={novoCurso()}
             aoSalvar={(c) => navegar(`/estudos/${c.id}`)}
+          />
+        </Folha>
+      )}
+      {typeof folha === "number" && (
+        <Folha titulo="Salvar sessão de estudo" aoFechar={() => setFolha(null)}>
+          <FormRegistro
+            rota="sessoes"
+            campos={camposSessao()}
+            inicial={{ ...novaSessao(andamento.length === 1 ? andamento[0].id : null), duracao_min: folha }}
+            aoSalvar={() => setFolha(null)}
           />
         </Folha>
       )}
@@ -151,45 +231,60 @@ export function PaginaCurso() {
   const c = consulta.data;
   return (
     <>
-      <header className="topo">
-        <h1>{c.nome}</h1>
-        <button className="discreto" onClick={() => setEditando(true)}>
+      <Cabecalho
+        titulo={c.nome}
+        sub={[TIPOS_CURSO[c.tipo], c.instituicao].filter(Boolean).join(", ")}
+        voltar={["/estudos", "Estudos"]}
+        icone={<Azulejo modulo="estudos" icone={c.tipo === "certificacao" ? Award : undefined} grande />}
+      >
+        {c.link && (
+          <a className="botao" href={c.link} target="_blank" rel="noreferrer">
+            <ExternalLink aria-hidden="true" />
+            Página do curso
+          </a>
+        )}
+        <button onClick={() => setEditando(true)}>
+          <Pencil aria-hidden="true" />
           Editar
         </button>
-      </header>
-      <Fatos
-        itens={[
-          ["Tipo", TIPOS_CURSO[c.tipo]],
-          ["Instituição", c.instituicao],
-          ["Situação", SITUACOES_CURSO[c.situacao]],
-          ["Início", c.inicio && dataCurta(c.inicio)],
-          c.fim ? ["Fim", dataCurta(c.fim)] : ["Fim previsto", c.fim_previsto && dataCurta(c.fim_previsto)],
-          ["Estudo", semana(c)],
-          ["Matrícula", c.detalhes.matricula],
-          ["Carga horária", c.detalhes.carga_horaria],
-          ["Prova", [c.detalhes.codigo_prova, c.detalhes.versao_prova].filter(Boolean).join(", ")],
-        ]}
-      />
-      <Progresso curso={c} />
-      {c.link && (
-        <p>
-          <a href={c.link} target="_blank" rel="noreferrer">
-            Abrir a página do curso
-          </a>
-        </p>
-      )}
-      {c.observacoes && (
-        <section className="markdown">
-          <Markdown>{c.observacoes}</Markdown>
-        </section>
-      )}
+      </Cabecalho>
       {barra}
+      <div className="colunas">
+        <div className="pilha">
       {aba === "disciplinas" && <Disciplinas curso={c.id} />}
       {aba === "avaliacoes" && <Avaliacoes curso={c.id} />}
       {aba === "topicos" && <Topicos curso={c.id} />}
       {aba === "materiais" && <Materiais curso={c.id} />}
       {aba === "sessoes" && <Sessoes curso={c.id} />}
       {aba === "certificados" && <Certificados curso={c.id} />}
+        </div>
+        <div className="pilha">
+          <Painel titulo="Andamento">
+            <div className="recheio">
+              <Andamento curso={c} />
+              <Fatos
+                itens={[
+                  ["Situação", <Situacao valor={c.situacao} nomes={SITUACOES_CURSO} />],
+                  ["Início", c.inicio && dataCurta(c.inicio)],
+                  c.fim
+                    ? ["Fim", dataCurta(c.fim)]
+                    : ["Fim previsto", c.fim_previsto && dataCurta(c.fim_previsto)],
+                  ["Matrícula", c.detalhes.matricula],
+                  ["Carga horária", c.detalhes.carga_horaria],
+                  ["Prova", [c.detalhes.codigo_prova, c.detalhes.versao_prova].filter(Boolean).join(", ")],
+                ]}
+              />
+            </div>
+          </Painel>
+          {c.observacoes && (
+            <Painel titulo="Observações">
+              <div className="recheio markdown">
+                <Markdown>{c.observacoes}</Markdown>
+              </div>
+            </Painel>
+          )}
+        </div>
+      </div>
       {editando && (
         <Folha titulo="Editar curso" aoFechar={() => setEditando(false)}>
           <FormRegistro
@@ -211,6 +306,8 @@ function ItensDoCurso<T extends { id: string }>(props: {
   curso: string;
   rota: string;
   novo: string;
+  titulo: string;
+  icone: LucideIcon;
   vazio: string;
   inicial: (itens: T[]) => Dados;
   campos: (id?: string) => CampoDef[];
@@ -226,18 +323,28 @@ function ItensDoCurso<T extends { id: string }>(props: {
   const item = aberto === "novo" ? null : aberto;
   return (
     <>
-      <div>
-        <button onClick={() => setAberto("novo")}>{props.novo}</button>
-      </div>
-      {itens.length === 0 ? (
-        <p className="vazio">{props.vazio}</p>
-      ) : (
-        <ul className="simples">
-          {itens.map((i) => (
-            <li key={i.id}>{props.linha(i, () => setAberto(i))}</li>
-          ))}
-        </ul>
-      )}
+      <Painel
+        titulo={props.titulo}
+        total={itens.length}
+        acao={
+          <button className="discreto" onClick={() => setAberto("novo")}>
+            <Plus aria-hidden="true" />
+            {props.novo}
+          </button>
+        }
+      >
+        {itens.length === 0 ? (
+          <Vazio icone={props.icone} titulo="Nada por aqui ainda">
+            <p>{props.vazio}</p>
+          </Vazio>
+        ) : (
+          <ul className="itens">
+            {itens.map((i) => (
+              <li key={i.id}>{props.linha(i, () => setAberto(i))}</li>
+            ))}
+          </ul>
+        )}
+      </Painel>
       {aberto && (
         <Folha titulo={item ? "Editar" : props.novo} aoFechar={fechar}>
           <FormRegistro
@@ -255,18 +362,19 @@ function ItensDoCurso<T extends { id: string }>(props: {
   );
 }
 
-const Titulo = (props: { abrir: () => void; texto: string; detalhe: ReactNode }) => (
-  <button className="abrir" onClick={props.abrir}>
+const Titulo = (props: { abrir: () => void; texto: string; detalhe?: ReactNode[] }) => (
+  <button className="corpo" onClick={props.abrir}>
     {props.texto}
-    <small className="bloco">{props.detalhe}</small>
+    {props.detalhe && <Partes itens={props.detalhe} />}
   </button>
 );
-const juntar = (...partes: (string | null | undefined | false)[]) => partes.filter(Boolean).join(", ");
 
 const Disciplinas = ({ curso }: { curso: string }) => (
   <ItensDoCurso<Disciplina>
     curso={curso}
     rota="disciplinas"
+    titulo="Disciplinas"
+    icone={BookOpen}
     novo="Nova disciplina"
     vazio="Nenhuma disciplina. Certificações e cursos livres podem ficar sem."
     inicial={() => ({ nome: "", situacao: "cursando", periodo: "" })}
@@ -276,22 +384,24 @@ const Disciplinas = ({ curso }: { curso: string }) => (
         <Titulo
           abrir={abrir}
           texto={d.nome}
-          detalhe={juntar(
+          detalhe={[
             d.periodo,
-            SITUACOES_DISCIPLINA[d.situacao].toLowerCase(),
             d.professor_nome,
             d.faltas !== null &&
               `${d.faltas}${d.limite_faltas !== null ? ` de ${d.limite_faltas}` : ""} faltas`,
-          )}
+          ]}
         />
-        <small>
+        <span className="lado passa">
           {d.nota_final !== null
             ? `nota final ${numero(d.nota_final)}`
             : d.media_parcial !== null && `média ${numero(d.media_parcial)}`}
           {d.media_minima !== null && (
-            <span className="bloco">mínima {numero(d.media_minima)}</span>
+            <span>mínima {numero(d.media_minima)}</span>
           )}
-        </small>
+        </span>
+        <span className="passa">
+          <Situacao valor={d.situacao} nomes={SITUACOES_DISCIPLINA} />
+        </span>
       </>
     )}
   />
@@ -304,6 +414,8 @@ function Avaliacoes({ curso }: { curso: string }) {
       <ItensDoCurso<Avaliacao>
         curso={curso}
         rota="avaliacoes"
+    titulo="Provas e entregas"
+    icone={ClipboardList}
         novo="Nova prova ou entrega"
         vazio="Nenhuma prova ou entrega."
         inicial={() => ({
@@ -319,24 +431,26 @@ function Avaliacoes({ curso }: { curso: string }) {
             <Titulo
               abrir={abrir}
               texto={a.titulo}
-              detalhe={juntar(
+              detalhe={[
                 TIPOS_AVALIACAO[a.tipo],
                 a.disciplina_nome,
                 a.situacao !== "prevista" && SITUACOES_AVALIACAO[a.situacao].toLowerCase(),
-              )}
+              ]}
             />
-            <small>
+            <span className="lado passa">
               {dataHora(a.data_hora)}
               {a.nota !== null && (
-                <span className="bloco">
+                <span>
                   nota {numero(a.nota)} de {numero(a.nota_maxima)}
                 </span>
               )}
-            </small>
+            </span>
             {a.situacao === "prevista" && (
-              <button className="discreto" onClick={() => setPreparar(a)}>
-                Preparar
-              </button>
+              <BotaoIcone
+                icone={ListTodo}
+                rotulo="Criar tarefa de preparação"
+                onClick={() => setPreparar(a)}
+              />
             )}
           </>
         )}
@@ -360,14 +474,17 @@ function Avaliacoes({ curso }: { curso: string }) {
   );
 }
 
-type TopicoComNivel = Topico & { nivel: number };
+type TopicoComNivel = Topico & { nivel: number; subtopicos: Topico[] };
 
 /** Coloca cada subtópico logo abaixo do seu tópico. */
 function emArvore(topicos: TopicoComNivel[]): TopicoComNivel[] {
   const descer = (pai: string | null, nivel: number): TopicoComNivel[] =>
     topicos
       .filter((t) => t.topico_pai === pai)
-      .flatMap((t) => [{ ...t, nivel }, ...descer(t.id, nivel + 1)]);
+      .flatMap((t) => [
+        { ...t, nivel, subtopicos: topicos.filter((s) => s.topico_pai === t.id) },
+        ...descer(t.id, nivel + 1),
+      ]);
   return descer(null, 0);
 }
 
@@ -377,6 +494,8 @@ function Topicos({ curso }: { curso: string }) {
     <ItensDoCurso<TopicoComNivel>
       curso={curso}
       rota="topicos"
+    titulo="Tópicos"
+    icone={ListTree}
       novo="Novo tópico"
       vazio="Liste a ementa ou os domínios da prova para acompanhar o progresso."
       ordenar={emArvore}
@@ -389,7 +508,13 @@ function Topicos({ curso }: { curso: string }) {
       linha={(t, abrir) => (
         <>
           <span className="recuo" style={{ width: `${t.nivel}rem` }} />
-          <Titulo abrir={abrir} texto={t.nome} detalhe={t.peso && `peso ${numero(t.peso)}%`} />
+          <Titulo abrir={abrir} texto={t.nome} detalhe={t.peso ? [`peso ${numero(t.peso)}%`] : undefined} />
+          {t.subtopicos.length > 0 ? (
+            // O progresso conta só os subtópicos, então a situação fica neles.
+            <span className="lado passa">
+              {t.subtopicos.filter((s) => s.situacao === "dominado").length} de {t.subtopicos.length}
+            </span>
+          ) : (
           <select
             aria-label={`Situação de ${t.nome}`}
             disabled={enviando}
@@ -404,6 +529,7 @@ function Topicos({ curso }: { curso: string }) {
               </option>
             ))}
           </select>
+          )}
         </>
       )}
     />
@@ -414,6 +540,8 @@ const Materiais = ({ curso }: { curso: string }) => (
   <ItensDoCurso<Material>
     curso={curso}
     rota="materiais"
+    titulo="Materiais"
+    icone={BookOpen}
     novo="Novo material"
     vazio="Nenhum livro, videoaula, apostila ou site."
     inicial={() => ({ titulo: "", tipo: "livro", situacao: "a_ver", autor: "", link: "" })}
@@ -423,10 +551,11 @@ const Materiais = ({ curso }: { curso: string }) => (
         <Titulo
           abrir={abrir}
           texto={m.titulo}
-          detalhe={juntar(TIPOS_MATERIAL[m.tipo], m.autor, SITUACOES_MATERIAL[m.situacao].toLowerCase())}
+          detalhe={[TIPOS_MATERIAL[m.tipo], m.autor, SITUACOES_MATERIAL[m.situacao].toLowerCase()]}
         />
         {m.link && (
-          <a className="externo" href={m.link} target="_blank" rel="noreferrer">
+          <a className="botao discreto" href={m.link} target="_blank" rel="noreferrer">
+            <ExternalLink aria-hidden="true" />
             Abrir
           </a>
         )}
@@ -439,14 +568,16 @@ const Sessoes = ({ curso }: { curso: string }) => (
   <ItensDoCurso<Sessao>
     curso={curso}
     rota="sessoes"
+    titulo="Sessões de estudo"
+    icone={Clock}
     novo="Nova sessão"
     vazio="Nenhuma sessão de estudo registrada."
     inicial={() => novaSessao(curso)}
     campos={() => camposSessao(curso)}
     linha={(s, abrir) => (
       <>
-        <Titulo abrir={abrir} texto={duracao(s.duracao_min)} detalhe={s.observacao} />
-        <small>{dataHora(s.data_hora)}</small>
+        <Titulo abrir={abrir} texto={duracao(s.duracao_min)} detalhe={[s.observacao]} />
+        <span className="lado passa">{dataHora(s.data_hora)}</span>
       </>
     )}
   />
@@ -458,6 +589,8 @@ function Certificados({ curso }: { curso: string }) {
     <ItensDoCurso<Certificado>
       curso={curso}
       rota="certificados"
+    titulo="Certificados"
+    icone={Award}
       novo="Novo certificado"
       vazio="Guarde aqui o diploma ou a certificação quando sair."
       inicial={novoCertificado}
@@ -467,7 +600,7 @@ function Certificados({ curso }: { curso: string }) {
           <Titulo
             abrir={abrir}
             texto={`Emitido em ${dataCurta(c.data_emissao)}`}
-            detalhe={juntar(c.validade && `válido até ${dataCurta(c.validade)}`, c.codigo)}
+            detalhe={[c.validade && `válido até ${dataCurta(c.validade)}`, c.codigo]}
           />
           {c.validade && (
             <button

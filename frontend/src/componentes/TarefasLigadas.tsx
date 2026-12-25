@@ -3,25 +3,28 @@ import { Link } from "react-router";
 
 import { prazo } from "../formato";
 import type { Tarefa } from "../tipos";
+import { Azulejo, Painel } from "./ui";
 
 export function TarefasLigadas({ origem }: { origem: string }) {
   const { data } = useQuery<Tarefa[]>({ queryKey: [`tarefas?origem=${origem}`] });
   if (!data?.length) return null;
   return (
-    <section>
-      <h2>Tarefas ligadas</h2>
-      <ul className="simples">
+    <Painel titulo="Tarefas ligadas" total={data.length}>
+      <ul className="itens">
         {data.map((t) => (
           <li key={t.id}>
-            <Link to={`/tarefas/${t.id}`}>{t.titulo}</Link>
-            <small>
-              {t.situacao === "ativa" && t.proximo_prazo
-                ? prazo(t.proximo_prazo)
-                : t.situacao.replace("concluida", "concluída")}
-            </small>
+            <Azulejo modulo="tarefas" />
+            <Link to={`/tarefas/${t.id}`} className="corpo">
+              {t.titulo}
+              <small>
+                {t.situacao === "ativa" && t.proximo_prazo
+                  ? prazo(t.proximo_prazo)
+                  : t.situacao.replace("concluida", "concluída")}
+              </small>
+            </Link>
           </li>
         ))}
       </ul>
-    </section>
+    </Painel>
   );
 }

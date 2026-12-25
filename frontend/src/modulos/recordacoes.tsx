@@ -31,7 +31,6 @@ export const novaRecordacao = (parte_de: string | null = null) => ({
   locais: [],
   pessoas: [],
   relato: "",
-  nota: null,
   detalhes: {},
   parte_de,
   ocultar_no_painel: false,
@@ -62,7 +61,6 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
   { nome: "pessoas", rotulo: "Com quem", tipo: "refs", rota: "pessoas", criar: true },
   { nome: "locais", rotulo: "Onde", tipo: "refs", rota: "locais", criar: true },
   { nome: "relato", rotulo: "Como foi (aceita Markdown)", tipo: "longo", linhas: 4 },
-  { nome: "nota", rotulo: "Nota", tipo: "nota" },
   {
     nome: "detalhes",
     rotulo: "Detalhes",

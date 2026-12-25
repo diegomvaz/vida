@@ -1,7 +1,9 @@
 from datetime import date
+from io import StringIO
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.core.management import CommandError, call_command
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from estudos.models import Avaliacao, Curso
@@ -57,13 +59,28 @@ class PainelTest(TestCase):
 
     def test_agenda(self):
         self.popular()
-        r = self.client.get("/api/agenda?mes=2027-01").data
+        r = self.client.get("/api/agenda?de=2027-01-01&ate=2027-01-31").data
         self.assertEqual(
             [e["tipo"] for e in r], ["aniversario", "consulta", "exame", "prova", "tarefa"]
         )
         self.assertTrue(all(e["rota"] for e in r))
-        for mes in ("2027-13", "", "0000-01"):
-            self.assertEqual(self.client.get(f"/api/agenda?mes={mes}").status_code, 400)
+        for periodo in ("", "de=2027-13-01&ate=2027-01-31", "de=2027-01-31&ate=2027-01-01",
+                        "de=2020-01-01&ate=2027-01-01"):
+            self.assertEqual(self.client.get(f"/api/agenda?{periodo}").status_code, 400, periodo)
+
+    def test_popular_e_limpar_preservam_os_dados_reais(self):
+        real = Pessoa.objects.create(nome="Real")
+        with self.assertRaises(CommandError):
+            call_command("popular")
+        with override_settings(DEBUG=True):
+            for _ in range(2):
+                call_command("popular", stdout=StringIO())
+            self.assertEqual(Curso.objects.count(), 4)
+            self.assertEqual(self.client.get("/api/hoje").status_code, 200)
+            call_command("popular", limpar=True, stdout=StringIO())
+        self.assertEqual(list(Pessoa.objects.all()), [real])
+        for modelo in (Tarefa, Recordacao, Consulta, Exame, Curso, Avaliacao, Local):
+            self.assertFalse(modelo.objects.exists(), modelo)
 
     def test_busca_ignora_acentos_e_cobre_os_modulos(self):
         self.popular()
