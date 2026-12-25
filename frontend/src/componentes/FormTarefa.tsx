@@ -1,0 +1,283 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { type FormEvent, useState } from "react";
+
+import { api, atualizarDados } from "../api";
+import { AREAS, codigoArea, isoEm, nomeArea, SEMANA } from "../formato";
+import type { Regra, Tarefa } from "../tipos";
+import { Campo, Erro, useAviso } from "./base";
+
+const NOVA = {
+  titulo: "",
+  area: "outras",
+  comodo: "",
+  detalhes: "",
+  proximo_prazo: isoEm(0) as string | null,
+  prioridade: "normal" as Tarefa["prioridade"],
+  repeticao: "nenhuma" as Tarefa["repeticao"],
+  regra_repeticao: {} as Regra,
+};
+
+const REGRA_INICIAL: Record<Tarefa["repeticao"], Regra> = {
+  nenhuma: {},
+  calendario: { frequencia: "semanal", intervalo: 1, dias_semana: [] },
+  apos_conclusao: { intervalo: 30, unidade: "dias" },
+};
+
+const unicos = (valores: string[]) => [...new Set(valores.filter(Boolean))];
+
+export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void }) {
+  const { tarefa } = props;
+  const avisar = useAviso();
+  const todas = useQuery<Tarefa[]>({ queryKey: ["tarefas"] }).data ?? [];
+  const [dados, setDados] = useState(() => ({
+    ...NOVA,
+    proximo_prazo: isoEm(0) as string | null,
+    ...(tarefa && {
+      titulo: tarefa.titulo,
+      area: tarefa.area,
+      comodo: tarefa.comodo,
+      detalhes: tarefa.detalhes,
+      proximo_prazo: tarefa.proximo_prazo,
+      prioridade: tarefa.prioridade,
+      repeticao: tarefa.repeticao,
+      regra_repeticao: tarefa.regra_repeticao,
+    }),
+  }));
+  const [area, setArea] = useState(nomeArea(dados.area));
+  const [completo, setCompleto] = useState(!!tarefa);
+  const mudar = (parte: Partial<typeof dados>) => setDados((d) => ({ ...d, ...parte }));
+
+  const salvar = useMutation({
+    mutationFn: () => {
+      const envio = { ...dados, area: codigoArea(area) };
+      return tarefa
+        ? api<Tarefa>(`tarefas/${tarefa.id}`, "PATCH", envio)
+        : api<Tarefa>("tarefas", "POST", envio);
+    },
+    onSuccess: (salva) => {
+      atualizarDados();
+      avisar({ texto: `“${salva.titulo}” salva.` });
+      props.aoSalvar();
+    },
+  });
+
+  function enviar(e: FormEvent) {
+    e.preventDefault();
+    if (!salvar.isPending) salvar.mutate();
+  }
+
+  const atalhos: [string, string | null][] = [
+    ["Hoje", isoEm(0)],
+    ["Amanhã", isoEm(1)],
+    [dados.repeticao === "calendario" ? "Próximo da regra" : "Sem prazo", null],
+  ];
+
+  return (
+    <form onSubmit={enviar}>
+      <Campo rotulo="O que precisa ser feito?">
+        <input
+          data-foco={tarefa ? undefined : true}
+          required
+          maxLength={200}
+          value={dados.titulo}
+          onChange={(e) => mudar({ titulo: e.target.value })}
+        />
+      </Campo>
+      <fieldset>
+        <legend>Prazo</legend>
+        <div className="linha">
+          {atalhos.map(([nome, valor]) => (
+            <button
+              type="button"
+              key={nome}
+              className="opcao"
+              aria-pressed={dados.proximo_prazo === valor}
+              onClick={() => mudar({ proximo_prazo: valor })}
+            >
+              {nome}
+            </button>
+          ))}
+          <input
+            type="date"
+            aria-label="Outra data"
+            value={dados.proximo_prazo ?? ""}
+            onChange={(e) => mudar({ proximo_prazo: e.target.value || null })}
+          />
+        </div>
+      </fieldset>
+
+      {completo ? (
+        <>
+          <div className="dupla">
+            <Campo rotulo="Área">
+              <input
+                list="areas"
+                maxLength={50}
+                value={area}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setArea(e.target.value)}
+              />
+            </Campo>
+            <Campo rotulo="Cômodo">
+              <input
+                list="comodos"
+                maxLength={80}
+                value={dados.comodo}
+                onChange={(e) => mudar({ comodo: e.target.value })}
+              />
+            </Campo>
+          </div>
+          <datalist id="areas">
+            {unicos([...Object.values(AREAS), ...todas.map((t) => nomeArea(t.area))]).map((a) => (
+              <option key={a} value={a} />
+            ))}
+          </datalist>
+          <datalist id="comodos">
+            {unicos(todas.map((t) => t.comodo)).map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+          <div className="dupla">
+            <Campo rotulo="Prioridade">
+              <select
+                value={dados.prioridade}
+                onChange={(e) => mudar({ prioridade: e.target.value as Tarefa["prioridade"] })}
+              >
+                <option value="baixa">Baixa</option>
+                <option value="normal">Normal</option>
+                <option value="alta">Alta</option>
+              </select>
+            </Campo>
+            <Campo rotulo="Repetição">
+              <select
+                value={dados.repeticao}
+                onChange={(e) => {
+                  const repeticao = e.target.value as Tarefa["repeticao"];
+                  mudar({ repeticao, regra_repeticao: REGRA_INICIAL[repeticao] });
+                }}
+              >
+                <option value="nenhuma">Não se repete</option>
+                <option value="calendario">Em dias fixos</option>
+                <option value="apos_conclusao">Depois de feita</option>
+              </select>
+            </Campo>
+          </div>
+          <EditorRegra
+            tipo={dados.repeticao}
+            regra={dados.regra_repeticao}
+            aoMudar={(regra_repeticao) => mudar({ regra_repeticao })}
+          />
+          <Campo rotulo="Detalhes (aceita Markdown)">
+            <textarea
+              rows={4}
+              value={dados.detalhes}
+              onChange={(e) => mudar({ detalhes: e.target.value })}
+            />
+          </Campo>
+        </>
+      ) : (
+        <button type="button" className="discreto" onClick={() => setCompleto(true)}>
+          Repetição, área e detalhes
+        </button>
+      )}
+      <Erro>{salvar.error?.message}</Erro>
+      <button className="principal" disabled={salvar.isPending}>
+        Salvar tarefa
+      </button>
+    </form>
+  );
+}
+
+function EditorRegra(props: {
+  tipo: Tarefa["repeticao"];
+  regra: Regra;
+  aoMudar: (regra: Regra) => void;
+}) {
+  const { tipo, regra } = props;
+  if (tipo === "nenhuma") return null;
+
+  const intervalo = (
+    <input
+      type="number"
+      inputMode="numeric"
+      className="curto"
+      aria-label="Intervalo"
+      required
+      min={1}
+      max={999}
+      value={regra.intervalo || ""}
+      onChange={(e) => props.aoMudar({ ...regra, intervalo: e.target.valueAsNumber || 0 })}
+    />
+  );
+
+  if (tipo === "apos_conclusao")
+    return (
+      <div className="linha regra">
+        <span>Refazer</span>
+        {intervalo}
+        <select
+          aria-label="Unidade"
+          value={regra.unidade}
+          onChange={(e) => props.aoMudar({ ...regra, unidade: e.target.value as Regra["unidade"] })}
+        >
+          <option value="dias">dias</option>
+          <option value="semanas">semanas</option>
+          <option value="meses">meses</option>
+        </select>
+        <span>depois de feita</span>
+      </div>
+    );
+
+  const semanal = regra.frequencia === "semanal";
+  const campo = semanal ? "dias_semana" : "dias_mes";
+  const escolhidos = regra[campo] ?? [];
+  const alternar = (dia: number) =>
+    props.aoMudar({
+      ...regra,
+      [campo]: escolhidos.includes(dia)
+        ? escolhidos.filter((d) => d !== dia)
+        : [...escolhidos, dia].sort((a, b) => a - b),
+    });
+
+  return (
+    <div className="regra">
+      <div className="linha">
+        <span>A cada</span>
+        {intervalo}
+        <select
+          aria-label="Frequência"
+          value={regra.frequencia}
+          onChange={(e) =>
+            props.aoMudar(
+              e.target.value === "semanal"
+                ? { frequencia: "semanal", intervalo: regra.intervalo, dias_semana: [] }
+                : { frequencia: "mensal", intervalo: regra.intervalo, dias_mes: [] },
+            )
+          }
+        >
+          <option value="semanal">{regra.intervalo === 1 ? "semana" : "semanas"}</option>
+          <option value="mensal">{regra.intervalo === 1 ? "mês" : "meses"}</option>
+        </select>
+      </div>
+      <div className={semanal ? "dias semana" : "dias"} role="group" aria-label="Dias">
+        {(semanal ? SEMANA : Array.from({ length: 31 }, (_, i) => String(i + 1))).map((nome, i) => {
+          const dia = semanal ? i : i + 1;
+          return (
+            <button
+              type="button"
+              key={nome}
+              className="opcao"
+              aria-pressed={escolhidos.includes(dia)}
+              onClick={() => alternar(dia)}
+            >
+              {nome}
+            </button>
+          );
+        })}
+      </div>
+      {!semanal && escolhidos.some((d) => d > 28) && (
+        <small>Em meses mais curtos, vale o último dia do mês.</small>
+      )}
+    </div>
+  );
+}

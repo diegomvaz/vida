@@ -1,0 +1,256 @@
+export type Regra = {
+  intervalo?: number;
+  frequencia?: "semanal" | "mensal";
+  dias_semana?: number[];
+  dias_mes?: number[];
+  unidade?: "dias" | "semanas" | "meses";
+};
+
+export type Tarefa = {
+  id: string;
+  titulo: string;
+  area: string;
+  comodo: string;
+  detalhes: string;
+  proximo_prazo: string | null;
+  prioridade: "baixa" | "normal" | "alta";
+  repeticao: "nenhuma" | "calendario" | "apos_conclusao";
+  regra_repeticao: Regra;
+  situacao: "ativa" | "pausada" | "concluida" | "cancelada";
+  ultima_vez: string | null;
+  origem: { titulo: string; rota: string | null } | null;
+};
+
+export type Execucao = {
+  id: string;
+  data: string;
+  resultado: "feita" | "pulada";
+  observacao: string;
+  profissional: string | null;
+  profissional_nome: string | null;
+};
+
+export type Pessoa = {
+  id: string;
+  nome: string;
+  apelido: string;
+  vinculo: string;
+  aniversario_dia: number | null;
+  aniversario_mes: number | null;
+  aniversario_ano: number | null;
+  telefone: string;
+  email: string;
+  como_conheci: string;
+  observacoes: string;
+  ocultar_no_painel: boolean;
+};
+
+export type Local = {
+  id: string;
+  nome: string;
+  categoria: string;
+  endereco: string;
+  cidade: string;
+  pais: string;
+  latitude: string | null;
+  longitude: string | null;
+  observacoes: string;
+};
+
+export type Evento = {
+  id: string;
+  tipo: string;
+  titulo: string;
+  detalhe: string;
+  data: string;
+  hora: string;
+  rota: string;
+};
+
+export type Refeicao = {
+  id: string;
+  data_hora: string;
+  tipo: string;
+  descricao: string;
+  observacao: string;
+  favorita: boolean;
+};
+
+export type Serie = { exercicio: string; repeticoes: number | null; carga_kg: string | number | null };
+
+export type Atividade = {
+  id: string;
+  data_hora: string;
+  modalidade: string;
+  duracao_min: number;
+  distancia_km: string | null;
+  esforco: number | null;
+  observacao: string;
+  series: Serie[];
+};
+
+export type Profissional = {
+  id: string;
+  pessoa: string;
+  nome: string;
+  especialidade: string;
+  registro: string;
+  local: string | null;
+  ativo: boolean;
+};
+
+export type Pergunta = { texto: string; respondida: boolean };
+
+export type Consulta = {
+  id: string;
+  profissional: string;
+  profissional_nome: string;
+  especialidade: string;
+  data_hora: string;
+  local: string | null;
+  local_nome: string | null;
+  situacao: string;
+  motivo: string;
+  perguntas: Pergunta[];
+  anotacoes: string;
+  retorno_previsto: string | null;
+};
+
+export type Resultado = {
+  marcador: string;
+  valor: string;
+  unidade: string;
+  referencia_min: string | number | null;
+  referencia_max: string | number | null;
+  referencia_texto: string;
+  dentro_da_faixa?: boolean | null;
+};
+
+export type Exame = {
+  id: string;
+  nome: string;
+  consulta: string | null;
+  situacao: string;
+  data_agendada: string | null;
+  data_realizacao: string | null;
+  local_nome: string | null;
+  observacao: string;
+  resultados: Resultado[];
+};
+
+export type Ponto = {
+  exame: string;
+  data: string;
+  valor: number;
+  minimo: number | null;
+  maximo: number | null;
+  dentro: boolean | null;
+};
+export type Marcador = { marcador: string; unidade: string; pontos: Ponto[] };
+
+export type Precisao = "dia" | "mes" | "ano";
+
+export type Recordacao = {
+  id: string;
+  titulo: string;
+  tipo: string;
+  inicio: string;
+  inicio_precisao: Precisao;
+  fim: string | null;
+  fim_precisao: Precisao;
+  locais: string[];
+  pessoas: string[];
+  relato: string;
+  nota: number | null;
+  detalhes: Record<string, string>;
+  parte_de: string | null;
+  parte_de_titulo: string | null;
+  ocultar_no_painel: boolean;
+};
+
+export type Curso = {
+  id: string;
+  nome: string;
+  tipo: string;
+  instituicao: string;
+  situacao: string;
+  inicio: string | null;
+  fim_previsto: string | null;
+  fim: string | null;
+  meta_semanal_min: number | null;
+  link: string;
+  detalhes: Record<string, string>;
+  observacoes: string;
+  progresso: number | null;
+  minutos_semana: number;
+};
+
+export type Disciplina = {
+  id: string;
+  nome: string;
+  periodo: string;
+  professor_nome: string | null;
+  faltas: number | null;
+  limite_faltas: number | null;
+  media_minima: string | null;
+  situacao: string;
+  nota_final: string | null;
+  media_parcial: number | null;
+};
+
+export type Avaliacao = {
+  id: string;
+  curso: string;
+  curso_nome: string;
+  disciplina_nome: string | null;
+  tipo: string;
+  titulo: string;
+  data_hora: string;
+  situacao: string;
+  nota: string | null;
+  nota_maxima: string;
+};
+
+export type Topico = {
+  id: string;
+  nome: string;
+  ordem: number;
+  topico_pai: string | null;
+  peso: string | null;
+  situacao: string;
+};
+
+export type Material = {
+  id: string;
+  titulo: string;
+  tipo: string;
+  autor: string;
+  link: string;
+  situacao: string;
+};
+
+export type Sessao = {
+  id: string;
+  data_hora: string;
+  duracao_min: number;
+  curso_nome: string;
+  observacao: string;
+};
+
+export type Certificado = {
+  id: string;
+  data_emissao: string;
+  validade: string | null;
+  codigo: string;
+  link: string;
+};
+
+export type DadosHoje = {
+  data: string;
+  atrasadas: Tarefa[];
+  do_dia: Tarefa[];
+  compromissos: Evento[];
+  registros: { id: string; titulo: string; detalhe: string; rota: string }[];
+  recordacoes: { id: string; titulo: string; anos: number; rota: string }[];
+  aniversarios: { pessoa: string; nome: string; data: string; idade: number | null }[];
+};

@@ -1,0 +1,14 @@
+# Banco para desenvolvimento local. No servidor, o Postgres é criado no Coolify.
+services:
+  banco:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: vida
+      POSTGRES_PASSWORD: vida
+      POSTGRES_DB: vida
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - dados:/var/lib/postgresql/data
+volumes:
+  dados:

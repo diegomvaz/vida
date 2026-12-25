@@ -1,0 +1,179 @@
+from datetime import date, timedelta
+from unittest.mock import patch
+
+from django.test import SimpleTestCase, TestCase
+from rest_framework.test import APIClient
+
+from nucleo.models import Pessoa, Usuario
+
+from .models import Tarefa
+from .repeticao import proximo_prazo
+
+SABADO = {"frequencia": "semanal", "intervalo": 1, "dias_semana": [5], "ancora": "2027-01-02"}
+
+
+def mensal(dias, intervalo=1, ancora="2027-01-01"):
+    return {"frequencia": "mensal", "intervalo": intervalo, "dias_mes": dias, "ancora": ancora}
+
+
+class CalculoTest(SimpleTestCase):
+    def cal(self, regra, prazo, feita):
+        return proximo_prazo("calendario", regra, prazo, feita)
+
+    def test_semanal(self):
+        # Três sábados perdidos (2, 9 e 16) viram uma pendência só.
+        self.assertEqual(self.cal(SABADO, date(2027, 1, 2), date(2027, 1, 19)), date(2027, 1, 23))
+        # Feita antes do prazo: não volta para o mesmo sábado.
+        self.assertEqual(self.cal(SABADO, date(2027, 1, 9), date(2027, 1, 7)), date(2027, 1, 16))
+        # Adiada para segunda: continua aos sábados.
+        self.assertEqual(self.cal(SABADO, date(2027, 1, 11), date(2027, 1, 11)), date(2027, 1, 16))
+
+    def test_a_cada_duas_semanas_com_atraso_mantem_o_ciclo(self):
+        regra = {**SABADO, "intervalo": 2}
+        self.assertEqual(self.cal(regra, date(2027, 1, 2), date(2027, 1, 5)), date(2027, 1, 16))
+        self.assertEqual(self.cal(regra, date(2027, 1, 2), date(2027, 1, 12)), date(2027, 1, 16))
+        self.assertEqual(self.cal(regra, date(2027, 1, 2), date(2027, 1, 16)), date(2027, 1, 30))
+
+    def test_mes_sem_o_dia_usa_o_ultimo(self):
+        self.assertEqual(
+            self.cal(mensal([31]), date(2027, 1, 31), date(2027, 1, 31)), date(2027, 2, 28)
+        )
+        self.assertEqual(
+            self.cal(mensal([31]), date(2027, 2, 28), date(2027, 2, 28)), date(2027, 3, 31)
+        )
+        self.assertEqual(
+            self.cal(mensal([29, 31]), date(2027, 2, 28), date(2027, 2, 28)), date(2027, 3, 29)
+        )
+
+    def test_anual(self):
+        regra = mensal([10], 12, "2027-02-10")
+        self.assertEqual(self.cal(regra, date(2027, 2, 10), date(2027, 5, 3)), date(2028, 2, 10))
+
+    def test_apos_conclusao(self):
+        def apos(n, unidade, feita):
+            regra = {"intervalo": n, "unidade": unidade}
+            return proximo_prazo("apos_conclusao", regra, date(2027, 1, 1), feita)
+
+        self.assertEqual(apos(90, "dias", date(2027, 1, 11)), date(2027, 4, 11))
+        self.assertEqual(apos(2, "semanas", date(2027, 1, 11)), date(2027, 1, 25))
+        self.assertEqual(apos(1, "meses", date(2027, 1, 31)), date(2027, 2, 28))
+        self.assertEqual(apos(12, "meses", date(2028, 2, 29)), date(2029, 2, 28))
+
+
+class ApiTest(TestCase):
+    hoje = date(2027, 1, 19)  # terça-feira
+
+    def setUp(self):
+        relogio = patch("django.utils.timezone.localdate", return_value=self.hoje)
+        relogio.start()
+        self.addCleanup(relogio.stop)
+        self.client = APIClient()
+        self.client.force_authenticate(Usuario.objects.create_user("diego", password="x"))
+
+    def criar(self, status=201, **dados):
+        r = self.client.post("/api/tarefas", {"titulo": "Teste", **dados})
+        self.assertEqual(r.status_code, status, r.data)
+        return r.data
+
+    def acao(self, tarefa, acao, status=200, **dados):
+        r = self.client.post(f"/api/tarefas/{tarefa['id']}/{acao}", dados)
+        self.assertEqual(r.status_code, status, r.data)
+        return r.data
+
+    def semanal(self, **extra):
+        regra = {"frequencia": "semanal", "dias_semana": [5]}
+        return self.criar(repeticao="calendario", regra_repeticao=regra, **extra)
+
+    def test_so_titulo_e_obrigatorio(self):
+        t = self.criar()
+        self.assertEqual((t["area"], t["prioridade"], t["situacao"]), ("outras", "normal", "ativa"))
+        self.assertEqual(self.client.post("/api/tarefas", {}).status_code, 400)
+
+    def test_calendario_atrasada_concluir_e_desfazer(self):
+        t = self.semanal(proximo_prazo="2027-01-02")
+        t = self.acao(t, "execucoes", resultado="feita")
+        self.assertEqual((t["proximo_prazo"], t["ultima_vez"]), ("2027-01-23", "2027-01-19"))
+        t = self.acao(t, "desfazer")
+        self.assertEqual((t["proximo_prazo"], t["ultima_vez"]), ("2027-01-02", None))
+        self.acao(t, "desfazer", 400)
+
+    def test_apos_conclusao_atrasada_e_pulada(self):
+        for resultado in ("feita", "pulada"):
+            t = self.criar(
+                proximo_prazo="2027-01-01",
+                repeticao="apos_conclusao",
+                regra_repeticao={"intervalo": 90, "unidade": "dias"},
+            )
+            t = self.acao(t, "execucoes", resultado=resultado)
+            self.assertEqual(t["proximo_prazo"], "2027-04-19")
+
+    def test_unica_conclui_e_desfaz(self):
+        t = self.criar(proximo_prazo="2027-01-10")
+        t = self.acao(t, "execucoes", resultado="feita")
+        self.assertEqual(t["situacao"], "concluida")
+        self.acao(t, "execucoes", 400, resultado="feita")
+        t = self.acao(t, "desfazer")
+        self.assertEqual((t["situacao"], t["proximo_prazo"]), ("ativa", "2027-01-10"))
+
+    def test_calendario_sem_prazo_calcula_o_primeiro(self):
+        self.assertEqual(self.semanal()["proximo_prazo"], "2027-01-23")
+
+    def test_registro_antigo_nao_muda_o_prazo(self):
+        t = self.semanal()
+        t = self.acao(t, "execucoes", resultado="feita")
+        prazo = t["proximo_prazo"]
+        t = self.acao(t, "execucoes", resultado="feita", data="2026-06-01")
+        self.assertEqual(t["proximo_prazo"], prazo)
+
+    def test_adiar_so_muda_o_prazo_atual(self):
+        t = self.semanal()
+        adiada = self.acao(t, "adiar", data="2027-01-25")
+        self.assertEqual(adiada["proximo_prazo"], "2027-01-25")
+        self.assertEqual(adiada["regra_repeticao"], t["regra_repeticao"])
+        self.acao(t, "adiar", 400, data="2027-01-18")
+
+    def test_editar_titulo_preserva_a_ancora(self):
+        t = self.semanal(proximo_prazo="2027-01-02")
+        t = self.acao(t, "execucoes", resultado="feita")
+        r = self.client.patch(f"/api/tarefas/{t['id']}", {**t, "titulo": "Outro"})
+        self.assertEqual(r.data["regra_repeticao"]["ancora"], "2027-01-02")
+
+    def test_recusa_dados_invalidos(self):
+        for regra in (
+            {},
+            {"frequencia": "semanal", "dias_semana": []},
+            {"frequencia": "semanal", "dias_semana": [7]},
+            {"frequencia": "mensal", "dias_mes": [32]},
+            {"frequencia": "mensal", "dias_mes": [1], "intervalo": 0},
+            "texto",
+        ):
+            self.criar(400, repeticao="calendario", regra_repeticao=regra)
+        self.acao(self.criar(), "execucoes", 400, resultado="feita", data="2027-01-20")
+
+    def test_profissional_no_historico_sobrevive_a_exclusao(self):
+        ana = Pessoa.objects.create(nome="Ana")
+        t = self.criar()
+        self.acao(t, "execucoes", resultado="feita", profissional=str(ana.pk))
+        rota = f"/api/tarefas/{t['id']}/execucoes"
+        self.assertEqual(self.client.get(rota).data[0]["profissional_nome"], "Ana")
+        self.client.delete(f"/api/pessoas/{ana.pk}")
+        self.assertIsNone(self.client.get(rota).data[0]["profissional_nome"])
+
+    def test_hoje(self):
+        self.criar(titulo="Atrasada", proximo_prazo="2027-01-10")
+        self.criar(titulo="Do dia", proximo_prazo="2027-01-19")
+        self.criar(titulo="Futura", proximo_prazo="2027-01-20")
+        self.criar(titulo="Pausada", proximo_prazo="2027-01-10", situacao="pausada")
+        self.acao(self.criar(titulo="Feita"), "execucoes", resultado="feita")
+        Pessoa.objects.create(
+            nome="Bia", aniversario_dia=19, aniversario_mes=1, aniversario_ano=1990
+        )
+        Pessoa.objects.create(nome="Caio", aniversario_dia=27, aniversario_mes=1)
+        Pessoa.objects.create(
+            nome="Oculta", aniversario_dia=19, aniversario_mes=1, ocultar_no_painel=True
+        )
+        r = self.client.get("/api/hoje").data
+        self.assertEqual([t["titulo"] for t in r["atrasadas"]], ["Atrasada"])
+        self.assertEqual([t["titulo"] for t in r["do_dia"]], ["Do dia"])
+        self.assertEqual([t["titulo"] for t in r["registros"]], ["Feita"])
+        self.assertEqual([(a["nome"], a["idade"]) for a in r["aniversarios"]], [("Bia", 37)])

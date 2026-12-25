@@ -1,0 +1,166 @@
+import calendar
+import re
+from datetime import date, timedelta
+
+from django.utils import timezone
+from rest_framework import serializers
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from estudos.models import Avaliacao, Sessao
+from nucleo.busca import rota_de
+from nucleo.models import Pessoa
+from recordacoes.models import Recordacao
+from saude.models import Atividade, Consulta, Exame, Refeicao
+from tarefas.api import SerializadorTarefa, tarefas_com_ultima_vez
+from tarefas.models import Execucao, Tarefa
+from tarefas.repeticao import dia_do_mes
+
+DIAS_DE_ANIVERSARIOS = 7
+DIAS_DE_COMPROMISSOS = 14
+
+
+def aniversarios(de, ate):
+    """Em anos não bissextos, 29 de fevereiro é lembrado no dia 28."""
+    lista = []
+    for pessoa in Pessoa.objects.filter(aniversario_dia__isnull=False, ocultar_no_painel=False):
+        for ano in range(de.year, ate.year + 1):
+            data = dia_do_mes(ano, pessoa.aniversario_mes, pessoa.aniversario_dia)
+            if de <= data <= ate:
+                nascimento = pessoa.aniversario_ano
+                lista.append(
+                    {
+                        "pessoa": pessoa.pk,
+                        "nome": str(pessoa),
+                        "data": data,
+                        "idade": ano - nascimento if nascimento else None,
+                    }
+                )
+    return sorted(lista, key=lambda a: (a["data"], a["nome"]))
+
+
+def compromissos(de, ate, so_pendentes):
+    """Consultas, exames agendados, provas e entregas do período."""
+    consultas = Consulta.objects.filter(data_hora__date__range=(de, ate)).select_related(
+        "profissional__pessoa", "local"
+    )
+    avaliacoes = Avaliacao.objects.filter(data_hora__date__range=(de, ate)).select_related(
+        "curso", "local"
+    )
+    if so_pendentes:
+        consultas = consultas.filter(situacao="agendada")
+        avaliacoes = avaliacoes.filter(situacao="prevista")
+    exames = Exame.objects.filter(
+        situacao="agendado", data_agendada__date__range=(de, ate)
+    ).select_related("local")
+
+    lista = [
+        *(("consulta", c, c.data_hora, c.local) for c in consultas.exclude(situacao="cancelada")),
+        *(("exame", e, e.data_agendada, e.local) for e in exames),
+        *(
+            (a.tipo, a, a.data_hora, a.curso)
+            for a in avaliacoes.exclude(situacao="cancelada")
+        ),
+    ]
+    lista.sort(key=lambda item: item[2])
+    return [
+        {
+            "id": objeto.pk,
+            "tipo": tipo,
+            "titulo": str(objeto),
+            "detalhe": str(detalhe or ""),
+            "data": timezone.localdate(momento),
+            "hora": f"{timezone.localtime(momento):%H:%M}",
+            "rota": rota_de(objeto),
+        }
+        for tipo, objeto, momento, detalhe in lista
+    ]
+
+
+def registros_do_dia(hoje):
+    execucoes = Execucao.objects.filter(data=hoje).select_related("tarefa")
+    lista = [(e.pk, e.tarefa, e.resultado) for e in execucoes]
+    lista += [
+        (r.pk, r, r.get_tipo_display().lower()) for r in Refeicao.objects.filter(data_hora__date=hoje)
+    ]
+    for modelo in (Atividade, Sessao):
+        lista += [
+            (o.pk, o, f"{o.duracao_min} min") for o in modelo.objects.filter(data_hora__date=hoje)
+        ]
+    lista += [
+        (r.pk, r, "recordação") for r in Recordacao.objects.filter(inicio=hoje, inicio_precisao="dia")
+    ]
+    return [
+        {"id": pk, "titulo": str(objeto), "detalhe": detalhe, "rota": rota_de(objeto)}
+        for pk, objeto, detalhe in lista
+    ]
+
+
+def recordacoes_da_data(hoje):
+    consulta = Recordacao.objects.filter(
+        inicio__month=hoje.month,
+        inicio__day=hoje.day,
+        inicio__year__lt=hoje.year,
+        inicio_precisao="dia",
+        ocultar_no_painel=False,
+    )
+    return [
+        {"id": r.pk, "titulo": r.titulo, "anos": hoje.year - r.inicio.year, "rota": rota_de(r)}
+        for r in consulta
+    ]
+
+
+class Hoje(APIView):
+    def get(self, request):
+        hoje = timezone.localdate()
+        pendentes = tarefas_com_ultima_vez().filter(situacao="ativa", proximo_prazo__lte=hoje)
+        limite = hoje + timedelta(days=DIAS_DE_COMPROMISSOS)
+        return Response(
+            {
+                "data": hoje,
+                "atrasadas": SerializadorTarefa(
+                    pendentes.filter(proximo_prazo__lt=hoje), many=True
+                ).data,
+                "do_dia": SerializadorTarefa(pendentes.filter(proximo_prazo=hoje), many=True).data,
+                "compromissos": compromissos(hoje, limite, so_pendentes=True),
+                "registros": registros_do_dia(hoje),
+                "aniversarios": aniversarios(hoje, hoje + timedelta(days=DIAS_DE_ANIVERSARIOS)),
+                "recordacoes": recordacoes_da_data(hoje),
+            }
+        )
+
+
+class Agenda(APIView):
+    def get(self, request):
+        achado = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", request.query_params.get("mes", ""))
+        if not achado or not 1900 <= int(achado[1]) <= 2200:
+            raise serializers.ValidationError({"detail": "Mês inválido."})
+        ano, mes = int(achado[1]), int(achado[2])
+        de, ate = date(ano, mes, 1), date(ano, mes, calendar.monthrange(ano, mes)[1])
+        tarefas = Tarefa.objects.filter(situacao="ativa", proximo_prazo__range=(de, ate))
+        eventos = compromissos(de, ate, so_pendentes=False)
+        eventos += [
+            {
+                "id": t.pk,
+                "tipo": "tarefa",
+                "titulo": t.titulo,
+                "detalhe": "",
+                "data": t.proximo_prazo,
+                "hora": "",
+                "rota": rota_de(t),
+            }
+            for t in tarefas
+        ]
+        eventos += [
+            {
+                "id": a["pessoa"],
+                "tipo": "aniversario",
+                "titulo": a["nome"],
+                "detalhe": f"{a['idade']} anos" if a["idade"] else "",
+                "data": a["data"],
+                "hora": "",
+                "rota": f"/pessoas/{a['pessoa']}",
+            }
+            for a in aniversarios(de, ate)
+        ]
+        return Response(sorted(eventos, key=lambda e: (e["data"], e["hora"], e["titulo"])))
