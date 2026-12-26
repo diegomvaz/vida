@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 
 import type { CampoDef } from "../componentes/FormRegistro";
 import { MESES, VINCULOS } from "../formato";
+import type { Local } from "../tipos";
 
 const Mapa = lazy(() => import("../componentes/Mapa"));
 
@@ -66,17 +67,27 @@ export const camposPessoa: CampoDef[] = [
   { nome: "ocultar_no_painel", rotulo: "Não mostrar na tela Hoje", tipo: "caixa" },
 ];
 
-export const novoLocal = () => ({ nome: "", categoria: "", cidade: "" });
-export const camposLocal: CampoDef[] = [
+export const novoLocal = () => ({ nome: "", categoria: "", bairro: "", cidade: "" });
+
+const TIPOS_LOCAL = [
+  "Bar", "Café", "Casa de show", "Cidade", "Clínica", "Hotel", "Laboratório", "Loja", "Mercado",
+  "Museu", "Parque", "Praia", "Restaurante", "Teatro",
+];
+/** Sugere o que já foi usado, para o mesmo lugar não virar dois grupos. */
+const usados = (locais: Local[], campo: "categoria" | "bairro" | "cidade" | "pais") =>
+  [...new Set(locais.map((l) => l[campo]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+export const camposLocal = (locais: Local[]): CampoDef[] => [
   { nome: "nome", rotulo: "Nome", obrigatorio: true, foco: true },
   {
     nome: "categoria",
-    rotulo: "Categoria",
+    rotulo: "Tipo (ex.: restaurante)",
     maximo: 100,
-    sugestoes: ["Museu", "Casa de show", "Restaurante", "Clínica", "Parque", "Cidade"],
+    sugestoes: [...usados(locais, "categoria"), ...TIPOS_LOCAL],
   },
-  { nome: "cidade", rotulo: "Cidade", maximo: 120, meia: true },
-  { nome: "pais", rotulo: "País", maximo: 120, meia: true },
+  { nome: "bairro", rotulo: "Bairro", maximo: 120, meia: true, sugestoes: usados(locais, "bairro") },
+  { nome: "cidade", rotulo: "Cidade", maximo: 120, meia: true, sugestoes: usados(locais, "cidade") },
+  { nome: "pais", rotulo: "País", maximo: 120, sugestoes: usados(locais, "pais") },
   { nome: "endereco", rotulo: "Endereço", maximo: 300 },
   {
     nome: "ponto",

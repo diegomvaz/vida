@@ -38,7 +38,11 @@ type Item = {
   profissional_nome?: string;
   especialidade?: string;
   data_hora?: string;
+  bairro?: string;
+  cidade?: string;
 };
+/** Ajuda a distinguir locais de nome parecido na lista de sugestões. */
+const detalheDe = (i: Item) => [i.bairro, i.cidade].filter(Boolean).join(", ") || undefined;
 type Referencia = string | { novo: string };
 const rotuloDe = (i: Item) =>
   i.nome ??
@@ -395,7 +399,9 @@ function UmComCriacao({ campo, valor, aoMudar }: PropsRef<Referencia | null>) {
       />
       <datalist id={idLista}>
         {itens.map((i) => (
-          <option key={i.id} value={rotuloDe(i)} />
+          <option key={i.id} value={rotuloDe(i)}>
+            {detalheDe(i)}
+          </option>
         ))}
       </datalist>
       {novo && !itens.some((i) => mesmoNome(rotuloDe(i), texto)) && (
@@ -446,7 +452,9 @@ function VariosComCriacao({ campo, valor, aoMudar }: PropsRef<Referencia[]>) {
         {itens
           .filter((i) => !valor.includes(i.id))
           .map((i) => (
-            <option key={i.id} value={rotuloDe(i)} />
+            <option key={i.id} value={rotuloDe(i)}>
+            {detalheDe(i)}
+          </option>
           ))}
       </datalist>
       {valor.length > 0 && (

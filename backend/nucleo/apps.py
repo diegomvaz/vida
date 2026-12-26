@@ -18,6 +18,6 @@ class NucleoConfig(AppConfig):
             Local,
             "Locais",
             rota=lambda l: f"/locais/{l.pk}",
-            textos=lambda l: [l.categoria, l.endereco, l.cidade, l.pais, l.observacoes],
-            detalhe=lambda l: l.cidade,
+            textos=lambda l: [l.categoria, l.endereco, l.bairro, l.cidade, l.pais, l.observacoes],
+            detalhe=lambda l: ", ".join(filter(None, [l.bairro, l.cidade])),
         )

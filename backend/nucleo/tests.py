@@ -111,6 +111,11 @@ class CadastrosTest(TestCase):
         self.assertEqual(self.client.post("/api/locais", {"nome": "MASP"}).status_code, 201)
         self.assertEqual((Pessoa.objects.count(), Local.objects.count()), (1, 1))
 
+    def test_local_com_bairro_aparece_na_busca(self):
+        self.client.post("/api/locais", {"nome": "Bistrô", "bairro": "Pinheiros", "cidade": "São Paulo"})
+        grupos = self.client.post("/api/busca", {"q": "pinheiros"}).data
+        self.assertEqual(grupos[0]["itens"][0]["detalhe"], "Pinheiros, São Paulo")
+
     def test_aniversario(self):
         def criar(dia, mes, ano=None):
             dados = {"nome": "Ana", "aniversario_dia": dia, "aniversario_mes": mes}

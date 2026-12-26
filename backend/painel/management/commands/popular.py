@@ -120,9 +120,14 @@ class Command(BaseCommand):
                 como_conheci=conheci,
                 observacoes=obs,
             )
+        bairros = {
+            "masp": "Bela Vista", "pina": "Luz", "circo": "Lapa", "pelo": "Centro", "bistro": "Pinheiros",
+            "clinica": "Vila Mariana", "lab": "Vila Mariana", "campus": "Santana", "cantina": "Bela Vista",
+            "cafe": "Pinheiros", "praia": "Copacabana", "bar": "Lapa", "porto": "Vitória",
+        }
         self.l = {
             chave: novo(
-                Local, nome=nome, categoria=categoria, cidade=cidade, pais=pais, latitude=lat, longitude=lon
+                Local, nome=nome, categoria=categoria, bairro=bairros.get(chave, ""), cidade=cidade, pais=pais, latitude=lat, longitude=lon
             )
             for chave, nome, categoria, cidade, pais, lat, lon in (
                 ("masp", "MASP", "Museu", "São Paulo", "Brasil", "-23.561414", "-46.655881"),
@@ -133,6 +138,10 @@ class Command(BaseCommand):
                 ("chapada", "Chapada Diamantina", "Parque", "Lençóis", "Brasil", "-12.560600", "-41.390000"),
                 ("lisboa", "Lisboa", "Cidade", "Lisboa", "Portugal", "38.722300", "-9.139300"),
                 ("porto", "Livraria Lello", "Livraria", "Porto", "Portugal", "41.146900", "-8.614800"),
+                ("cantina", "Cantina da Nona", "Restaurante", "São Paulo", "Brasil", None, None),
+                ("cafe", "Café do Largo", "Café", "São Paulo", "Brasil", None, None),
+                ("praia", "Praia de Copacabana", "Praia", "Rio de Janeiro", "Brasil", "-22.971100", "-43.182200"),
+                ("bar", "Bar do Samba", "Bar", "Rio de Janeiro", "Brasil", None, None),
                 ("bistro", "Bistrô da Esquina", "Restaurante", "São Paulo", "Brasil", None, None),
                 ("clinica", "Clínica Vila Nova", "Clínica", "São Paulo", "Brasil", None, None),
                 ("lab", "Laboratório Central", "Laboratório", "São Paulo", "Brasil", None, None),

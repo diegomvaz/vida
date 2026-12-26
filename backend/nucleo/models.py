@@ -72,6 +72,7 @@ class Local(ModeloBase):
     nome = models.CharField(max_length=200)
     categoria = models.CharField(max_length=100, blank=True)
     endereco = models.CharField(max_length=300, blank=True)
+    bairro = models.CharField(max_length=120, blank=True)
     cidade = models.CharField(max_length=120, blank=True)
     pais = models.CharField(max_length=120, blank=True)
     latitude = models.DecimalField(

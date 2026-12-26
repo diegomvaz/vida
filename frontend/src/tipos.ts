@@ -50,6 +50,7 @@ export type Local = {
   nome: string;
   categoria: string;
   endereco: string;
+  bairro: string;
   cidade: string;
   pais: string;
   latitude: string | null;
