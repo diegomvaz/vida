@@ -26,6 +26,25 @@ export function enviarArquivo(dono: Dono, papel: string, arquivo: File) {
   return api("arquivos", "POST", dados);
 }
 
+/** Envia um por um: um arquivo recusado não impede os outros. Devolve os erros. */
+export async function enviarVarios(
+  dono: Dono,
+  papel: string,
+  arquivos: File[],
+  aoAndar?: (feitos: number) => void,
+) {
+  const erros: string[] = [];
+  for (const [i, arquivo] of arquivos.entries()) {
+    aoAndar?.(i + 1);
+    try {
+      await enviarArquivo(dono, papel, arquivo);
+    } catch (erro) {
+      erros.push(`${arquivo.name}: ${(erro as Error).message}`);
+    }
+  }
+  return erros;
+}
+
 export const ehFoto = (a: Arquivo) => a.tipo_mime.startsWith("image/");
 const conteudo = (a: Arquivo) => `/api/arquivos/${a.id}/conteudo`;
 
@@ -98,16 +117,7 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
 
   const envio = useMutation({
     mutationFn: async (novos: File[]) => {
-      const erros: string[] = [];
-      for (const [i, novo] of novos.entries()) {
-        setFeitos([i + 1, novos.length]);
-        try {
-          await enviarArquivo(dono, papel, novo);
-        } catch (erro) {
-          // Um arquivo recusado não impede os outros.
-          erros.push(`${novo.name}: ${(erro as Error).message}`);
-        }
-      }
+      const erros = await enviarVarios(dono, papel, novos, (i) => setFeitos([i, novos.length]));
       if (erros.length) throw new Error(erros.join(" "));
       return novos.length;
     },
@@ -265,6 +275,35 @@ export function CampoPedido(props: { arquivo: File | null; aoMudar: (arquivo: Fi
             {props.arquivo.name} ×
           </button>
         )}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Arquivos escolhidos antes de o registro existir; vão junto quando ele é salvo. */
+export function CampoArquivos(props: { arquivos: File[]; aoMudar: (arquivos: File[]) => void }) {
+  const { arquivos } = props;
+  return (
+    <fieldset>
+      <legend>Fotos e documentos</legend>
+      <div className="linha">
+        <EscolherArquivo
+          varios
+          rotulo={arquivos.length ? "Adicionar mais" : "Anexar fotos ou PDF"}
+          aoEscolher={(novos) => props.aoMudar([...arquivos, ...novos])}
+        />
+        {arquivos.map((a, i) => (
+          <button
+            key={i}
+            type="button"
+            className="ficha"
+            aria-label={`Tirar ${a.name}`}
+            onClick={() => props.aoMudar(arquivos.filter((_, j) => j !== i))}
+          >
+            <Paperclip aria-hidden="true" />
+            {a.name} ×
+          </button>
+        ))}
       </div>
     </fieldset>
   );

@@ -1,9 +1,10 @@
-import { CalendarClock, Repeat, SkipForward } from "lucide-react";
+import { CalendarClock, Paperclip, Repeat, SkipForward } from "lucide-react";
 import { Link } from "react-router";
 
 import { descreverRepeticao, diasAte, isoEm, nomeArea, prazo } from "../formato";
 import type { Tarefa } from "../tipos";
 import { useAcoesTarefa } from "./acoes";
+import { contarArquivos } from "./Anexos";
 import { useNomes } from "./nomes";
 import { Avatares, BotaoIcone, Partes, Selo } from "./ui";
 
@@ -36,6 +37,12 @@ export function ItemTarefa({ tarefa, semPrazo }: { tarefa: Tarefa; semPrazo?: bo
             ),
             tarefa.prioridade === "alta" && "prioridade alta",
             nomeArea(tarefa.area),
+            tarefa.arquivos.length > 0 && (
+              <>
+                <Paperclip aria-hidden="true" style={{ width: 12, height: 12, verticalAlign: -1 }} />{" "}
+                {contarArquivos(tarefa.arquivos.length)}
+              </>
+            ),
             repeticao && (
               <>
                 <Repeat aria-hidden="true" style={{ width: 12, height: 12, verticalAlign: -1 }} />{" "}

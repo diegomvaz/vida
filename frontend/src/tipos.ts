@@ -18,6 +18,7 @@ export type Tarefa = {
   regra_repeticao: Regra;
   situacao: "ativa" | "pausada" | "concluida" | "cancelada";
   ultima_vez: string | null;
+  arquivos: Arquivo[];
   origem: { titulo: string; rota: string | null } | null;
 };
 

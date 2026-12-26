@@ -1,10 +1,11 @@
 from datetime import date, timedelta
 from unittest.mock import patch
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
-from nucleo.models import Pessoa, Usuario
+from nucleo.models import Arquivo, Pessoa, Usuario
 
 from .models import Tarefa
 from .repeticao import proximo_prazo
@@ -172,6 +173,24 @@ class ApiTest(TestCase):
         r = self.client.patch(f"/api/tarefas/{t['id']}", {"pessoas": []})
         self.assertEqual(r.data["pessoas"], [])
         self.criar(400, pessoas=["00000000-0000-0000-0000-000000000000"])
+
+    def test_arquivos_da_tarefa(self):
+        t = self.criar(titulo="Com nota")
+        self.criar(titulo="Sem nada")
+        r = self.client.post(
+            "/api/arquivos",
+            {"dono_tipo": "tarefa", "dono_id": t["id"], "papel": "documento",
+             "arquivo": SimpleUploadedFile("nota.pdf", b"%PDF-1.7 nota")},
+            format="multipart",
+        )
+        self.assertEqual(r.status_code, 201)
+        lista = {x["titulo"]: [a["nome"] for a in x["arquivos"]] for x in self.client.get("/api/tarefas").data}
+        self.assertEqual(lista, {"Com nota": ["nota.pdf"], "Sem nada": []})
+        # Editar a tarefa não mexe nos arquivos; excluir leva junto.
+        r = self.client.patch(f"/api/tarefas/{t['id']}", {"titulo": "Outro", "arquivos": []})
+        self.assertEqual(len(r.data["arquivos"]), 1)
+        self.client.delete(f"/api/tarefas/{t['id']}")
+        self.assertFalse(Arquivo.objects.exists())
 
     def test_lista_em_ordem_de_prazo_com_sem_prazo_no_fim(self):
         for titulo, prazo in (("c", None), ("b", "2027-02-01"), ("a", "2027-03-01"), ("d", "2027-01-01")):

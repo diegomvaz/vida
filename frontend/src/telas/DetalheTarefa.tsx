@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { api, atualizarDados, consultas } from "../api";
 import { useAcoesTarefa } from "../componentes/acoes";
-import { AnexosDe } from "../componentes/Anexos";
+import { Anexos } from "../componentes/Anexos";
 import { BotaoExcluir, Carregando, Folha, useAviso } from "../componentes/base";
 import { useEnviar } from "../componentes/enviar";
 import { type CampoDef, FormRegistro } from "../componentes/FormRegistro";
@@ -91,6 +91,14 @@ function Conteudo({ tarefa }: { tarefa: Tarefa }) {
               </div>
             </Painel>
           )}
+          <Anexos
+            dono={{ tipo: "tarefa", id: tarefa.id }}
+            arquivos={tarefa.arquivos}
+            papel="documento"
+            titulo="Fotos e documentos"
+            vazio="Nota fiscal, garantia, manual ou fotos do que precisa ser feito."
+            galeria
+          />
           <Painel
             titulo="Histórico"
             total={historico.data?.length}
@@ -174,12 +182,6 @@ function Conteudo({ tarefa }: { tarefa: Tarefa }) {
               </ul>
             </Painel>
           )}
-          <AnexosDe
-            dono={{ tipo: "tarefa", id: tarefa.id }}
-            papel="documento"
-            titulo="Documentos"
-            vazio="Nota fiscal, garantia ou fotos."
-          />
           {ativa && (
             <Painel titulo="Ações">
               <div className="recheio">

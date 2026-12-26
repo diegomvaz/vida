@@ -6,6 +6,8 @@ from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from nucleo.api_sistema import SerializadorArquivo
+from nucleo.arquivos import por_dono
 from nucleo.busca import rota_de
 
 from . import repeticao, servicos
@@ -25,10 +27,14 @@ class SerializadorExecucao(serializers.ModelSerializer):
 class SerializadorTarefa(serializers.ModelSerializer):
     ultima_vez = serializers.DateField(read_only=True, default=None)
     origem = serializers.SerializerMethodField()
+    arquivos = serializers.SerializerMethodField()
 
     class Meta:
         model = Tarefa
         exclude = ["origem_tipo", "origem_id"]
+
+    def get_arquivos(self, tarefa):
+        return SerializadorArquivo(por_dono("tarefa", self.context)[tarefa.pk], many=True).data
 
     def get_origem(self, tarefa):
         origem = tarefa.origem if tarefa.origem_id else None
