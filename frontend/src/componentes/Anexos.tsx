@@ -1,8 +1,20 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ExternalLink, FileText, Paperclip, Upload, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  FileText,
+  Film,
+  Paperclip,
+  Play,
+  Upload,
+  X,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { api, atualizarDados } from "../api";
+import { atualizarDados } from "../api";
+import { type Dono, enviarVarios } from "../envio";
 import { plural } from "../formato";
 import type { Arquivo } from "../tipos";
 import { BotaoExcluir, useAviso } from "./base";
@@ -11,62 +23,58 @@ import { BotaoIcone, Painel, Partes, Selo } from "./ui";
 
 // Com esta lista, o iPhone converte as fotos para JPG antes de enviar.
 export const FOTOS = "image/jpeg,image/png,image/webp";
-const ACEITOS = `application/pdf,${FOTOS}`;
-const MAXIMO = 25 * 1024 * 1024;
-
-/** O registro a que o arquivo pertence; o tipo é o nome usado pela API. */
-export type Dono = { tipo: "exame" | "consulta" | "recordacao" | "tarefa" | "pessoa"; id: string };
-
-export function enviarArquivo(dono: Dono, papel: string, arquivo: File) {
-  if (arquivo.size > MAXIMO) return Promise.reject(new Error("O arquivo passa de 25 MB."));
-  const dados = new FormData();
-  dados.set("dono_tipo", dono.tipo);
-  dados.set("dono_id", dono.id);
-  dados.set("papel", papel);
-  dados.set("arquivo", arquivo);
-  return api("arquivos", "POST", dados);
-}
-
-/** Envia um por um: um arquivo recusado não impede os outros. Devolve os erros. */
-export async function enviarVarios(
-  dono: Dono,
-  papel: string,
-  arquivos: File[],
-  aoAndar?: (feitos: number) => void,
-) {
-  const erros: string[] = [];
-  for (const [i, arquivo] of arquivos.entries()) {
-    aoAndar?.(i + 1);
-    try {
-      await enviarArquivo(dono, papel, arquivo);
-    } catch (erro) {
-      erros.push(`${arquivo.name}: ${(erro as Error).message}`);
-    }
-  }
-  return erros;
-}
+// Alguns navegadores não reconhecem todo vídeo pelo tipo, só pela extensão.
+const MIDIAS = `${FOTOS},video/*,.mov,.mkv,.avi`;
+const ACEITOS = `application/pdf,${MIDIAS}`;
+const oQueCabe = (semPdf?: boolean) => (semPdf ? "fotos ou vídeos" : "fotos, vídeos ou PDF");
 
 export const ehFoto = (a: Arquivo) => a.tipo_mime.startsWith("image/");
+export const ehVideo = (a: Arquivo) => a.tipo_mime.startsWith("video/");
+const ehMidia = (a: Arquivo) => ehFoto(a) || ehVideo(a);
+const nomeDoTipo = (a: Arquivo) => (ehFoto(a) ? "Foto" : ehVideo(a) ? "Vídeo" : "PDF");
+/** O que representa o registro nas listas: uma foto ou, sem nenhuma, um vídeo. */
+export const capaDe = (arquivos: Arquivo[]) => arquivos.find(ehFoto) ?? arquivos.find(ehVideo);
+export const midiasDe = (arquivos: Arquivo[]) => arquivos.filter(ehMidia);
 const conteudo = (a: Arquivo) => `/api/arquivos/${a.id}/conteudo`;
 
-export const tamanhoLegivel = (bytes: number) =>
-  bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
+const UNIDADES = ["KB", "MB", "GB", "TB"];
+export function tamanhoLegivel(bytes: number) {
+  let valor = bytes / 1024;
+  let i = 0;
+  while (valor >= 1024 && i < UNIDADES.length - 1) {
+    valor /= 1024;
+    i++;
+  }
+  const casas = i === 0 ? 0 : 1;
+  return `${Math.max(1, valor).toLocaleString("pt-BR", { maximumFractionDigits: casas })} ${UNIDADES[i]}`;
+}
 
 /** A miniatura fica no app, então abre rápido mesmo com o original no Drive. */
-export const Miniatura = ({ arquivo, className }: { arquivo: Arquivo; className?: string }) => (
-  <img
-    className={className}
-    src={`/api/arquivos/${arquivo.id}/miniatura`}
-    alt=""
-    loading="lazy"
-    onError={(e) => {
-      // Sem miniatura (foto antiga ou danificada), usa o original uma única vez.
-      const original = conteudo(arquivo);
-      if (!e.currentTarget.src.endsWith(original)) e.currentTarget.src = original;
-    }}
-  />
+export function Miniatura({ arquivo, className = "" }: { arquivo: Arquivo; className?: string }) {
+  const [falhou, setFalhou] = useState(false);
+  if (falhou && ehVideo(arquivo))
+    return (
+      <span className={`${className} sem-capa`}>
+        <Film aria-hidden="true" />
+      </span>
+    );
+  return (
+    <img
+      className={className}
+      // Sem miniatura (foto antiga ou danificada), usa o original.
+      src={falhou ? conteudo(arquivo) : `/api/arquivos/${arquivo.id}/miniatura`}
+      alt=""
+      loading="lazy"
+      onError={() => setFalhou(true)}
+    />
+  );
+}
+
+/** Marca, sobre a miniatura, que aquilo é um vídeo. */
+export const SinalDeVideo = () => (
+  <span className="tocar">
+    <Play aria-hidden="true" />
+  </span>
 );
 
 /** Botão que abre a câmera, as fotos ou os arquivos do aparelho. */
@@ -75,6 +83,7 @@ export function EscolherArquivo(props: {
   ocupado?: boolean;
   varios?: boolean;
   soFotos?: boolean;
+  semPdf?: boolean;
   aoEscolher: (arquivos: File[]) => void;
 }) {
   return (
@@ -84,7 +93,7 @@ export function EscolherArquivo(props: {
       <input
         type="file"
         className="oculto"
-        accept={props.soFotos ? FOTOS : ACEITOS}
+        accept={props.soFotos ? FOTOS : props.semPdf ? MIDIAS : ACEITOS}
         multiple={props.varios}
         disabled={props.ocupado}
         onChange={(e) => {
@@ -103,30 +112,31 @@ type PropsAnexos = {
   papel: string;
   titulo: string;
   vazio: ReactNode;
-  /** Mostra as fotos em mosaico, com visualização em tela cheia. */
+  /** Mostra fotos e vídeos em mosaico, com visualização em tela cheia. */
   galeria?: boolean;
+  semPdf?: boolean;
 };
 
 export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
   const { dono, papel } = props;
   const avisar = useAviso();
   const { enviar } = useEnviar();
-  const [feitos, setFeitos] = useState<[number, number] | null>(null);
+  const [andamento, setAndamento] = useState("");
   const [visto, setVisto] = useState<number | null>(null);
   const arquivos = props.arquivos.filter((a) => a.papel === papel);
-  const fotos = props.galeria ? arquivos.filter(ehFoto) : [];
-  const lista = arquivos.filter((a) => !fotos.includes(a));
+  const midias = props.galeria ? midiasDe(arquivos) : [];
+  const lista = arquivos.filter((a) => !midias.includes(a));
 
   const envio = useMutation({
     mutationFn: async (novos: File[]) => {
-      const erros = await enviarVarios(dono, papel, novos, (i) => setFeitos([i, novos.length]));
+      const erros = await enviarVarios(dono, papel, novos, setAndamento);
       if (erros.length) throw new Error(erros.join(" "));
       return novos.length;
     },
     onSuccess: (n) => avisar({ texto: n === 1 ? "Arquivo anexado." : `${n} arquivos anexados.` }),
     onError: (e) => avisar({ texto: e.message }),
     onSettled: () => {
-      setFeitos(null);
+      setAndamento("");
       atualizarDados();
     },
   });
@@ -135,12 +145,13 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
 
   return (
     <Painel titulo={props.titulo} total={arquivos.length}>
-      {fotos.length > 0 && (
+      {midias.length > 0 && (
         <ul className="galeria">
-          {fotos.map((a, i) => (
+          {midias.map((a, i) => (
             <li key={a.id}>
               <button aria-label={`Ver ${a.nome}`} onClick={() => setVisto(i)}>
                 <Miniatura arquivo={a} />
+                {ehVideo(a) && <SinalDeVideo />}
               </button>
             </li>
           ))}
@@ -150,7 +161,7 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
         <ul className="itens">
           {lista.map((a) => (
             <li key={a.id}>
-              {ehFoto(a) ? (
+              {ehMidia(a) ? (
                 <Miniatura arquivo={a} className="miniatura passa" />
               ) : (
                 <span className="azulejo passa">
@@ -159,7 +170,7 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
               )}
               <a className="corpo" href={conteudo(a)} target="_blank" rel="noreferrer">
                 {a.nome}
-                <Partes itens={[ehFoto(a) ? "Foto" : "PDF", tamanhoLegivel(a.tamanho)]} />
+                <Partes itens={[nomeDoTipo(a), tamanhoLegivel(a.tamanho)]} />
               </a>
               {a.situacao === "ausente" && <Selo tom="alerta">apagado no Drive</Selo>}
               <BotaoExcluir aoConfirmar={() => excluir(a)} />
@@ -172,22 +183,20 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
         <div className="linha">
           <EscolherArquivo
             varios
+            semPdf={props.semPdf}
             ocupado={envio.isPending}
             rotulo={
-              feitos
-                ? `Enviando ${feitos[0]} de ${feitos[1]}…`
-                : arquivos.length
-                  ? "Adicionar mais"
-                  : "Adicionar fotos ou PDF"
+              andamento ||
+              (arquivos.length ? "Adicionar mais" : `Adicionar ${oQueCabe(props.semPdf)}`)
             }
             aoEscolher={envio.mutate}
           />
         </div>
       </div>
-      {visto !== null && fotos.length > 0 && (
+      {visto !== null && midias.length > 0 && (
         <Visor
-          fotos={fotos}
-          indice={Math.min(visto, fotos.length - 1)}
+          midias={midias}
+          indice={Math.min(visto, midias.length - 1)}
           aoMudar={setVisto}
           aoFechar={() => setVisto(null)}
           aoExcluir={excluir}
@@ -207,55 +216,76 @@ export function AnexosDe(props: PropsAnexos) {
 }
 
 function Visor(props: {
-  fotos: Arquivo[];
+  midias: Arquivo[];
   indice: number;
   aoMudar: (indice: number) => void;
   aoFechar: () => void;
   aoExcluir: (a: Arquivo) => void;
 }) {
-  const { fotos, indice } = props;
+  const { midias, indice } = props;
   const ref = useRef<HTMLDialogElement>(null);
-  const foto = fotos[indice];
+  const atual = midias[indice];
+  const video = ehVideo(atual);
   const [falhou, setFalhou] = useState<string | null>(null);
   useEffect(() => {
     if (!ref.current!.open) ref.current!.showModal();
   }, []);
-  const ir = (passo: number) => props.aoMudar((indice + passo + fotos.length) % fotos.length);
+  const ir = (passo: number) => props.aoMudar((indice + passo + midias.length) % midias.length);
   return (
     <dialog
       ref={ref}
       className="visor"
-      aria-label={foto.nome}
+      aria-label={atual.nome}
       onClose={props.aoFechar}
       onKeyDown={(e) => {
+        // Dentro do vídeo, as setas avançam e voltam a cena.
+        if (e.target instanceof HTMLVideoElement) return;
         if (e.key === "ArrowLeft") ir(-1);
         if (e.key === "ArrowRight") ir(1);
       }}
     >
       <header>
         <span>
-          {foto.nome}
-          {fotos.length > 1 && `, ${indice + 1} de ${fotos.length}`}
+          {atual.nome}
+          {midias.length > 1 && `, ${indice + 1} de ${midias.length}`}
         </span>
-        {fotos.length > 1 && (
+        {midias.length > 1 && (
           <>
-            <BotaoIcone icone={ChevronLeft} rotulo="Foto anterior" onClick={() => ir(-1)} />
-            <BotaoIcone icone={ChevronRight} rotulo="Próxima foto" onClick={() => ir(1)} />
+            <BotaoIcone icone={ChevronLeft} rotulo="Anterior" onClick={() => ir(-1)} />
+            <BotaoIcone icone={ChevronRight} rotulo="Próxima" onClick={() => ir(1)} />
           </>
         )}
-        <a className="botao icone" href={conteudo(foto)} target="_blank" rel="noreferrer" aria-label="Abrir original" title="Abrir original">
-          <ExternalLink aria-hidden="true" />
-        </a>
-        <BotaoExcluir key={foto.id} aoConfirmar={() => props.aoExcluir(foto)} />
+        {video ? (
+          <a className="botao icone" href={`${conteudo(atual)}?baixar=1`} aria-label="Baixar vídeo" title="Baixar vídeo">
+            <Download aria-hidden="true" />
+          </a>
+        ) : (
+          <a className="botao icone" href={conteudo(atual)} target="_blank" rel="noreferrer" aria-label="Abrir original" title="Abrir original">
+            <ExternalLink aria-hidden="true" />
+          </a>
+        )}
+        <BotaoExcluir key={atual.id} aoConfirmar={() => props.aoExcluir(atual)} />
         <BotaoIcone icone={X} rotulo="Fechar" onClick={() => ref.current?.close()} />
       </header>
-      {falhou === foto.id ? (
+      {falhou === atual.id ? (
         <p className="vazio">
-          Não foi possível abrir esta foto. Ela pode ter sido apagada no Google Drive, ou a conexão
-          caiu.
+          {video
+            ? "Este vídeo não abriu aqui. O formato pode não ser aceito por este navegador, a conexão pode ter caído ou ele foi apagado no Google Drive. Tente baixar, no alto da tela."
+            : "Não foi possível abrir esta foto. Ela pode ter sido apagada no Google Drive, ou a conexão caiu."}
         </p>
+      ) : video ? (
+        <video
+          key={atual.id}
+          src={conteudo(atual)}
+          poster={`/api/arquivos/${atual.id}/miniatura`}
+          aria-label={atual.nome}
+          controls
+          autoPlay
+          playsInline
+          onError={() => setFalhou(atual.id)}
+        />
       ) : (
-        <img key={foto.id} src={conteudo(foto)} alt={foto.nome} onError={() => setFalhou(foto.id)} />
+        <img key={atual.id} src={conteudo(atual)} alt={atual.nome} onError={() => setFalhou(atual.id)} />
       )}
     </dialog>
   );
@@ -287,17 +317,19 @@ export function CampoArquivos(props: {
   arquivos: File[];
   aoMudar: (arquivos: File[]) => void;
   legenda?: string;
+  semPdf?: boolean;
   /** Quantos o registro já tem; esses aparecem na página dele. */
   guardados?: number;
 }) {
   const { arquivos } = props;
   return (
     <fieldset>
-      <legend>{props.legenda ?? "Fotos e documentos"}</legend>
+      <legend>{props.legenda ?? "Fotos, vídeos e documentos"}</legend>
       <div className="linha">
         <EscolherArquivo
           varios
-          rotulo={arquivos.length ? "Adicionar mais" : "Anexar fotos ou PDF"}
+          semPdf={props.semPdf}
+          rotulo={arquivos.length ? "Adicionar mais" : `Anexar ${oQueCabe(props.semPdf)}`}
           aoEscolher={(novos) => props.aoMudar([...arquivos, ...novos])}
         />
         {arquivos.map((a, i) => (

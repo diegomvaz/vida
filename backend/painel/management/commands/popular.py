@@ -416,6 +416,9 @@ class Command(BaseCommand):
         r("Violão novo", "compra", em(1, 11, 20), detalhes={"valor": "1150", "loja": "Loja Exemplo", "marca": "Marca Exemplo"}, relato="Economizei seis meses para ele.")
         casa = r("Apartamento da Vila Mariana", "moradia", ha(5), relato="O primeiro lugar só meu.")
         arquivos.guardar("recordacao", casa, "arquivo", "sala.jpg", foto_simples("#8aa39b", "#efe6d2"))
+        midia = r("Fim de tarde na praia", "midia", self.dia(-27), pessoas=("Marina",))
+        for nome, *cores in (("praia-1.jpg", "#f0b27a", "#4f6d8f"), ("praia-2.jpg", "#f7d08a", "#b0567a"), ("praia-3.jpg", "#8fc1d4", "#f1e2c0")):
+            arquivos.guardar("recordacao", midia, "arquivo", nome, foto_simples(*cores))
         r("República da faculdade", "moradia", em(9, 2, 1), "ano", pessoas=("Rafael",), fim=em(6, 12, 1), fim_precisao="ano")
         r("Café com o Caio", "encontro", self.dia(-6), pessoas=("Caio",), locais=("bistro",))
         r("Manhã na Pinacoteca", "exposicao", self.dia(-19), pessoas=("Beatriz",), locais=("pina",), relato="A Bia quis ver cada escultura duas vezes.")

@@ -15,7 +15,7 @@ import {
 } from "../formato";
 import type { DadosHoje, Evento, Recordacao } from "../tipos";
 import { modulosDoDia, Pontos } from "./ListaEventos";
-import { ehFoto, Miniatura } from "./Anexos";
+import { capaDe, Miniatura } from "./Anexos";
 import { iconeDoTipo } from "../modulos/recordacoes-tipos";
 import { textoPuro } from "./ListaRecordacoes";
 import { useNomes } from "./nomes";
@@ -67,7 +67,7 @@ export function Lembrancas(props: { dia: string; recordacoes: Recordacao[]; nest
         const Icone = iconeDoTipo(r.tipo);
         const pessoas = nomes(r.pessoas);
         const locais = nomes(r.locais).join(", ");
-        const capa = r.arquivos.find(ehFoto);
+        const capa = capaDe(r.arquivos);
         return (
           <article key={r.id} className={capa ? "com-foto" : undefined}>
             {capa && <Miniatura arquivo={capa} className="lembranca-foto" />}

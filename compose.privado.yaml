@@ -27,6 +27,9 @@ services:
       DATABASE_URL: postgres://vida:${SENHA_BANCO:?Defina SENHA_BANCO no arquivo .env}@banco:5432/vida
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      # Vídeos e outros arquivos grandes, até chegarem ao Google Drive.
+      - envios:/envios
     depends_on:
       banco:
         condition: service_healthy
@@ -45,6 +48,9 @@ services:
       DATABASE_URL: postgres://vida:${SENHA_BANCO:?Defina SENHA_BANCO no arquivo .env}@banco:5432/vida
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      # Vídeos e outros arquivos grandes, até chegarem ao Google Drive.
+      - envios:/envios
     healthcheck:
       disable: true
     depends_on:
@@ -71,3 +77,4 @@ services:
 volumes:
   tailscale:
   dados:
+  envios:

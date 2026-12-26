@@ -13,6 +13,7 @@ INTERVALO = 20
 
 
 def rodada():
+    arquivos.limpar_disco()
     servico = drive.atual()
     if servico is None:
         return

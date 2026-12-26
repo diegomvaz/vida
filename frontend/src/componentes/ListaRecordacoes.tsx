@@ -5,7 +5,7 @@ import { dataAproximada, dinheiro } from "../formato";
 import { periodoDe } from "../modulos/recordacoes";
 import { CLASSIFICACOES, iconeDoTipo, nomeTipo, OBRAS, valoresDe } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
-import { ehFoto, Miniatura } from "./Anexos";
+import { capaDe, ehFoto, ehVideo, midiasDe, Miniatura, SinalDeVideo } from "./Anexos";
 import { useNomes } from "./nomes";
 import { Avatares, DataBloco, Partes, Selo } from "./ui";
 
@@ -23,6 +23,7 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
     <ul className="itens">
       {recordacoes.map((r) => {
         const Icone = iconeDoTipo(r.tipo);
+        const capa = capaDe(r.arquivos);
         return (
           <li key={r.id}>
             <DataBloco iso={r.inicio} precisao={r.inicio_precisao} modulo="recordacoes" />
@@ -46,9 +47,7 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
                 ]}
               />
             </Link>
-            {r.arquivos.some(ehFoto) && (
-              <Miniatura arquivo={r.arquivos.find(ehFoto)!} className="miniatura passa" />
-            )}
+            {capa && <Miniatura arquivo={capa} className="miniatura passa" />}
             <span className="lado passa">
               <SeloClassificacao r={r} />
               <Avatares pessoas={r.pessoas} />
@@ -60,25 +59,27 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
   );
 }
 
-/** As mesmas recordações, com as fotos em primeiro plano. */
+/** As mesmas recordações, com fotos e vídeos em primeiro plano. */
 export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] }) {
   return (
     <div className="album">
       {recordacoes.map((r) => {
         const Icone = iconeDoTipo(r.tipo);
-        const fotos = r.arquivos.filter(ehFoto);
+        const capa = capaDe(r.arquivos);
+        const midias = midiasDe(r.arquivos).length;
         const cartaz = OBRAS.includes(r.tipo);
         return (
           <Link key={r.id} to={`/recordacoes/${r.id}`}>
             <span className={`capa${cartaz ? " cartaz" : ""}`}>
               <Icone aria-hidden="true" />
               <SeloClassificacao r={r} />
-              {fotos[0] && cartaz && <Miniatura arquivo={fotos[0]} className="fundo" />}
-              {fotos[0] && <Miniatura arquivo={fotos[0]} />}
-              {fotos.length > 1 && (
+              {capa && ehFoto(capa) && cartaz && <Miniatura arquivo={capa} className="fundo" />}
+              {capa && <Miniatura arquivo={capa} />}
+              {capa && ehVideo(capa) && <SinalDeVideo />}
+              {midias > 1 && (
                 <span className="varias">
                   <Images aria-hidden="true" />
-                  {fotos.length}
+                  {midias}
                 </span>
               )}
             </span>

@@ -151,11 +151,13 @@ class Arquivo(ModeloBase):
     papel = models.CharField(max_length=20)
     nome = models.CharField(max_length=200)
     tipo_mime = models.CharField(max_length=50)
-    tamanho = models.PositiveIntegerField()
+    tamanho = models.PositiveBigIntegerField()
     pasta = models.CharField(max_length=300)
     data_original = models.DateTimeField(null=True, blank=True)
     miniatura = models.BinaryField(null=True, blank=True)
     conteudo = models.BinaryField(null=True, blank=True)
+    # Arquivos grandes esperam o Drive no disco, e não no banco.
+    em_disco = models.BooleanField(default=False)
     drive_id = models.CharField(max_length=200, blank=True)
     situacao = models.CharField(max_length=10, choices=Situacao.choices, default=Situacao.LOCAL)
     tentativas = models.PositiveIntegerField(default=0)
@@ -164,6 +166,16 @@ class Arquivo(ModeloBase):
     class Meta:
         ordering = ["criado_em"]
         indexes = [models.Index(fields=["dono_tipo", "dono_id"])]
+
+
+class Envio(ModeloBase):
+    """Arquivo grande que ainda está chegando, em partes. Pronto, vira um Arquivo com o mesmo id."""
+
+    dono_tipo = models.CharField(max_length=40)
+    dono_id = models.UUIDField()
+    papel = models.CharField(max_length=20)
+    nome = models.CharField(max_length=200)
+    tamanho = models.PositiveBigIntegerField()
 
 
 class ChaveBackup(ModeloBase):

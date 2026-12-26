@@ -8,6 +8,7 @@ import {
   Footprints,
   Frame,
   House,
+  Images,
   type LucideIcon,
   Music,
   Plane,
@@ -24,7 +25,10 @@ type Tipo = {
   icone: LucideIcon;
   /** Pergunta do título no formulário. */
   pergunta?: string;
+  /** Como chamar os arquivos do grupo. */
   anexos?: string;
+  /** Como chamar o relato na página. */
+  relato?: string;
   /** Características próprias, com seus nomes. Todas servem de filtro. */
   detalhes?: Record<string, string>;
 };
@@ -100,6 +104,14 @@ export const TIPOS: Record<string, Tipo> = {
     icone: House,
     pergunta: "Título (ex.: Apartamento da Vila Mariana)",
   },
+  midia: {
+    nome: "Mídia",
+    grupo: "Mídias",
+    icone: Images,
+    pergunta: "Título (opcional)",
+    anexos: "Fotos e vídeos",
+    relato: "Descrição",
+  },
   outro: { nome: "Outro", grupo: "Outros", icone: BookHeart },
 };
 
@@ -145,8 +157,12 @@ export const parametroDe = (campo: string) => `d.${campo}`;
 export const rotaFiltrada = (tipo: string, campo: string, valor: string) =>
   `/recordacoes?${new URLSearchParams({ tipo, [parametroDe(campo)]: valor })}`;
 
+/** Aqui as fotos e os vídeos são o assunto; o resto do formulário fica curto. */
+export const soMidia = (tipo: string) => tipo === "midia";
+export const anexosDo = (tipo: string) => TIPOS[tipo]?.anexos ?? "Fotos, vídeos e documentos";
+
 export const OBRAS = ["filme", "serie", "livro"];
 /** Nestes, o lugar não é o assunto. */
 export const semLugar = (tipo: string) => tipo === "livro" || tipo === "compra";
 /** Filmes e séries usam os locais já cadastrados (casa, cinema), sem procurar no mapa. */
-export const buscaLugar = (tipo: string) => !semLugar(tipo) && !OBRAS.includes(tipo);
+export const buscaLugar = (tipo: string) => !semLugar(tipo) && !soMidia(tipo) && !OBRAS.includes(tipo);

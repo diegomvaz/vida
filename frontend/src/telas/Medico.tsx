@@ -17,7 +17,8 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { AbasSaude } from "../componentes/Abas";
 import { atualizarDados } from "../api";
-import { Anexos, AnexosDe, CampoPedido, enviarArquivo } from "../componentes/Anexos";
+import { enviarArquivo } from "../envio";
+import { Anexos, AnexosDe, CampoPedido } from "../componentes/Anexos";
 import { Campo, Carregando, Folha, useAviso } from "../componentes/base";
 import { useEnviar } from "../componentes/enviar";
 import { FormRegistro } from "../componentes/FormRegistro";

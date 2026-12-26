@@ -1,5 +1,6 @@
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 import dj_database_url
@@ -79,6 +80,8 @@ DATABASES = {
         conn_health_checks=True,
     )
 }
+# Arquivos grandes esperam aqui até chegarem ao Drive. O app e as rotinas dividem a pasta.
+PASTA_ENVIOS = os.environ.get("PASTA_ENVIOS", BASE_DIR / "envios")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "nucleo.Usuario"
@@ -93,6 +96,7 @@ AUTH_PASSWORD_VALIDATORS = [
 if "test" in sys.argv[1:2]:
     # O hash padrão é lento de propósito; nos testes isso só custa tempo.
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+    PASTA_ENVIOS = tempfile.mkdtemp(prefix="vida-testes-")
 OTP_TOTP_ISSUER = "Vida"
 
 LANGUAGE_CODE = "pt-br"

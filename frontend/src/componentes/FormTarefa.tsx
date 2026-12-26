@@ -1,12 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { api, atualizarDados } from "../api";
+import { enviarVarios } from "../envio";
 import { AREAS, codigoArea, isoEm, nomeArea, SEMANA } from "../formato";
 import type { Regra, Tarefa } from "../tipos";
-import { CampoArquivos, enviarVarios } from "./Anexos";
+import { CampoArquivos } from "./Anexos";
 import { Campo, Erro, useAviso } from "./base";
 import { type CampoRef, type Referencia, resolver, VariosComCriacao } from "./FormRegistro";
 
@@ -57,6 +58,8 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
   }));
   const [area, setArea] = useState(nomeArea(dados.area));
   const [arquivos, setArquivos] = useState<File[]>([]);
+  const [andamento, setAndamento] = useState("");
+  const form = useRef<HTMLFormElement>(null);
   const navegar = useNavigate();
   const [completo, setCompleto] = useState(!!tarefa);
   const mudar = (parte: Partial<typeof dados>) => setDados((d) => ({ ...d, ...parte }));
@@ -70,16 +73,19 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
       const salva = tarefa
         ? await api<Tarefa>(`tarefas/${tarefa.id}`, "PATCH", envio)
         : await api<Tarefa>("tarefas", "POST", envio);
-      const erros = await enviarVarios({ tipo: "tarefa", id: salva.id }, "documento", arquivos);
+      const dono = { tipo: "tarefa", id: salva.id } as const;
+      const erros = await enviarVarios(dono, "documento", arquivos, setAndamento);
       return { salva, erros };
     },
     onSuccess: ({ salva, erros }) => {
       atualizarDados();
-      props.aoSalvar();
+      // Quem fechou o formulário durante um envio longo continua onde está.
+      const aberto = !!form.current;
+      if (aberto) props.aoSalvar();
       if (erros.length) {
         // A tarefa já está salva: leva até ela para tentar os arquivos de novo.
         avisar({ texto: `Tarefa salva, mas faltou anexo. ${erros.join(" ")}` });
-        navegar(`/tarefas/${salva.id}`);
+        if (aberto) navegar(`/tarefas/${salva.id}`);
       } else avisar({ texto: `“${salva.titulo}” salva.` });
     },
   });
@@ -96,7 +102,7 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
   ];
 
   return (
-    <form onSubmit={enviar}>
+    <form ref={form} onSubmit={enviar}>
       <Campo rotulo="O que precisa ser feito?">
         <input
           required
@@ -197,7 +203,7 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
       <Erro>{salvar.error?.message}</Erro>
       <div className="form-acoes">
         <button className="principal" disabled={salvar.isPending}>
-          {salvar.isPending && arquivos.length > 0 ? "Enviando arquivos…" : "Salvar tarefa"}
+          {(salvar.isPending && andamento) || "Salvar tarefa"}
         </button>
         {props.extra}
       </div>

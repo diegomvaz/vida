@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { api, atualizarDados, consultas } from "../api";
-import { CampoArquivos, type Dono, enviarVarios } from "./Anexos";
+import { type Dono, enviarVarios } from "../envio";
+import { CampoArquivos } from "./Anexos";
 import { CampoFoto } from "./FotoPerfil";
 import { BotaoExcluir, Campo, Erro, useAviso } from "./base";
 import { dataCurta, mesmoNome } from "../formato";
@@ -32,7 +33,7 @@ export type CampoDef = Comum &
     | { tipo: "opcoes"; opcoes: Record<string, string> }
     | { tipo: "ref" | "refs"; rota: string; criar?: boolean; emLista?: boolean; exceto?: string; criarCom?: Dados | ((dados: Dados) => Dados) }
     // Os arquivos vão depois de salvar, quando o registro já existe.
-    | { tipo: "arquivos"; dono: Dono["tipo"]; papel: string; legenda?: (dados: Dados) => string }
+    | { tipo: "arquivos"; dono: Dono["tipo"]; papel: string; legenda?: (dados: Dados) => string; semPdf?: boolean }
     /** Uma foto só, que o registro informa pelo id do arquivo. */
     | { tipo: "foto"; dono: Dono["tipo"]; papel: string }
     | { tipo: "livre"; chaves?: string[]; render: (dados: Dados, mudar: Mudar) => ReactNode }
@@ -100,6 +101,11 @@ export function FormRegistro<T extends { id: string }>(props: {
   const mudar: Mudar = (parte) => 
     setDados((d) => ({ ...d, ...(typeof parte === "function" ? parte(d) : parte) }));
 
+  const form = useRef<HTMLFormElement>(null);
+  const [andamento, setAndamento] = useState("");
+  // O mesmo campo pode ter um lugar diferente em cada tipo de registro; vale o que está à vista.
+  const visivel = (c: CampoDef) => !c.mostrar || c.mostrar(dados);
+
   const salvar = useMutation({
     mutationFn: async () => {
       // Ao criar vai tudo (inclusive o curso, por exemplo); ao editar, só o que está no formulário.
@@ -124,10 +130,10 @@ export function FormRegistro<T extends { id: string }>(props: {
         props.preparar ? props.preparar(envio) : envio,
       );
       const erros: string[] = [];
-      for (const c of anexos) {
+      for (const c of anexos.filter(visivel)) {
         const valor = dados[c.nome];
         const novos = c.tipo === "arquivos" ? (valor ?? []) : valor instanceof File ? [valor] : [];
-        erros.push(...(await enviarVarios({ tipo: c.dono, id: registro.id }, c.papel, novos)));
+        erros.push(...(await enviarVarios({ tipo: c.dono, id: registro.id }, c.papel, novos, setAndamento)));
         // A foto retirada no formulário só sai de fato ao salvar.
         const anterior = props.inicial[c.nome];
         if (c.tipo === "foto" && anterior && !valor) await api(`arquivos/${anterior}`, "DELETE");
@@ -136,11 +142,13 @@ export function FormRegistro<T extends { id: string }>(props: {
     },
     onSuccess: ({ registro, erros }) => {
       atualizarDados();
-      props.aoSalvar(registro);
+      // Quem fechou o formulário durante um envio longo continua onde está.
+      const aberto = !!form.current;
+      if (aberto) props.aoSalvar(registro);
       if (erros.length) {
         // O registro já está salvo: leva até ele para tentar os arquivos de novo.
         avisar({ texto: `Salvo, mas faltou anexo. ${erros.join(" ")}` });
-        navegar(`/${rota}/${registro.id}`);
+        if (aberto) navegar(`/${rota}/${registro.id}`);
       } else avisar({ texto: "Salvo." });
     },
   });
@@ -156,6 +164,7 @@ export function FormRegistro<T extends { id: string }>(props: {
 
   return (
     <form
+      ref={form}
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         if (!salvar.isPending) salvar.mutate();
@@ -163,7 +172,7 @@ export function FormRegistro<T extends { id: string }>(props: {
     >
       <div className="campos">
         {campos
-          .filter((c) => !c.mostrar || c.mostrar(dados))
+          .filter(visivel)
           .map((c) => (
             <div key={c.nome} className={c.meia ? (c.tipo === "datahora" ? "meia larga" : "meia") : undefined}>
               <Entrada campo={c} dados={dados} mudar={mudar} />
@@ -173,9 +182,7 @@ export function FormRegistro<T extends { id: string }>(props: {
       <Erro>{salvar.error?.message ?? excluir.error?.message}</Erro>
       <div className="form-acoes">
         <button className="principal" disabled={salvar.isPending || excluir.isPending}>
-          {salvar.isPending && campos.some((c) => c.tipo === "arquivos" && dados[c.nome]?.length)
-            ? "Enviando arquivos…"
-            : (props.botao ?? "Salvar")}
+          {(salvar.isPending && andamento) || (props.botao ?? "Salvar")}
         </button>
         {id && props.aoExcluir && <BotaoExcluir aoConfirmar={() => excluir.mutate()} />}
       </div>
@@ -198,6 +205,7 @@ function Entrada({ campo: c, dados, mudar }: { campo: CampoDef; dados: Dados; mu
           arquivos={valor ?? []}
           aoMudar={definir}
           legenda={c.legenda?.(dados)}
+          semPdf={c.semPdf}
           guardados={dados.arquivos?.length}
         />
       );

@@ -16,10 +16,12 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./
 COPY --from=frontend /frontend/dist ./interface
-RUN useradd --create-home vida
+RUN useradd --create-home vida && mkdir /envios && chown vida /envios
+ENV PASTA_ENVIOS=/envios
 USER vida
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
     CMD ["python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/saude-app', timeout=4)"]
+# Com threads, um vídeo tocando não prende o app inteiro.
 # O log guarda só o caminho: a parte depois do “?” pode ter códigos e dados pessoais.
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn vida.wsgi --bind 0.0.0.0:8000 --workers 2 --access-logfile - --access-logformat '%(t)s %(m)s %(U)s %(s)s %(b)s'"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn vida.wsgi --bind 0.0.0.0:8000 --workers 2 --worker-class gthread --threads 8 --timeout 120 --access-logfile - --access-logformat '%(t)s %(m)s %(U)s %(s)s %(b)s'"]

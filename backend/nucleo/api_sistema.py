@@ -1,10 +1,11 @@
 """Arquivos, conexão com o Google e backup."""
 
+import re
 import secrets
 from datetime import timedelta
 
 from django.conf import settings
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseRedirect, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.http import content_disposition_header
@@ -23,11 +24,28 @@ class SerializadorArquivo(serializers.ModelSerializer):
         fields = ["id", "papel", "nome", "tipo_mime", "tamanho", "situacao", "criado_em"]
 
 
+def conferir_papel(dono_tipo, papel):
+    if papel not in arquivos.DONOS[dono_tipo].papeis:
+        raise serializers.ValidationError({"papel": "Este registro não aceita esse anexo."})
+
+
+def conferir_tipo(dono_tipo, papel, inicio):
+    tipo = arquivos.tipo_do_arquivo(inicio)
+    so_foto = papel in arquivos.DONOS[dono_tipo].foto_unica
+    if so_foto and not (tipo or "").startswith("image/"):
+        raise serializers.ValidationError({"arquivo": "Envie uma foto em JPG, PNG ou WebP."})
+    if tipo is None:
+        raise serializers.ValidationError(
+            {"arquivo": "Envie um PDF, uma foto em JPG, PNG ou WebP, ou um vídeo."}
+        )
+
+
 class DadosArquivo(serializers.Serializer):
     dono_tipo = serializers.ChoiceField(choices=[])
     dono_id = serializers.UUIDField()
     papel = serializers.CharField(max_length=20)
     arquivo = serializers.FileField(max_length=200)
+    capa = serializers.FileField(required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -35,21 +53,13 @@ class DadosArquivo(serializers.Serializer):
 
     def validate_arquivo(self, arquivo):
         if arquivo.size > arquivos.TAMANHO_MAXIMO:
-            raise serializers.ValidationError("O arquivo passa de 25 MB.")
-        inicio = arquivo.read(16)
-        arquivo.seek(0)
-        if arquivos.tipo_do_arquivo(inicio) is None:
-            raise serializers.ValidationError("Envie um PDF ou uma foto em JPG, PNG ou WebP.")
+            raise serializers.ValidationError("Arquivos com mais de 25 MB são enviados em partes.")
         return arquivo
 
     def validate(self, dados):
-        dono = arquivos.DONOS[dados["dono_tipo"]]
-        if dados["papel"] not in dono.papeis:
-            raise serializers.ValidationError({"papel": "Este registro não aceita esse anexo."})
-        inicio = dados["arquivo"].read(16)
+        conferir_papel(dados["dono_tipo"], dados["papel"])
+        conferir_tipo(dados["dono_tipo"], dados["papel"], dados["arquivo"].read(arquivos.INICIO))
         dados["arquivo"].seek(0)
-        if dados["papel"] in dono.foto_unica and arquivos.tipo_do_arquivo(inicio) == "application/pdf":
-            raise serializers.ValidationError({"arquivo": "Envie uma foto em JPG, PNG ou WebP."})
         return dados
 
 
@@ -69,8 +79,14 @@ class Arquivos(APIView):
         entrada.is_valid(raise_exception=True)
         dados = entrada.validated_data
         dono = get_object_or_404(arquivos.DONOS[dados["dono_tipo"]].modelo, pk=dados["dono_id"])
+        capa = dados.get("capa")
         novo = arquivos.guardar(
-            dados["dono_tipo"], dono, dados["papel"], dados["arquivo"].name, dados["arquivo"].read()
+            dados["dono_tipo"],
+            dono,
+            dados["papel"],
+            dados["arquivo"].name,
+            dados["arquivo"].read(),
+            capa=capa.read() if capa else None,
         )
         return Response(SerializadorArquivo(novo).data, status=201)
 
@@ -81,17 +97,48 @@ class UmArquivo(APIView):
         return Response(status=204)
 
 
+def _faixa(pedido, tamanho):
+    """(início, fim, é parcial?) do cabeçalho Range; None se ficar fora do arquivo."""
+    achado = re.fullmatch(r"bytes=(\d*)-(\d*)", pedido.strip())
+    if not achado or not any(achado.groups()):
+        return 0, tamanho - 1, False
+    primeiro, ultimo = achado.groups()
+    if not primeiro:
+        inicio, fim = max(0, tamanho - int(ultimo)), tamanho - 1
+    else:
+        inicio, fim = int(primeiro), min(int(ultimo or tamanho), tamanho - 1)
+    return (inicio, fim, True) if inicio <= fim else None
+
+
 class ConteudoArquivo(APIView):
     def get(self, request, pk):
         arquivo = get_object_or_404(Arquivo.objects.exclude(situacao="excluindo"), pk=pk)
+        faixa = _faixa(request.headers.get("Range", ""), arquivo.tamanho)
+        if faixa is None:
+            return HttpResponse(
+                status=416, headers={"Content-Range": f"bytes */{arquivo.tamanho}"}
+            )
+        inicio, fim, parcial = faixa
         try:
-            conteudo = arquivos.conteudo_de(arquivo)
+            blocos = arquivos.trecho(arquivo, inicio, fim)
         except drive.NaoEncontrado as erro:
             return Response({"detail": str(erro)}, status=404)
         except drive.ErroDrive as erro:
             return Response({"detail": str(erro)}, status=503)
-        resposta = HttpResponse(conteudo, content_type=arquivo.tipo_mime)
-        resposta["Content-Disposition"] = content_disposition_header(False, arquivo.nome)
+        except FileNotFoundError:
+            # Acabou de sair do disco para o Drive; no próximo pedido já vem de lá.
+            return Response({"detail": "O arquivo está sendo movido. Tente de novo."}, status=503)
+        resposta = StreamingHttpResponse(
+            blocos, status=206 if parcial else 200, content_type=arquivo.tipo_mime
+        )
+        # Sem os trechos, o navegador não avança o vídeo, e o iPhone nem chega a tocar.
+        resposta["Accept-Ranges"] = "bytes"
+        resposta["Content-Length"] = fim - inicio + 1
+        if parcial:
+            resposta["Content-Range"] = f"bytes {inicio}-{fim}/{arquivo.tamanho}"
+        resposta["Content-Disposition"] = content_disposition_header(
+            "baixar" in request.query_params, arquivo.nome
+        )
         # A política geral impede o leitor de PDF do navegador. Aqui o tipo já foi
         # conferido pelo conteúdo e nunca é HTML.
         resposta["Content-Security-Policy"] = "frame-ancestors 'none'"

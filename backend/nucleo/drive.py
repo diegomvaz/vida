@@ -7,6 +7,7 @@ import base64
 import hashlib
 import json
 import logging
+import time
 from urllib.parse import urlencode
 
 import requests
@@ -24,6 +25,9 @@ ENVIO = "https://www.googleapis.com/upload/drive/v3/files"
 PASTA = "application/vnd.google-apps.folder"
 RAIZ = "Vida"
 registro = logging.getLogger(__name__)
+# Acesso de curta duração, só na memória, com cinco minutos de margem antes de vencer.
+_ACESSOS = {}
+MARGEM = 300
 
 
 class ErroDrive(Exception):
@@ -153,8 +157,13 @@ def atual():
 class Drive:
     def __init__(self, conexao):
         self.conexao = conexao
-        self._acesso = None
+        self._acesso = self._guardado()
         self._pastas = {}
+
+    def _guardado(self):
+        """Um vídeo é pedido em muitos trechos; renovar o acesso em cada um seria lento."""
+        acesso, vence = _ACESSOS.get(self.conexao.pk, (None, 0))
+        return acesso if time.monotonic() < vence else None
 
     def token_longo(self):
         try:
@@ -180,7 +189,12 @@ class Drive:
             self._revogar()
         if not resposta.ok:
             raise ErroDrive(f"O Google recusou a renovação do acesso ({resposta.status_code}).")
-        self._acesso = resposta.json()["access_token"]
+        dados = resposta.json()
+        self._acesso = dados["access_token"]
+        _ACESSOS.clear()
+        _ACESSOS[self.conexao.pk] = (
+            self._acesso, time.monotonic() + dados.get("expires_in", 0) - MARGEM
+        )  # fmt: skip
 
     def _pedir(self, metodo, url, headers=None, **opcoes):
         if self._acesso is None:
@@ -274,8 +288,16 @@ class Drive:
         ).json()["files"]
         return achados[0]["id"] if achados else None
 
-    def baixar(self, drive_id):
-        return self._pedir("GET", f"{API}/files/{drive_id}", params={"alt": "media"}).content
+    def baixar(self, drive_id, trecho=None):
+        """Blocos do arquivo, ou só do trecho (primeiro e último byte), à medida que chegam."""
+        resposta = self._pedir(
+            "GET",
+            f"{API}/files/{drive_id}",
+            params={"alt": "media"},
+            headers={"Range": f"bytes={trecho[0]}-{trecho[1]}"} if trecho else None,
+            stream=True,
+        )
+        return resposta.iter_content(256 * 1024)
 
     def mover_para_lixeira(self, drive_id):
         self._pedir("PATCH", f"{API}/files/{drive_id}", json={"trashed": True})

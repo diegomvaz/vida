@@ -5,7 +5,16 @@ import { Campo } from "../componentes/base";
 import { DetalhesRecordacao } from "../componentes/DetalhesRecordacao";
 import { dataAproximada, isoEm, MESES } from "../formato";
 import type { Precisao, Recordacao } from "../tipos";
-import { buscaLugar, CLASSIFICACOES, detalhesDoTipo, OBRAS, semLugar, TIPOS } from "./recordacoes-tipos";
+import {
+  anexosDo,
+  buscaLugar,
+  CLASSIFICACOES,
+  detalhesDoTipo,
+  OBRAS,
+  semLugar,
+  soMidia,
+  TIPOS,
+} from "./recordacoes-tipos";
 
 export const novaRecordacao = (parte_de: string | null = null) => ({
   titulo: "",
@@ -38,6 +47,12 @@ export function prepararRecordacao(dados: Dados): Dados {
   const permitidos = detalhesDoTipo(dados.tipo);
   return {
     ...dados,
+    ...(soMidia(dados.tipo) && {
+      titulo:
+        dados.titulo.trim() || `Mídia de ${dataAproximada(dados.inicio, dados.inicio_precisao)}`,
+      classificacao: "",
+      fim: null,
+    }),
     // O resumo é da obra; ao trocar para outro tipo, ele não faz mais sentido.
     ...(!OBRAS.includes(dados.tipo) && { resumo: "", fonte: "", capa_url: "" }),
     detalhes: Object.fromEntries(
@@ -47,6 +62,15 @@ export function prepararRecordacao(dados: Dados): Dados {
     ),
   };
 }
+
+const ARQUIVOS = {
+  nome: "novos_arquivos",
+  rotulo: "Arquivos",
+  tipo: "arquivos",
+  dono: "recordacao",
+  papel: "arquivo",
+  legenda: (d: Dados) => anexosDo(d.tipo),
+} satisfies CampoDef;
 
 export const camposRecordacao = (id?: string): CampoDef[] => [
   {
@@ -66,6 +90,7 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
       </Campo>
     ),
   },
+  { ...ARQUIVOS, semPdf: true, mostrar: (d) => soMidia(d.tipo) },
   {
     nome: "obra",
     rotulo: "Buscar",
@@ -81,7 +106,7 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     render: (d, mudar) => (
       <Campo rotulo={TIPOS[d.tipo]?.pergunta ?? "O que você viveu?"}>
         <input
-          required
+          required={!soMidia(d.tipo)}
           maxLength={200}
           value={d.titulo}
           onChange={(e) => mudar({ titulo: e.target.value })}
@@ -129,6 +154,7 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     nome: "classificacao",
     rotulo: "Classificação",
     tipo: "livre",
+    mostrar: (d) => !soMidia(d.tipo),
     render: (d, mudar) => (
       <fieldset>
         <legend>Classificação (opcional)</legend>
@@ -149,15 +175,9 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
       </fieldset>
     ),
   },
-  { nome: "relato", rotulo: "Como foi (aceita Markdown)", tipo: "longo", linhas: 4 },
-  {
-    nome: "novos_arquivos",
-    rotulo: "Fotos e documentos",
-    tipo: "arquivos",
-    dono: "recordacao",
-    papel: "arquivo",
-    legenda: (d) => TIPOS[d.tipo]?.anexos ?? "Fotos e documentos",
-  },
+  { nome: "relato", rotulo: "Como foi (aceita Markdown)", tipo: "longo", linhas: 4, mostrar: (d) => !soMidia(d.tipo) },
+  { nome: "relato", rotulo: "Descrição (opcional)", tipo: "longo", linhas: 2, mostrar: (d) => soMidia(d.tipo) },
+  { ...ARQUIVOS, mostrar: (d) => !soMidia(d.tipo) },
   {
     nome: "detalhes",
     rotulo: "Detalhes",
@@ -170,6 +190,7 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     rotulo: "Até quando",
     tipo: "livre",
     chaves: ["fim", "fim_precisao"],
+    mostrar: (d) => !soMidia(d.tipo),
     render: (d, mudar) => (
       <DataAproximada
         rotulo={d.tipo === "moradia" ? "Até quando (em branco, ainda moro)" : "Até quando (opcional)"}

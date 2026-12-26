@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
@@ -19,7 +20,7 @@ from saude.models import Exame
 
 from . import arquivos, copia, drive
 from .management.commands.rotinas import rodada
-from .models import Arquivo, Backup, ChaveBackup, ConexaoGoogle, Usuario
+from .models import Arquivo, Backup, ChaveBackup, ConexaoGoogle, Envio, Usuario
 
 PDF = b"%PDF-1.7 pedido"
 
@@ -45,6 +46,9 @@ class Resposta:
     def json(self):
         return self._dados
 
+    def iter_content(self, tamanho):
+        return (self.content[i : i + tamanho] for i in range(0, len(self.content), tamanho))
+
 
 class GoogleFalso:
     """Imita as partes do Drive que o app usa."""
@@ -56,7 +60,7 @@ class GoogleFalso:
         self.api_desativada = False
         self.escopo, self.email = drive.ESCOPO, "eu@example.com"
 
-    def __call__(self, metodo, url, params=None, headers=None, data=None, json=None):
+    def __call__(self, metodo, url, params=None, headers=None, data=None, json=None, stream=False):
         if self.fora_do_ar:
             raise drive.ErroDrive("Sem conexão com o Google.")
         params = params or {}
@@ -104,7 +108,12 @@ class GoogleFalso:
         elif metodo == "PATCH":
             item.update(json)
         elif params.get("alt") == "media":
-            return Resposta(200, content=item["conteudo"])
+            assert stream, "um vídeo não pode ser baixado inteiro para a memória"
+            conteudo = item["conteudo"]
+            if faixa := headers.get("Range"):
+                inicio, fim = map(int, faixa.removeprefix("bytes=").split("-"))
+                conteudo = conteudo[inicio : fim + 1]
+            return Resposta(206 if faixa else 200, content=conteudo)
         return Resposta(200, {"trashed": item["trashed"]})
 
     def criar(self, dados, conteudo):
@@ -217,7 +226,7 @@ class DriveTest(TestCase):
         sistema = self.client.get("/api/sistema").data
         self.assertEqual(sistema["google"]["situacao"], "revogado")
         self.assertIn("venceu", sistema["avisos"][0])
-        self.assertEqual(self.client.get(f"/api/arquivos/{ident}/conteudo").content, PDF)
+        self.assertEqual(self.client.get(f"/api/arquivos/{ident}/conteudo").getvalue(), PDF)
         self.google.revogado = False
         self.assertEqual(self.conectar(), "conectado")
         rodada()
@@ -229,7 +238,7 @@ class DriveTest(TestCase):
             ("get", "arquivos"), ("post", "arquivos"), ("delete", f"arquivos/{ident}"),
             ("get", f"arquivos/{ident}/conteudo"), ("get", f"arquivos/{ident}/miniatura"),
             ("get", "sistema"), ("post", "google/conectar"), ("get", "google/retorno"),
-            ("post", "google/desconectar"), ("post", "backup/chave"), ("post", "backup/agora"),
+            ("post", "google/desconectar"), ("post", "envios"), ("put", f"envios/{ident}"), ("delete", f"envios/{ident}"), ("post", f"envios/{ident}/concluir"), ("post", "backup/chave"), ("post", "backup/agora"),
         ):
             self.assertEqual(getattr(APIClient(), metodo)(f"/api/{rota}").status_code, 401, rota)
 
@@ -239,7 +248,7 @@ class DriveTest(TestCase):
         r = self.enviar()
         self.assertEqual((r.status_code, r.data["situacao"]), (201, "local"))
         aberto = self.client.get(f"/api/arquivos/{r.data['id']}/conteudo")
-        self.assertEqual((aberto.content, aberto["Content-Type"]), (PDF, "application/pdf"))
+        self.assertEqual((aberto.getvalue(), aberto["Content-Type"]), (PDF, "application/pdf"))
         self.assertEqual(aberto["Cache-Control"], "no-store")
         rodada()
         self.assertEqual(Arquivo.objects.get().situacao, "local")
@@ -255,7 +264,7 @@ class DriveTest(TestCase):
         )
         arquivo = Arquivo.objects.get(pk=ident)
         self.assertEqual((arquivo.situacao, arquivo.conteudo), ("no_drive", None))
-        self.assertEqual(self.client.get(f"/api/arquivos/{ident}/conteudo").content, PDF)
+        self.assertEqual(self.client.get(f"/api/arquivos/{ident}/conteudo").getvalue(), PDF)
         exame = self.client.get(f"/api/exames/{self.exame.pk}").data
         self.assertEqual([a["nome"] for a in exame["anexos"]], ["pedido.pdf", "outro.pdf"])
 
@@ -361,6 +370,137 @@ class DriveTest(TestCase):
         with patch("nucleo.arquivos.TAMANHO_MAXIMO", 5):
             self.assertEqual(self.enviar().status_code, 400)
         self.assertFalse(Arquivo.objects.exists())
+
+    # ---- vídeos e envio em partes
+
+    VIDEO = b"\x00\x00\x00\x18ftypmp42" + bytes(range(256)) * 40
+
+    def comecar(self, conteudo=None, status=201, **extra):
+        dados = {"dono_tipo": "exame", "dono_id": str(self.exame.pk), "papel": "laudo", "nome": "festa.mp4",
+                 "tamanho": len(self.VIDEO if conteudo is None else conteudo), **extra}
+        r = self.client.post("/api/envios", dados)
+        self.assertEqual(r.status_code, status, r.data)
+        return r.data.get("id")
+
+    def parte(self, ident, inicio, conteudo):
+        dados = {"inicio": inicio, "parte": SimpleUploadedFile("parte", conteudo)}
+        return self.client.put(f"/api/envios/{ident}", dados, format="multipart")
+
+    def concluir(self, ident, capa=None):
+        dados = {"capa": SimpleUploadedFile("capa.jpg", capa)} if capa else {}
+        return self.client.post(f"/api/envios/{ident}/concluir", dados, format="multipart")
+
+    def enviar_video(self):
+        ident = self.comecar()
+        self.assertEqual(self.parte(ident, 0, self.VIDEO[:5000]).data, {"recebido": 5000})
+        self.assertEqual(self.parte(ident, 5000, self.VIDEO[5000:]).status_code, 200)
+        self.assertEqual(self.concluir(ident, foto()).status_code, 201)
+        return ident
+
+    def ler(self, ident, faixa=None):
+        r = self.client.get(f"/api/arquivos/{ident}/conteudo", headers={"Range": faixa} if faixa else {})
+        return r.status_code, r.getvalue() if r.streaming else b"", r.headers.get("Content-Range")
+
+    def test_video_em_partes_com_repeticao(self):
+        ident, v = self.comecar(), self.VIDEO
+        self.parte(ident, 0, v[:4000])
+        # Uma parte adiantada não deixa buraco, e uma repetida não duplica.
+        self.assertEqual(self.parte(ident, 6000, v[6000:7000]).data, {"recebido": 4000})
+        self.assertEqual(self.concluir(ident).status_code, 400)
+        self.parte(ident, 4000, v[4000:8000])
+        self.assertEqual(self.parte(ident, 4000, v[4000:8000]).data, {"recebido": 8000})
+        self.assertEqual(self.parte(ident, 8000, v[8000:] + b"x").status_code, 400)
+        self.parte(ident, 8000, v[8000:])
+        r = self.concluir(ident, foto())
+        self.assertEqual((r.status_code, r.data["tipo_mime"], r.data["tamanho"]), (201, "video/mp4", len(v)))
+        self.assertEqual(self.concluir(ident).data["id"], r.data["id"], "repetir a conclusão não duplica")
+        self.assertEqual((Arquivo.objects.count(), Envio.objects.count()), (1, 0))
+        self.assertIsNone(Arquivo.objects.get().conteudo, "o vídeo não passa pelo banco")
+        self.assertEqual(self.client.get(f"/api/arquivos/{ident}/miniatura").status_code, 200)
+
+    def conferir_faixas(self, ident):
+        v, n = self.VIDEO, len(self.VIDEO)
+        for faixa, esperado in (
+            (None, (200, v, None)), ("bytes=0-", (206, v, f"bytes 0-{n - 1}/{n}")),
+            ("bytes=100-199", (206, v[100:200], f"bytes 100-199/{n}")),
+            ("bytes=-50", (206, v[-50:], f"bytes {n - 50}-{n - 1}/{n}")),
+            (f"bytes=9000-{n * 2}", (206, v[9000:], f"bytes 9000-{n - 1}/{n}")),
+            (f"bytes={n}-", (416, b"", f"bytes */{n}")), ("bytes=a-b", (200, v, None)),
+        ):
+            self.assertEqual(self.ler(ident, faixa), esperado, faixa)
+
+    def test_video_toca_do_disco_e_depois_do_drive(self):
+        ident = self.enviar_video()
+        self.conferir_faixas(ident)
+        self.conectar()
+        self.assertTrue(arquivos.no_disco(ident).exists())
+        self.google.fora_do_ar = True
+        rodada()
+        self.assertTrue(arquivos.no_disco(ident).exists(), "só sai do disco depois de chegar")
+        self.google.fora_do_ar = False
+        Arquivo.objects.update(proxima_tentativa=None)
+        rodada()
+        arquivo = Arquivo.objects.get()
+        self.assertEqual((arquivo.situacao, arquivo.em_disco), ("no_drive", False))
+        self.assertFalse(arquivos.no_disco(ident).exists())
+        self.assertEqual(self.google.enviados()["Vida/Saúde/Exames/2025/festa.mp4"]["conteudo"], self.VIDEO)
+        self.conferir_faixas(ident)
+        r = self.client.get(f"/api/arquivos/{ident}/conteudo?baixar=1")
+        self.assertTrue(r["Content-Disposition"].startswith("attachment"))
+
+    def test_excluir_video_ou_desistir_limpa_o_disco(self):
+        ident = self.enviar_video()
+        self.client.delete(f"/api/arquivos/{ident}")
+        self.assertFalse(arquivos.no_disco(ident).exists())
+        ident = self.comecar()
+        self.client.delete(f"/api/envios/{ident}")
+        self.assertFalse(arquivos.no_disco(ident).exists() or Envio.objects.exists())
+
+    def test_limpeza_so_leva_o_abandonado(self):
+        fica, abandonado, recente = self.enviar_video(), self.comecar(), self.comecar()
+        velho = timezone.now() - timedelta(days=3)
+        Envio.objects.filter(pk=abandonado).update(criado_em=velho)
+        sobra = arquivos.no_disco("sobra")
+        sobra.touch()
+        for caminho in (sobra, arquivos.no_disco(fica), arquivos.no_disco(abandonado)):
+            os.utime(caminho, (velho.timestamp(), velho.timestamp()))
+        rodada()
+        existe = [arquivos.no_disco(i).exists() for i in (fica, abandonado, recente, "sobra")]
+        self.assertEqual(existe, [True, False, True, False])
+
+    def test_recusas_do_envio_em_partes(self):
+        self.comecar(tamanho=0, status=400)
+        self.comecar(papel="outro", status=400)
+        self.comecar(dono_id="00000000-0000-0000-0000-000000000000", status=404)
+        self.comecar(tamanho=2**49, status=400)
+        self.assertFalse(Envio.objects.exists())
+        ident = self.comecar(b"<html><script>")
+        self.assertEqual(self.parte(ident, 0, b"<html><script>").status_code, 400)
+
+    def test_tipos_de_video(self):
+        for inicio, tipo in (
+            (b"\0\0\0\x20ftypisom", "video/mp4"), (b"\0\0\0\x14ftypqt  ", "video/quicktime"),
+            (b"\x1a\x45\xdf\xa3....webm", "video/webm"), (b"\x1a\x45\xdf\xa3..matroska", "video/x-matroska"),
+            (b"RIFF1234AVI LIST", "video/x-msvideo"), (b"\0\0\0\x18ftyp3gp5", "video/3gpp"),
+            (b"\0\0\0\x18ftypheic", None), (b"\0\0\0\x18ftypM4A ", None), (b"RIFF1234WAVE", None),
+        ):
+            self.assertEqual(arquivos.tipo_do_arquivo(inicio), tipo, inicio)
+
+    def test_acesso_do_google_e_reaproveitado(self):
+        self.conectar()
+        drive._ACESSOS.clear()
+        self.addCleanup(drive._ACESSOS.clear)
+        pedidos = []
+        def contar(metodo, url, **o):
+            pedidos.append(url)
+            r = self.google(metodo, url, **o)
+            if url == drive.TOKEN:
+                r._dados["expires_in"] = 3600
+            return r
+        with patch("nucleo.drive._http", side_effect=contar):
+            for _ in range(3):
+                drive.atual().pasta("Vida")
+        self.assertEqual(pedidos.count(drive.TOKEN), 1)
 
     # ---- backup
 

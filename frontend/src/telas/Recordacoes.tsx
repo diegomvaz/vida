@@ -28,10 +28,12 @@ import {
   prepararRecordacao,
 } from "../modulos/recordacoes";
 import {
+  anexosDo,
   detalhesDoTipo,
   iconeDoTipo,
   nomeTipo,
   rotaFiltrada,
+  soMidia,
   TIPOS,
   valoresDe,
 } from "../modulos/recordacoes-tipos";
@@ -178,15 +180,18 @@ export function PaginaRecordacao() {
             dono={{ tipo: "recordacao", id: r.id }}
             arquivos={r.arquivos}
             papel="arquivo"
-            titulo={TIPOS[r.tipo]?.anexos ?? "Fotos e documentos"}
-            vazio="Guarde fotos, ingressos ou qualquer documento desta lembrança."
+            titulo={anexosDo(r.tipo)}
+            vazio="Guarde fotos, vídeos, ingressos ou qualquer documento desta lembrança."
             galeria
+            semPdf={soMidia(r.tipo)}
           />
-          <Painel titulo="Como foi">
-            <div className="recheio markdown">
-              {r.relato ? <Markdown>{r.relato}</Markdown> : <p>Sem relato ainda.</p>}
-            </div>
-          </Painel>
+          {(r.relato || !soMidia(r.tipo)) && (
+            <Painel titulo={TIPOS[r.tipo]?.relato ?? "Como foi"}>
+              <div className="recheio markdown">
+                {r.relato ? <Markdown>{r.relato}</Markdown> : <p>Sem relato ainda.</p>}
+              </div>
+            </Painel>
+          )}
           {r.resumo && (
             <Painel titulo="Sobre a obra">
               <div className="recheio">
@@ -203,24 +208,26 @@ export function PaginaRecordacao() {
               </div>
             </Painel>
           )}
-          <Painel
-            titulo="O que fez parte"
-            total={partes.length}
-            acao={
-              <button className="discreto" onClick={() => setFolha("parte")}>
-                <Plus aria-hidden="true" />
-                Adicionar
-              </button>
-            }
-          >
-            {partes.length > 0 ? (
-              <ListaRecordacoes recordacoes={[...partes].reverse()} />
-            ) : (
-              <div className="recheio apoio">
-                Passeios, shows e encontros que aconteceram dentro deste momento.
-              </div>
-            )}
-          </Painel>
+          {(partes.length > 0 || !soMidia(r.tipo)) && (
+            <Painel
+              titulo="O que fez parte"
+              total={partes.length}
+              acao={
+                <button className="discreto" onClick={() => setFolha("parte")}>
+                  <Plus aria-hidden="true" />
+                  Adicionar
+                </button>
+              }
+            >
+              {partes.length > 0 ? (
+                <ListaRecordacoes recordacoes={[...partes].reverse()} />
+              ) : (
+                <div className="recheio apoio">
+                  Passeios, shows e encontros que aconteceram dentro deste momento.
+                </div>
+              )}
+            </Painel>
+          )}
         </div>
         <div className="pilha">
           <Painel titulo="Informações">

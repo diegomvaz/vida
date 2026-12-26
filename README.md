@@ -28,7 +28,8 @@ proteção CSRF. Não há token guardado no navegador nem CORS.
 
 Cada módulo registra na busca o que pode ser encontrado (`apps.py`), sem que o núcleo o importe.
 
-Exames, consultas, recordações e tarefas aceitam fotos e PDFs, de até 25 MB, que só abrem com login.
+Exames, consultas, recordações e tarefas aceitam fotos, vídeos e PDFs, que só abrem com login. Não há
+limite de tamanho: arquivos grandes vão em partes de 8 MB e continuam de onde pararam se a conexão cair.
 Cada pessoa pode ter uma foto de perfil; o corte é feito no navegador e só ele é enviado.
 
 As buscas públicas partem do servidor e levam só o texto digitado nelas: endereços vêm do
@@ -132,8 +133,9 @@ Se perder o autenticador e os códigos de reserva: `python manage.py redefinir_2
 ## Google Drive
 
 Fotos, exames e documentos vão para a pasta `Vida` do seu Drive, organizados por área e ano. O
-app usa a permissão `drive.file`: só enxerga o que ele mesmo criou. Cada arquivo fica no banco
-até o Google confirmar o recebimento; sem conexão, ele espera e tenta de novo.
+app usa a permissão `drive.file`: só enxerga o que ele mesmo criou. Cada arquivo fica no servidor
+até o Google confirmar o recebimento; sem conexão, ele espera e tenta de novo. Os de mais de 8 MB
+esperam no volume `envios`, fora do banco, e precisam caber no disco do servidor.
 
 1. Em <https://console.cloud.google.com>, crie um projeto e ative a
    [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com).
@@ -156,7 +158,8 @@ e use o componente `AnexosDe` na tela.
 
 O serviço `rotinas` faz uma cópia do banco por dia, depois das 3h, criptografa no formato
 [age](https://age-encryption.org) e envia para `Vida/Backups`. Ficam 7 cópias diárias, 4 semanais e
-12 mensais. Os arquivos que já estão no Drive não entram na cópia do banco.
+12 mensais. Os arquivos que já estão no Drive não entram na cópia do banco,
+nem os grandes que ainda esperam no volume `envios`.
 
 Em **Configurações**, crie a chave de backup e guarde-a fora do servidor e do Drive. **Sem ela,
 nenhuma cópia abre.**

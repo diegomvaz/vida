@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 
 import { atualizarDados } from "../api";
 import type { Pessoa } from "../tipos";
-import { enviarArquivo, EscolherArquivo, FOTOS } from "./Anexos";
+import { enviarArquivo } from "../envio";
+import { EscolherArquivo, FOTOS } from "./Anexos";
 import { Folha, useAviso } from "./base";
 import { Avatar } from "./ui";
 

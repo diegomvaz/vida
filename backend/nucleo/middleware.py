@@ -2,6 +2,8 @@ POLITICA = "; ".join(
     [
         "default-src 'self'",
         "img-src 'self' data: https://tile.openstreetmap.org",
+        # O blob é o vídeo escolhido no aparelho, para tirar dele a capa.
+        "media-src 'self' blob:",
         "style-src 'self' 'unsafe-inline'",
         "font-src 'self' data:",
         "object-src 'none'",

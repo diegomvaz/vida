@@ -5,4 +5,7 @@
 **/staticfiles
 **/.env
 **/*.sqlite3
+backend/envios
+**/*.age
+**/chave*.txt
 .git
