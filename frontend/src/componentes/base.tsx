@@ -41,7 +41,14 @@ export function Folha(props: { titulo: string; aoFechar: () => void; children: R
     dialogo.focus();
   }, []);
   return (
-    <dialog ref={ref} tabIndex={-1} className="folha" aria-label={props.titulo} onClose={props.aoFechar}>
+    <dialog
+      ref={ref}
+      tabIndex={-1}
+      className="folha"
+      aria-label={props.titulo}
+      // O React repassa também o fechamento de uma janela aberta a partir desta.
+      onClose={(e) => e.target === e.currentTarget && props.aoFechar()}
+    >
       <header>
         <h2>{props.titulo}</h2>
         <BotaoIcone icone={X} rotulo="Fechar" onClick={() => ref.current?.close()} />

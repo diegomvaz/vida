@@ -204,9 +204,6 @@ function RecortarFoto(props: {
         <button type="button" className="principal" disabled={!foto || falhou} onClick={concluir}>
           Usar foto
         </button>
-        <button type="button" className="discreto" onClick={props.aoFechar}>
-          Cancelar
-        </button>
       </div>
     </Folha>,
     document.body,

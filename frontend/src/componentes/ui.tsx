@@ -169,7 +169,7 @@ export function Avatar(props: {
   const salva = useFoto(props.pessoa);
   const imagem = props.imagem ?? salva;
   const [falhou, setFalhou] = useState<string | null>(null);
-  const partes = nome.replace(/^(Dra?|Prof|Seu)\.? /, "").split(/\s+/);
+  const partes = nome.trim().replace(/^(Dra?|Prof|Seu)\.?\s+/, "").split(/\s+/);
   const iniciais = (partes[0]?.[0] ?? "") + (partes.length > 1 ? partes.at(-1)![0] : "");
   const soma = [...nome].reduce((s, c) => s + c.charCodeAt(0), 0);
   return (
