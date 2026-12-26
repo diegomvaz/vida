@@ -31,7 +31,7 @@ export function Carregando({ consulta }: { consulta: Consulta }) {
   );
 }
 
-/** Painel lateral no computador; sobe de baixo no celular. */
+/** Janela no centro da tela; no celular, sobe de baixo. */
 export function Folha(props: { titulo: string; aoFechar: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {

@@ -437,9 +437,9 @@ tr:last-child td { border-bottom: 0; }
 .cartao > .titulo b { font-weight: 580; line-height: 1.35; }
 
 /* ---------- Folha lateral, busca e avisos ---------- */
-.folha { width: min(30rem, 100vw); height: 100dvh; max-width: none; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; border-left: 1px solid var(--linha); background: var(--papel); color: inherit; box-shadow: var(--sombra-alta); overflow-y: auto; overscroll-behavior: contain; }
+.folha { width: min(36rem, 100vw - 3rem); height: fit-content; max-width: none; max-height: calc(100dvh - 4rem); margin: auto; padding: 0; border: 1px solid var(--linha); border-radius: 18px; background: var(--papel); color: inherit; box-shadow: var(--sombra-alta); overflow-y: auto; overscroll-behavior: contain; }
 .folha[open] { animation: entra 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes entra { from { translate: 2rem 0; opacity: 0; } }
+@keyframes entra { from { translate: 0 0.75rem; scale: 0.98; opacity: 0; } }
 dialog::backdrop { background: rgb(10 18 14 / 0.4); }
 .folha > header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 0.75rem 0.8rem 1.25rem; background: var(--papel); border-bottom: 1px solid var(--linha); }
 .folha > header h2 { font-size: 1.0625rem; }
@@ -502,8 +502,6 @@ form { display: grid; gap: 1rem; }
   .inferior button { justify-self: center; width: 3.1rem; min-height: 3.1rem; padding: 0; border-radius: 50%; }
   .inferior button svg { width: 1.5rem; height: 1.5rem; }
   .aviso { inset: auto 1rem calc(var(--barra) + var(--base) + 0.75rem); }
-  .folha { width: 100%; max-width: 100%; height: fit-content; max-height: 93dvh; margin: auto 0 0; border: 0; border-radius: 18px 18px 0 0; }
-  @keyframes entra { from { translate: 0 3rem; opacity: 0; } }
   .lembrancas article { padding: 1.15rem 1.1rem; }
   .lembrancas .com-foto { grid-template-columns: minmax(0, 1fr); }
   .lembrancas .com-foto > .lembranca-foto { grid-column: 1; grid-row: auto; aspect-ratio: 16 / 9; min-height: 0; }
@@ -544,6 +542,11 @@ form { display: grid; gap: 1rem; }
   .periodo > .segmentado button { flex: 1; }
   .periodo > strong { flex: 1; text-align: center; }
   .cabecalho .com-icone { align-items: flex-start; }
+}
+/* No celular, os formulários sobem de baixo e usam a largura toda. */
+@media (max-width: 599px) {
+  .folha { width: 100%; max-width: 100%; height: fit-content; max-height: 93dvh; margin: auto 0 0; border: 0; border-radius: 18px 18px 0 0; }
+  @keyframes entra { from { translate: 0 3rem; opacity: 0; } }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 .valores .selo { white-space: normal; }
