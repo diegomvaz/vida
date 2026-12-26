@@ -29,6 +29,7 @@ class TentativaEntrada(ModeloBase):
 class Pessoa(ModeloBase):
     class Vinculo(models.TextChoices):
         FAMILIA = "familia", "Família"
+        RELACIONAMENTO = "relacionamento", "Relacionamento"
         AMIZADE = "amizade", "Amizade"
         TRABALHO = "trabalho", "Trabalho"
         PROFISSIONAL = "profissional", "Profissional"

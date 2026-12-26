@@ -20,6 +20,7 @@ export const codigoArea = (nome: string) =>
 
 export const VINCULOS: Record<string, string> = {
   familia: "Família",
+  relacionamento: "Relacionamento",
   amizade: "Amizade",
   trabalho: "Trabalho",
   profissional: "Profissional",
