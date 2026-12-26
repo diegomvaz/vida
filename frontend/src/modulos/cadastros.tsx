@@ -12,7 +12,7 @@ const numero = (texto: string) => (texto === "" ? null : Number(texto));
 
 export const camposPessoa: CampoDef[] = [
   { nome: "foto", rotulo: "Foto", tipo: "foto", dono: "pessoa", papel: "perfil" },
-  { nome: "nome", rotulo: "Nome", obrigatorio: true, foco: true },
+  { nome: "nome", rotulo: "Nome", obrigatorio: true },
   { nome: "apelido", rotulo: "Apelido", maximo: 100, meia: true },
   { nome: "vinculo", rotulo: "Vínculo", tipo: "opcoes", opcoes: VINCULOS, meia: true },
   {

@@ -451,6 +451,7 @@ tr:last-child td { border-bottom: 0; }
 
 /* ---------- Folha lateral, busca e avisos ---------- */
 .folha { width: min(36rem, 100vw - 3rem); height: fit-content; max-width: none; max-height: calc(100dvh - 4rem); margin: auto; padding: 0; border: 1px solid var(--linha); border-radius: 18px; background: var(--papel); color: inherit; box-shadow: var(--sombra-alta); overflow-y: auto; overscroll-behavior: contain; }
+.folha:focus { outline: none; }
 .folha[open] { animation: entra 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes entra { from { translate: 0 0.75rem; scale: 0.98; opacity: 0; } }
 dialog::backdrop { background: rgb(10 18 14 / 0.4); }

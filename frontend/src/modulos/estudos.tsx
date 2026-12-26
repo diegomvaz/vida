@@ -63,7 +63,7 @@ export const novoCurso = () => ({
   detalhes: {},
 });
 export const camposCurso: CampoDef[] = [
-  { nome: "nome", rotulo: "Nome", obrigatorio: true, foco: true },
+  { nome: "nome", rotulo: "Nome", obrigatorio: true },
   { nome: "tipo", rotulo: "Tipo", tipo: "opcoes", opcoes: TIPOS_CURSO, meia: true },
   { nome: "situacao", rotulo: "Situação", tipo: "opcoes", opcoes: SITUACOES_CURSO, meia: true },
   { nome: "instituicao", rotulo: "Instituição ou emissor" },
@@ -112,7 +112,7 @@ const disciplina = (curso: string): CampoDef => ({
 });
 
 export const camposDisciplina: CampoDef[] = [
-  { nome: "nome", rotulo: "Nome", obrigatorio: true, foco: true },
+  { nome: "nome", rotulo: "Nome", obrigatorio: true },
   { nome: "periodo", rotulo: "Período (ex.: 2027.1)", maximo: 20, meia: true },
   { nome: "situacao", rotulo: "Situação", tipo: "opcoes", opcoes: SITUACOES_DISCIPLINA, meia: true },
   { nome: "professor", rotulo: "Professor", tipo: "ref", rota: "pessoas", criar: true },
@@ -125,7 +125,7 @@ export const camposDisciplina: CampoDef[] = [
 ];
 
 export const camposAvaliacao = (curso: string): CampoDef[] => [
-  { nome: "titulo", rotulo: "Título", obrigatorio: true, foco: true },
+  { nome: "titulo", rotulo: "Título", obrigatorio: true },
   { nome: "tipo", rotulo: "Tipo", tipo: "opcoes", opcoes: TIPOS_AVALIACAO, meia: true },
   { nome: "situacao", rotulo: "Situação", tipo: "opcoes", opcoes: SITUACOES_AVALIACAO, meia: true },
   { nome: "data_hora", rotulo: "Dia da prova ou prazo de entrega", tipo: "datahora", obrigatorio: true },
@@ -138,7 +138,7 @@ export const camposAvaliacao = (curso: string): CampoDef[] => [
 ];
 
 export const camposTopico = (curso: string, id?: string): CampoDef[] => [
-  { nome: "nome", rotulo: "Nome", obrigatorio: true, foco: true },
+  { nome: "nome", rotulo: "Nome", obrigatorio: true },
   { nome: "situacao", rotulo: "Situação", tipo: "opcoes", opcoes: SITUACOES_TOPICO, meia: true },
   { nome: "peso", rotulo: "Peso na prova (%)", tipo: "numero", passo: 0.01, meia: true },
   { nome: "topico_pai", rotulo: "Dentro de", tipo: "ref", rota: `topicos?curso=${curso}`, exceto: id },
@@ -147,7 +147,7 @@ export const camposTopico = (curso: string, id?: string): CampoDef[] => [
 ];
 
 export const camposMaterial: CampoDef[] = [
-  { nome: "titulo", rotulo: "Título", obrigatorio: true, foco: true },
+  { nome: "titulo", rotulo: "Título", obrigatorio: true },
   { nome: "tipo", rotulo: "Tipo", tipo: "opcoes", opcoes: TIPOS_MATERIAL, meia: true },
   { nome: "situacao", rotulo: "Situação", tipo: "opcoes", opcoes: SITUACOES_MATERIAL, meia: true },
   { nome: "autor", rotulo: "Autor" },
@@ -179,7 +179,6 @@ export const camposSessao = (curso?: string): CampoDef[] => [
             type="number"
             inputMode="numeric"
             className="curto"
-            data-foco
             required
             min={1}
             max={1440}

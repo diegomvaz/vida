@@ -99,7 +99,6 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
     <form onSubmit={enviar}>
       <Campo rotulo="O que precisa ser feito?">
         <input
-          data-foco={tarefa ? undefined : true}
           required
           maxLength={200}
           value={dados.titulo}

@@ -40,7 +40,7 @@ export const novaRefeicao = () => ({
   favorita: false,
 });
 export const camposRefeicao: CampoDef[] = [
-  { nome: "descricao", rotulo: "O que você comeu?", tipo: "longo", linhas: 2, obrigatorio: true, foco: true },
+  { nome: "descricao", rotulo: "O que você comeu?", tipo: "longo", linhas: 2, obrigatorio: true },
   { nome: "calorias", rotulo: "Calorias (kcal)", tipo: "numero", max: 20000, meia: true },
   { nome: "tipo", rotulo: "Refeição", tipo: "opcoes", opcoes: REFEICOES, meia: true },
   { nome: "data_hora", rotulo: "Quando", tipo: "datahora", obrigatorio: true },
@@ -50,7 +50,7 @@ export const camposRefeicao: CampoDef[] = [
 
 export const novoPeso = () => ({ data: isoEm(0), peso_kg: null });
 export const camposPeso: CampoDef[] = [
-  { nome: "peso_kg", rotulo: "Peso (kg)", tipo: "numero", min: 20, max: 500, passo: 0.01, obrigatorio: true, foco: true, meia: true },
+  { nome: "peso_kg", rotulo: "Peso (kg)", tipo: "numero", min: 20, max: 500, passo: 0.01, obrigatorio: true, meia: true },
   { nome: "data", rotulo: "Dia", tipo: "data", obrigatorio: true, meia: true },
 ];
 
@@ -67,7 +67,7 @@ export const novaAtividade = () => ({
   series: [] as Serie[],
 });
 export const camposAtividade: CampoDef[] = [
-  { nome: "modalidade", rotulo: "Modalidade", obrigatorio: true, maximo: 80, foco: true, sugestoes: MODALIDADES },
+  { nome: "modalidade", rotulo: "Modalidade", obrigatorio: true, maximo: 80, sugestoes: MODALIDADES },
   { nome: "data", rotulo: "Dia", tipo: "data", obrigatorio: true, meia: true },
   {
     nome: "distancia_km",
@@ -196,7 +196,7 @@ export const camposProfissional: CampoDef[] = [
   { nome: "ativo", rotulo: "Ainda me atendo com este profissional", tipo: "caixa" },
 ];
 export const camposNovoProfissional: CampoDef[] = [
-  { nome: "pessoa", rotulo: "Nome", tipo: "ref", rota: "pessoas", criar: true, criarCom: { vinculo: "profissional" }, obrigatorio: true, foco: true },
+  { nome: "pessoa", rotulo: "Nome", tipo: "ref", rota: "pessoas", criar: true, criarCom: { vinculo: "profissional" }, obrigatorio: true },
   ...camposProfissional.slice(0, 3),
 ];
 
@@ -208,7 +208,7 @@ export const novaConsulta = () => ({
   motivo: "",
 });
 export const camposConsulta: CampoDef[] = [
-  { nome: "profissional", rotulo: "Profissional", tipo: "ref", rota: "profissionais", criar: true, criarCom: (d) => ({ especialidade: d.especialidade ?? "" }), obrigatorio: true, foco: true },
+  { nome: "profissional", rotulo: "Profissional", tipo: "ref", rota: "profissionais", criar: true, criarCom: (d) => ({ especialidade: d.especialidade ?? "" }), obrigatorio: true },
   {
     nome: "especialidade",
     rotulo: "Especialidade do novo profissional",
@@ -241,7 +241,7 @@ export const novoExame = (consultas: string[] = [], especialidade = "") => ({
 });
 const feito = (d: Dados) => d.situacao === "realizado" || d.situacao === "com_resultado";
 export const camposExame: CampoDef[] = [
-  { nome: "nome", rotulo: "Exame", obrigatorio: true, foco: true },
+  { nome: "nome", rotulo: "Exame", obrigatorio: true },
   {
     nome: "situacao",
     rotulo: "Situação",

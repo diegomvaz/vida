@@ -63,7 +63,6 @@ function CaixaDeBusca({ aoEscolher }: { aoEscolher?: () => void }) {
         <input
           type="search"
           autoFocus
-          data-foco
           aria-label="Buscar em tudo"
           placeholder="Uma pessoa, um exame, um show…"
           maxLength={100}

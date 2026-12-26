@@ -18,7 +18,7 @@ import type { Execucao, Tarefa } from "../tipos";
 
 const CAMPOS_EXECUCAO: CampoDef[] = [
   { nome: "data", rotulo: "Quando foi feita", tipo: "data", obrigatorio: true },
-  { nome: "observacao", rotulo: "Observação (ex.: peça trocada)", tipo: "longo", foco: true },
+  { nome: "observacao", rotulo: "Observação (ex.: peça trocada)", tipo: "longo" },
   {
     nome: "profissional",
     rotulo: "Quem fez o serviço",

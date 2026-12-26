@@ -82,7 +82,6 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
         <input
           required
           maxLength={200}
-          data-foco
           value={d.titulo}
           onChange={(e) => mudar({ titulo: e.target.value })}
         />

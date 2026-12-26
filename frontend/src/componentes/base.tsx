@@ -37,11 +37,11 @@ export function Folha(props: { titulo: string; aoFechar: () => void; children: R
   useEffect(() => {
     const dialogo = ref.current!;
     if (!dialogo.open) dialogo.showModal();
-    // showModal foca o primeiro botão; o campo principal vem antes.
-    dialogo.querySelector<HTMLElement>("[data-foco]")?.focus();
+    // Nenhum campo começa em foco: no celular, isso abriria o teclado sozinho.
+    dialogo.focus();
   }, []);
   return (
-    <dialog ref={ref} className="folha" aria-label={props.titulo} onClose={props.aoFechar}>
+    <dialog ref={ref} tabIndex={-1} className="folha" aria-label={props.titulo} onClose={props.aoFechar}>
       <header>
         <h2>{props.titulo}</h2>
         <BotaoIcone icone={X} rotulo="Fechar" onClick={() => ref.current?.close()} />

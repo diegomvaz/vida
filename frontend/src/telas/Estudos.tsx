@@ -461,7 +461,7 @@ function Avaliacoes({ curso }: { curso: string }) {
           <FormRegistro
             rota={`avaliacoes/${preparar.id}/gerar-tarefa`}
             campos={[
-              { nome: "titulo", rotulo: "Tarefa (ex.: fazer simulado)", obrigatorio: true, foco: true },
+              { nome: "titulo", rotulo: "Tarefa (ex.: fazer simulado)", obrigatorio: true },
               { nome: "prazo", rotulo: "Prazo (em branco, o dia da prova)", tipo: "data" },
             ]}
             inicial={{ titulo: "", prazo: null }}

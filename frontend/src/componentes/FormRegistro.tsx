@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { api, atualizarDados, consultas } from "../api";
@@ -21,7 +21,6 @@ type Comum = {
   obrigatorio?: boolean;
   /** Ocupa meia largura, ao lado do próximo. */
   meia?: boolean;
-  foco?: boolean;
   mostrar?: (dados: Dados) => boolean;
 };
 export type CampoDef = Comum &
@@ -97,14 +96,9 @@ export function FormRegistro<T extends { id: string }>(props: {
   const { rota, id, campos } = props;
   const avisar = useAviso();
   const navegar = useNavigate();
-  const formulario = useRef<HTMLFormElement>(null);
   const [dados, setDados] = useState<Dados>(props.inicial);
   const mudar: Mudar = (parte) => 
     setDados((d) => ({ ...d, ...(typeof parte === "function" ? parte(d) : parte) }));
-
-  useEffect(() => {
-    formulario.current?.querySelector<HTMLElement>("[data-foco]")?.focus();
-  }, []);
 
   const salvar = useMutation({
     mutationFn: async () => {
@@ -162,7 +156,6 @@ export function FormRegistro<T extends { id: string }>(props: {
 
   return (
     <form
-      ref={formulario}
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         if (!salvar.isPending) salvar.mutate();
@@ -194,7 +187,7 @@ function Entrada({ campo: c, dados, mudar }: { campo: CampoDef; dados: Dados; mu
   const idLista = useId();
   const valor = dados[c.nome];
   const definir = (novo: unknown) => mudar({ [c.nome]: novo });
-  const comuns = { required: c.obrigatorio, "data-foco": c.foco ? true : undefined };
+  const comuns = { required: c.obrigatorio };
 
   switch (c.tipo) {
     case "livre":
@@ -432,7 +425,6 @@ function UmComCriacao({ campo, valor, aoMudar }: PropsRef<Referencia | null>) {
         list={idLista}
         required={campo.obrigatorio}
         maxLength={200}
-        data-foco={campo.foco ? true : undefined}
         value={texto}
         onChange={(e) => {
           const nome = e.target.value;

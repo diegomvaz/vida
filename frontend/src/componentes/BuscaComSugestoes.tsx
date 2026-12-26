@@ -85,7 +85,6 @@ export function BuscaComSugestoes<T>(props: {
               aria-autocomplete="list"
               aria-activedescendant={ativo >= 0 ? `${idLista}-${ativo}` : undefined}
               autoComplete="off"
-              data-foco
               maxLength={150}
               placeholder={props.exemplo}
               value={texto}

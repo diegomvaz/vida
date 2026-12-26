@@ -171,7 +171,6 @@ function RecortarFoto(props: {
             tabIndex={0}
             role="group"
             aria-label="Área da foto. Use as setas para mover e os sinais de mais e menos para aproximar."
-            data-foco
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               dedos.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
