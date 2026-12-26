@@ -133,15 +133,16 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
       <fieldset>
         <legend>Classificação (opcional)</legend>
         <div className="linha">
-          {Object.entries({ "": { nome: "Nenhuma" }, ...CLASSIFICACOES }).map(([valor, c]) => (
+          {["ruim", "medio", "bom"].map((valor) => (
             <button
               key={valor}
               type="button"
               className="opcao"
-              aria-pressed={(d.classificacao ?? "") === valor}
-              onClick={() => mudar({ classificacao: valor })}
+              aria-pressed={d.classificacao === valor}
+              // Tocar de novo na escolhida deixa sem classificação.
+              onClick={() => mudar({ classificacao: d.classificacao === valor ? "" : valor })}
             >
-              {c.nome}
+              {CLASSIFICACOES[valor].nome}
             </button>
           ))}
         </div>
