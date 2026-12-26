@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 from estudos.models import Avaliacao, Curso
 from nucleo.models import Local, Pessoa, Usuario
 from recordacoes.models import Recordacao
-from saude.models import Consulta, Exame, Profissional
+from saude.models import Atividade, Consulta, Exame, Peso, Profissional, Refeicao
 from tarefas.models import Tarefa
 
 
@@ -54,8 +54,42 @@ class PainelTest(TestCase):
             [("Consulta com Lia", "2027-01-20", "22:30"), ("Raio X", "2027-01-22", "08:00"),
              ("P1", "2027-01-25", "19:00")],
         )
-        self.assertEqual([(x["titulo"], x["anos"]) for x in r["recordacoes"]], [("2009", 18)])
+        self.assertEqual([x["titulo"] for x in r["neste_dia"]], ["2009"])
+        self.assertEqual([x["titulo"] for x in r["recordacoes"]], ["2027"])
         self.assertEqual([x["titulo"] for x in r["registros"]], ["2027"])
+
+    def test_dia_do_passado(self):
+        self.popular()
+        dia = date(2027, 1, 12)
+        for hora, calorias in (("08:00", 300), ("23:30", 500)):
+            Refeicao.objects.create(descricao=hora, calorias=calorias, data_hora=f"2027-01-12T{hora}-03:00")
+        Refeicao.objects.create(descricao="outro dia", data_hora="2027-01-13T00:10-03:00")
+        Atividade.objects.create(modalidade="Corrida", data=dia)
+        Peso.objects.create(data=dia, peso_kg=80)
+        filtro = Tarefa.objects.get(titulo="Filtro")
+        filtro.execucoes.create(data=dia, resultado="feita", observacao="ok")
+        Tarefa.objects.create(titulo="Esquecida", proximo_prazo=dia)
+        viagem = {"titulo": "Viagem", "inicio": date(2027, 1, 10), "fim": date(2027, 1, 12)}
+        Recordacao.objects.create(**viagem)
+        Recordacao.objects.create(titulo="Mês vago", inicio=date(2027, 1, 1), inicio_precisao="mes", fim=dia)
+        Recordacao.objects.create(titulo="Há 7 anos", inicio=date(2020, 1, 12))
+
+        r = self.client.get("/api/dia/2027-01-12").data
+        self.assertEqual([x["descricao"] for x in r["refeicoes"]], ["08:00", "23:30"])
+        self.assertEqual([x["modalidade"] for x in r["atividades"]], ["Corrida"])
+        self.assertEqual(r["peso"]["peso_kg"], "80.00")
+        self.assertEqual([(e["titulo"], e["resultado"]) for e in r["execucoes"]], [("Filtro", "feita")])
+        self.assertEqual([t["titulo"] for t in r["tarefas"]], ["Esquecida"])
+        self.assertEqual([x["titulo"] for x in r["recordacoes"]], ["Viagem"])
+        self.assertEqual([x["titulo"] for x in r["neste_dia"]], ["Há 7 anos"])
+
+        r = self.client.get("/api/dia/2027-01-20").data
+        self.assertEqual([c["titulo"] for c in r["compromissos"]], ["Consulta com Lia"])
+        self.assertEqual([a["nome"] for a in r["aniversarios"]], ["Lia"])
+        self.assertIsNone(r["peso"])
+        for invalido in ("2027-13-01", "ontem"):
+            self.assertEqual(self.client.get(f"/api/dia/{invalido}").status_code, 400)
+        self.assertEqual(APIClient().get("/api/dia/2027-01-12").status_code, 401)
 
     def test_agenda(self):
         self.popular()

@@ -1,15 +1,19 @@
 from datetime import timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from estudos.api import SerializadorSessao
 from estudos.models import Avaliacao, Sessao
 from nucleo.api import data_valida
 from nucleo.busca import rota_de
 from nucleo.models import Pessoa
+from recordacoes.api import SerializadorRecordacao
 from recordacoes.models import Recordacao
+from saude.api import SerializadorAtividade, SerializadorPeso, SerializadorRefeicao
 from saude.models import Atividade, Consulta, Exame, Peso, Refeicao
 from tarefas.api import SerializadorTarefa, tarefas_com_ultima_vez
 from tarefas.models import Execucao, Tarefa
@@ -98,18 +102,23 @@ def registros_do_dia(hoje):
     ]
 
 
-def recordacoes_da_data(hoje):
-    consulta = Recordacao.objects.filter(
-        inicio__month=hoje.month,
-        inicio__day=hoje.day,
-        inicio__year__lt=hoje.year,
-        inicio_precisao="dia",
-        ocultar_no_painel=False,
+def recordacoes_do_dia(dia):
+    """O que foi vivido no dia e, depois, na mesma data em outros anos."""
+    exatas = Recordacao.objects.filter(inicio_precisao="dia").prefetch_related("locais", "pessoas")
+    # Uma viagem aparece em todos os dias entre o início e o fim.
+    vividas = exatas.filter(
+        Q(inicio=dia) | Q(inicio__lt=dia, fim__gte=dia, fim_precisao="dia")
     )
-    return [
-        {"id": r.pk, "titulo": r.titulo, "anos": hoje.year - r.inicio.year, "rota": rota_de(r)}
-        for r in consulta
-    ]
+    de_outros_anos = exatas.filter(
+        inicio__month=dia.month,
+        inicio__day=dia.day,
+        inicio__year__lt=dia.year,
+        ocultar_no_painel=False,
+    ).exclude(pk__in=vividas.values("pk"))
+    return {
+        "recordacoes": SerializadorRecordacao(vividas, many=True).data,
+        "neste_dia": SerializadorRecordacao(de_outros_anos, many=True).data,
+    }
 
 
 class Hoje(APIView):
@@ -127,7 +136,58 @@ class Hoje(APIView):
                 "compromissos": compromissos(hoje, limite, so_pendentes=True),
                 "registros": registros_do_dia(hoje),
                 "aniversarios": aniversarios(hoje, hoje + timedelta(days=DIAS_DE_ANIVERSARIOS)),
-                "recordacoes": recordacoes_da_data(hoje),
+                **recordacoes_do_dia(hoje),
+            }
+        )
+
+
+class Dia(APIView):
+    """Tudo o que aconteceu, ou está marcado, em um dia qualquer."""
+
+    def get(self, request, data):
+        dia = data_valida(data)
+        contexto = {"request": request}
+        execucoes = Execucao.objects.filter(data=dia).select_related("tarefa")
+        peso = Peso.objects.filter(data=dia).first()
+
+        def lista(serializador, consulta):
+            return serializador(consulta, many=True, context=contexto).data
+
+        return Response(
+            {
+                "data": dia,
+                "execucoes": [
+                    {
+                        "id": e.pk,
+                        "titulo": e.tarefa.titulo,
+                        "resultado": e.resultado,
+                        "observacao": e.observacao,
+                        "rota": rota_de(e.tarefa),
+                    }
+                    for e in execucoes
+                ],
+                "tarefas": lista(
+                    SerializadorTarefa,
+                    tarefas_com_ultima_vez().filter(situacao="ativa", proximo_prazo=dia),
+                ),
+                "compromissos": compromissos(dia, dia, so_pendentes=False),
+                "refeicoes": lista(
+                    SerializadorRefeicao, Refeicao.objects.filter(data_hora__date=dia).order_by("data_hora")
+                ),
+                "peso": SerializadorPeso(peso).data if peso else None,
+                "atividades": lista(
+                    SerializadorAtividade,
+                    Atividade.objects.filter(data=dia).prefetch_related("series"),
+                ),
+                "sessoes": lista(
+                    SerializadorSessao,
+                    Sessao.objects.filter(data_hora__date=dia)
+                    .select_related("curso")
+                    .prefetch_related("topicos")
+                    .order_by("data_hora"),
+                ),
+                **recordacoes_do_dia(dia),
+                "aniversarios": aniversarios(dia, dia),
             }
         )
 

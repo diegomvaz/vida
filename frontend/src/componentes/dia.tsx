@@ -1,0 +1,123 @@
+import { useQuery } from "@tanstack/react-query";
+import { MapPin } from "lucide-react";
+import { Link } from "react-router";
+
+import {
+  dataAproximada,
+  dataLonga,
+  isoEm,
+  listar,
+  partesDaData,
+  plural,
+  prazo,
+  rotaDoDia,
+  segundaDe,
+} from "../formato";
+import type { DadosHoje, Evento, Recordacao } from "../tipos";
+import { modulosDoDia, Pontos } from "./ListaEventos";
+import { iconeDoTipo, textoPuro } from "./ListaRecordacoes";
+import { useNomes } from "./nomes";
+import { Avatar, Avatares, Painel } from "./ui";
+
+/** A semana do dia mostrado; cada dia leva à visão dele. */
+export function Semana({ dia: atual }: { dia: string }) {
+  const hoje = isoEm(0);
+  const inicio = segundaDe(atual);
+  const eventos =
+    useQuery<Evento[]>({ queryKey: [`agenda?de=${inicio}&ate=${isoEm(6, inicio)}`] }).data ?? [];
+  return (
+    <nav className="semana" aria-label="Semana">
+      {Array.from({ length: 7 }, (_, i) => isoEm(i, inicio)).map((dia) => {
+        const { dia: numero, semana } = partesDaData(dia);
+        const quantos = eventos.filter((e) => e.data === dia).length;
+        return (
+          <Link
+            key={dia}
+            to={rotaDoDia(dia)}
+            className={`${dia === hoje ? "hoje" : dia < hoje ? "passado" : ""}${dia === atual ? " atual" : ""}`}
+            aria-current={dia === atual ? "date" : undefined}
+            aria-label={`${dataLonga(dia)}, ${plural(quantos, "item", "itens")}`}
+          >
+            <small>{semana}</small>
+            <b>{numero}</b>
+            <Pontos modulos={modulosDoDia(eventos, dia)} />
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+const rotulo = (r: Recordacao, dia: string) => {
+  if (r.inicio === dia) return dia === isoEm(0) ? "Hoje" : "Neste dia";
+  if (r.fim && r.inicio < dia && dia <= r.fim) return "Durante estes dias";
+  return `Há ${plural(Number(dia.slice(0, 4)) - Number(r.inicio.slice(0, 4)), "ano", "anos")}`;
+};
+
+/** Em destaque no alto da página: primeiro o que foi vivido no dia, depois os outros anos. */
+export function Lembrancas(props: { dia: string; recordacoes: Recordacao[]; nesteDia: Recordacao[] }) {
+  const { nomes } = useNomes();
+  const todas = [...props.recordacoes, ...props.nesteDia];
+  if (!todas.length) return null;
+  return (
+    <section className="lembrancas mod-recordacoes" aria-label="Recordações">
+      {todas.map((r) => {
+        const Icone = iconeDoTipo(r.tipo);
+        const pessoas = nomes(r.pessoas);
+        const locais = nomes(r.locais).join(", ");
+        return (
+          <article key={r.id}>
+            <p className="lembranca-quando">
+              <Icone aria-hidden="true" />
+              <b>{rotulo(r, props.dia)}</b>
+              <span>{dataAproximada(r.inicio, r.inicio_precisao)}</span>
+            </p>
+            <h2>
+              <Link to={`/recordacoes/${r.id}`}>{r.titulo}</Link>
+            </h2>
+            {r.relato && <p className="lembranca-relato">{textoPuro(r.relato)}</p>}
+            {(locais || pessoas.length > 0) && (
+              <footer>
+                {pessoas.length > 0 && (
+                  <span>
+                    <Avatares nomes={pessoas} />
+                    com {listar(pessoas.map((n) => n.split(" ")[0]))}
+                  </span>
+                )}
+                {locais && (
+                  <span>
+                    <MapPin aria-hidden="true" />
+                    {locais}
+                  </span>
+                )}
+              </footer>
+            )}
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+
+export function Aniversarios(props: {
+  aniversarios: DadosHoje["aniversarios"];
+  comQuando?: boolean;
+}) {
+  if (!props.aniversarios.length) return null;
+  return (
+    <Painel titulo="Aniversários">
+      <ul className="itens">
+        {props.aniversarios.map((a) => (
+          <li key={a.pessoa}>
+            <Avatar nome={a.nome} />
+            <Link to={`/pessoas/${a.pessoa}`} className="corpo">
+              {a.nome}
+              {a.idade && <small>{a.idade} anos</small>}
+            </Link>
+            {props.comQuando && <span className="lado passa">{prazo(a.data)}</span>}
+          </li>
+        ))}
+      </ul>
+    </Painel>
+  );
+}

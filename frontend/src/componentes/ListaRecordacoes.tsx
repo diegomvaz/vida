@@ -25,7 +25,7 @@ const ICONES_TIPO: Record<string, LucideIcon> = {
 };
 export const iconeDoTipo = (tipo: string) => ICONES_TIPO[tipo] ?? BookHeart;
 
-const textoPuro = (markdown: string) => markdown.replace(/[*_#>`]/g, "").replace(/\s+/g, " ");
+export const textoPuro = (markdown: string) => markdown.replace(/[*_#>`]/g, "").replace(/\s+/g, " ");
 
 export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recordacao[]; comAno?: boolean }) {
   const { nomes } = useNomes();

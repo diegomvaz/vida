@@ -265,12 +265,33 @@ export type Certificado = {
   link: string;
 };
 
+export type DadosDia = {
+  data: string;
+  execucoes: {
+    id: string;
+    titulo: string;
+    resultado: "feita" | "pulada";
+    observacao: string;
+    rota: string;
+  }[];
+  tarefas: Tarefa[];
+  compromissos: Evento[];
+  refeicoes: Refeicao[];
+  peso: Peso | null;
+  atividades: Atividade[];
+  sessoes: (Sessao & { curso: string })[];
+  recordacoes: Recordacao[];
+  neste_dia: Recordacao[];
+  aniversarios: DadosHoje["aniversarios"];
+};
+
 export type DadosHoje = {
   data: string;
   atrasadas: Tarefa[];
   do_dia: Tarefa[];
   compromissos: Evento[];
   registros: { id: string; titulo: string; detalhe: string; rota: string }[];
-  recordacoes: { id: string; titulo: string; anos: number; rota: string }[];
+  recordacoes: Recordacao[];
+  neste_dia: Recordacao[];
   aniversarios: { pessoa: string; nome: string; data: string; idade: number | null }[];
 };

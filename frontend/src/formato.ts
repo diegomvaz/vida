@@ -106,20 +106,23 @@ export function partesDaData(iso: string) {
   };
 }
 
+/** Hoje tem tela própria; os outros dias abrem a visão do dia. */
+export const rotaDoDia = (iso: string) => (iso === isoEm(0) ? "/" : `/dia/${iso}`);
+
 export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-const lista = (itens: (string | number)[]) =>
+export const listar = (itens: (string | number)[]) =>
   itens.length < 2 ? itens.join("") : `${itens.slice(0, -1).join(", ")} e ${itens.at(-1)}`;
 
 export function descreverRepeticao(tipo: Tarefa["repeticao"], regra: Regra): string {
   const n = regra.intervalo ?? 1;
   if (tipo === "calendario" && regra.frequencia === "semanal") {
     const dias = regra.dias_semana ?? [];
-    const quando = dias.length === 7 ? "todos os dias" : lista(dias.map((d) => SEMANA[d]));
+    const quando = dias.length === 7 ? "todos os dias" : listar(dias.map((d) => SEMANA[d]));
     return n === 1 ? (dias.length === 7 ? "todo dia" : `toda semana: ${quando}`) : `a cada ${n} semanas: ${quando}`;
   }
   if (tipo === "calendario")
-    return `${n === 1 ? "todo mês" : n === 12 ? "todo ano" : `a cada ${n} meses`}, dia ${lista(regra.dias_mes ?? [])}`;
+    return `${n === 1 ? "todo mês" : n === 12 ? "todo ano" : `a cada ${n} meses`}, dia ${listar(regra.dias_mes ?? [])}`;
   if (tipo === "apos_conclusao") {
     const unidade = regra.unidade ?? "dias";
     const singular = { dias: "dia", semanas: "semana", meses: "mês" }[unidade];

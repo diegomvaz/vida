@@ -14,6 +14,7 @@ import { Agenda } from "./telas/Agenda";
 import { Alimentacao } from "./telas/Alimentacao";
 import { Atividades } from "./telas/Atividades";
 import { DetalheTarefa } from "./telas/DetalheTarefa";
+import { PaginaDia } from "./telas/Dia";
 import { Entrar } from "./telas/Entrar";
 import { Estudos, PaginaCurso } from "./telas/Estudos";
 import { Hoje } from "./telas/Hoje";
@@ -104,7 +105,7 @@ function Interno({ usuario }: { usuario: string }) {
     window.scrollTo(0, 0);
   }, [pathname]);
 
-  const noMenuInferior = ["/", "/agenda"].includes(pathname) || pathname.startsWith("/tarefas");
+  const noMenuInferior = ["/", "/agenda"].includes(pathname) || /^\/(tarefas|dia)/.test(pathname);
   return (
     <>
       <aside className="lateral">
@@ -133,7 +134,7 @@ function Interno({ usuario }: { usuario: string }) {
                     to={rota}
                     end={rota === "/"}
                     className={({ isActive }) =>
-                      `mod-${moduloDaRota(rota)}${isActive ? " active" : ""}`
+                      `mod-${moduloDaRota(rota)}${isActive || (rota === "/agenda" && pathname.startsWith("/dia/")) ? " active" : ""}`
                     }
                   >
                     <Icone aria-hidden="true" />
@@ -158,6 +159,7 @@ function Interno({ usuario }: { usuario: string }) {
             <Route path="/tarefas" element={<Tarefas />} />
             <Route path="/tarefas/:id" element={<DetalheTarefa />} />
             <Route path="/agenda" element={<Agenda />} />
+            <Route path="/dia/:data" element={<PaginaDia />} />
             <Route path="/mais" element={<Mais />} />
             <Route path="/saude" element={<Navigate to="/saude/atividades" replace />} />
             <Route path="/saude/atividades" element={<Atividades />} />
@@ -205,7 +207,7 @@ function Interno({ usuario }: { usuario: string }) {
         <button className="principal" aria-label="Registrar" onClick={() => setRegistrando(true)}>
           <Plus aria-hidden="true" />
         </button>
-        <NavLink to="/agenda">
+        <NavLink to="/agenda" className={pathname.startsWith("/dia/") ? "active" : undefined}>
           <CalendarDays aria-hidden="true" />
           Agenda
         </NavLink>

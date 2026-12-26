@@ -1,16 +1,17 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { useSearchParams } from "react-router";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router";
 
 import { Carregando } from "../componentes/base";
 import { ListaEventos, moduloDoEvento, modulosDoDia, Pontos } from "../componentes/ListaEventos";
-import { BotaoIcone, Cabecalho, Painel, Vazio } from "../componentes/ui";
-import { dataLonga, isoEm, MESES, plural, segundaDe, SEMANA } from "../formato";
+import { BotaoIcone, Cabecalho, Painel } from "../componentes/ui";
+import { dataLonga, isoEm, MESES, plural, rotaDoDia, segundaDe, SEMANA } from "../formato";
 import type { Evento } from "../tipos";
 
 const POR_DIA = 3;
 
 export function Agenda() {
+  const navegar = useNavigate();
   const [params, setParams] = useSearchParams();
   const hoje = isoEm(0);
   const pedido = params.get("dia") ?? "";
@@ -33,17 +34,16 @@ export function Agenda() {
     const novo = `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
     ir(novo === hoje.slice(0, 7) ? hoje : `${novo}-01`);
   };
-  const doDia = consulta.data.filter((e) => e.data === dia);
-  const adiante = consulta.data.filter((e) => e.data > dia).slice(0, 5);
+  const adiante = consulta.data.filter((e) => e.data >= hoje && e.data.startsWith(mes)).slice(0, 8);
 
   return (
     <>
-      <Cabecalho titulo={`${MESES[numeroMes - 1]} de ${ano}`}>
+      <Cabecalho titulo={`${MESES[numeroMes - 1]} de ${ano}`} sub="Escolha um dia para ver tudo dele.">
         <button onClick={() => ir(hoje)}>Hoje</button>
         <BotaoIcone icone={ChevronLeft} rotulo="Mês anterior" onClick={() => mudarMes(-1)} />
         <BotaoIcone icone={ChevronRight} rotulo="Próximo mês" onClick={() => mudarMes(1)} />
       </Cabecalho>
-      <div className="colunas">
+      <div className={adiante.length ? "colunas" : undefined}>
         <div className="mes">
           {SEMANA.map((s) => (
             <small key={s}>{s}</small>
@@ -56,9 +56,8 @@ export function Agenda() {
               <button
                 key={d}
                 className={`${d === hoje ? "hoje" : ""}${d.slice(0, 7) !== mes ? " fora" : ""}`}
-                aria-pressed={d === dia}
                 aria-label={`${dataLonga(d)}, ${plural(eventos.length, "item", "itens")}`}
-                onClick={() => ir(d)}
+                onClick={() => navegar(rotaDoDia(d))}
               >
                 <b>{Number(d.slice(8))}</b>
                 <Pontos modulos={modulosDoDia(eventos, d)} />
@@ -75,20 +74,11 @@ export function Agenda() {
             );
           })}
         </div>
-        <div className="pilha">
-          <Painel titulo={dataLonga(dia)}>
-            {doDia.length ? (
-              <ListaEventos eventos={doDia} semQuando />
-            ) : (
-              <Vazio icone={CalendarDays} titulo="Nada marcado neste dia" />
-            )}
+        {adiante.length > 0 && (
+          <Painel titulo="Em seguida">
+            <ListaEventos eventos={adiante} />
           </Painel>
-          {adiante.length > 0 && (
-            <Painel titulo="Em seguida">
-              <ListaEventos eventos={adiante} />
-            </Painel>
-          )}
-        </div>
+        )}
       </div>
     </>
   );
