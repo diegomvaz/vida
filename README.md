@@ -71,7 +71,45 @@ Sem `DATABASE_URL`, os dados ficam em `backend/dev.sqlite3`. Para usar Postgres,
 
 Testes: `.venv\Scripts\python manage.py test`, dentro de `backend`.
 
-## Publicação no Coolify
+## Uso privado com o Tailscale (recomendado)
+
+O app só responde a aparelhos conectados à sua conta do Tailscale. Nenhuma porta é aberta, nem
+na internet nem na rede de casa, e o login com segundo fator continua valendo. Funciona no
+computador, enquanto ele estiver ligado, ou em um VPS com Docker.
+
+1. Crie uma conta em <https://tailscale.com> e instale o Tailscale nos aparelhos que vão usar o app.
+2. Em [DNS](https://login.tailscale.com/admin/dns), deixe **MagicDNS** ligado, clique em
+   **Enable HTTPS** e copie o nome da rede, como `yak-bebop.ts.net`. O endereço do app
+   (`vida.yak-bebop.ts.net`) entra em um registro público de certificados; o conteúdo, não.
+3. Em [Keys](https://login.tailscale.com/admin/settings/keys), gere uma chave (*auth key*).
+4. Copie `.env.exemplo` para `.env` e preencha tudo. Não troque `SENHA_BANCO` depois do primeiro uso.
+5. Suba o app e crie o usuário:
+
+   ```sh
+   docker compose -f compose.privado.yaml up -d --build
+   docker compose -f compose.privado.yaml exec app python manage.py createsuperuser
+   ```
+
+6. Em [Machines](https://login.tailscale.com/admin/machines), abra o menu da máquina `vida` e
+   escolha **Disable key expiry**. Sem isso, ela sai da rede depois de alguns meses.
+7. Abra `https://vida.SUA-REDE.ts.net`. A primeira visita pode demorar, enquanto o certificado é emitido.
+
+Para atualizar, rode `git pull` e o `up -d --build` de novo. O backup é
+`docker compose -f compose.privado.yaml exec app python manage.py backup`; agende-o para rodar
+todo dia. `down` preserva os dados, mas **`down -v` apaga o banco**.
+
+### No Coolify, também só pelo Tailscale
+
+1. Crie um recurso a partir do repositório, com build **Docker Compose** e o arquivo
+   `/compose.privado.yaml`. **Não configure domínio** para nenhum serviço.
+2. Em *Environment Variables*, defina `NOME`, `TAILNET`, `TS_AUTHKEY`, `SECRET_KEY` e `SENHA_BANCO`.
+3. Se o app já rodou em outra máquina, remova a `vida` antiga em Machines antes de publicar.
+   Com nome repetido, a nova vira `vida-1` e o endereço não abre.
+4. Publique, rode `python manage.py createsuperuser` no terminal do serviço `app` e desative a
+   expiração da máquina no painel do Tailscale.
+5. Em *Scheduled Tasks*, crie `python manage.py backup` no serviço `app`, todo dia (veja Backup).
+
+## Publicação no Coolify, com domínio público
 
 1. Crie um PostgreSQL 17 sem porta pública.
 2. Crie a aplicação a partir do repositório, com build por `Dockerfile` e porta `8000`.

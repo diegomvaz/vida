@@ -1,0 +1,55 @@
+# O Vida em uso, acessível só pela sua rede do Tailscale.
+# Nenhuma porta é publicada: nem na internet, nem na rede de casa.
+name: vida-privado
+
+services:
+  tailscale:
+    build: ./tailscale
+    hostname: ${NOME:-vida}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: ${NOME:-vida}
+      # A chave só é usada no primeiro acesso; depois vale o estado salvo no volume.
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale:/var/lib/tailscale
+    restart: unless-stopped
+
+  app:
+    build: .
+    # Divide a rede com o Tailscale, que entrega as visitas em 127.0.0.1:8000.
+    network_mode: service:tailscale
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Defina SECRET_KEY no arquivo .env}
+      DOMINIO: ${NOME:-vida}.${TAILNET:?Defina TAILNET no arquivo .env}
+      DATABASE_URL: postgres://vida:${SENHA_BANCO:?Defina SENHA_BANCO no arquivo .env}@banco:5432/vida
+      BACKUP_CHAVE_PUBLICA: ${BACKUP_CHAVE_PUBLICA:-}
+      BACKUP_DESTINO: ${BACKUP_DESTINO:-}
+    depends_on:
+      banco:
+        condition: service_healthy
+      tailscale:
+        condition: service_started
+        restart: true
+    restart: unless-stopped
+
+  banco:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: vida
+      POSTGRES_PASSWORD: ${SENHA_BANCO:?Defina SENHA_BANCO no arquivo .env}
+      POSTGRES_DB: vida
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "vida"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  tailscale:
+  dados:
