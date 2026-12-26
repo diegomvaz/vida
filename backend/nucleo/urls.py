@@ -3,6 +3,7 @@ from rest_framework.routers import SimpleRouter
 
 from .api import Locais, Pessoas
 from .busca import Busca
+from .enderecos import Enderecos
 from . import api_sistema as sistema
 from .autenticacao import Entrar, Sair, SituacaoSessao
 
@@ -15,6 +16,7 @@ urlpatterns = [
     path("entrar", Entrar.as_view()),
     path("sair", Sair.as_view()),
     path("busca", Busca.as_view()),
+    path("enderecos", Enderecos.as_view()),
     path("arquivos", sistema.Arquivos.as_view()),
     path("arquivos/<uuid:pk>", sistema.UmArquivo.as_view()),
     path("arquivos/<uuid:pk>/conteudo", sistema.ConteudoArquivo.as_view()),

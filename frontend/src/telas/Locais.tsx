@@ -242,7 +242,7 @@ export function PaginaLocal() {
                   ["Endereço", l.endereco],
                   ["Bairro", l.bairro],
                   ["Cidade", l.cidade],
-                  ["No mapa", !l.latitude && "Edite para marcar o ponto"],
+                  ["No mapa", !l.latitude && "Edite e busque o endereço para marcar o ponto"],
                 ]}
               />
             </div>
