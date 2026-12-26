@@ -65,7 +65,7 @@ export const TIPOS: Record<string, Tipo> = {
     grupo: "Filmes",
     icone: Clapperboard,
     pergunta: "Filme",
-    detalhes: { autoria: "Direção", ano: "Ano de lançamento", genero: "Gênero" },
+    detalhes: { autoria: "Direção", elenco: "Atores", ano: "Ano de lançamento", genero: "Gênero" },
   },
   serie: {
     nome: "Série",
@@ -109,7 +109,7 @@ export const iconeDoTipo = (tipo: string): LucideIcon => TIPOS[tipo]?.icone ?? B
 export const detalhesDoTipo = (tipo: string) => TIPOS[tipo]?.detalhes ?? {};
 
 /** Aceitam vários valores; os outros detalhes são um texto só. */
-const TAGS = ["artistas", "autoria", "genero", "pedido", "ocasiao"];
+const TAGS = ["artistas", "autoria", "elenco", "genero", "pedido", "ocasiao"];
 export const ehTag = (campo: string) => TAGS.includes(campo);
 export const valoresDe = (detalhe?: string | string[]) =>
   Array.isArray(detalhe) ? detalhe : detalhe ? [detalhe] : [];

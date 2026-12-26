@@ -109,7 +109,8 @@ class ObrasTest(TestCase):
             ambigua["pageprops"]["disambiguation"] = ""
             return {"query": {"pages": [
                 pagina(3, "Neo", "personagem do filme Matrix"), ambigua,
-                pagina(2, "Matrix (filme)", "filme de 1999 dirigido por Lana", "Matrix é\num filme.", thumbnail={"source": self.CAPA + "?utm=1"}),
+                pagina(2, "Matrix (filme)", "filme de 1999 dirigido por Lana", "Matrix é\num filme.", thumbnail={"source": self.CAPA + "?utm=1"},
+                       revisions=[{"slots": {"main": {"content": self.quadro}}}]),
                 pagina(4, "Matrix (livro)", None, "Matrix é um premiado livro de Autora sobre um filme."),
                 pagina(5, "Atriz", "atriz de filmes", "Atriz é uma atriz de filme e série."),
                 pagina(6, "Série X", None, "Série X é uma série de televisão."),
@@ -117,9 +118,12 @@ class ObrasTest(TestCase):
             ]}}
         if p["props"] == "claims":
             return {"entities": {"Q2": {"claims": {
+                "P161": [valor("Q20")],
                 "P57": [valor("Q20")], "P136": [valor("Q21"), valor("Q23"), valor("Q24")], "P577": [data(2001), data(1999)]}}}}
         nomes = {"Q20": ("en", "Lana"), "Q21": ("pt", "ficção científica"), "Q23": ("en", "thriller film"), "Q24": ("pt", "filme de ação")}
         return {"entities": {i: {"labels": {nomes[i][0]: {"value": nomes[i][1]}}} for i in p["ids"].split("|")}}
+
+    quadro = "{{Info/Filme\n| elenco = [[Keanu Reeves]]<br>[[Ana (atriz)|Ana]] como Trinity\n| género = x\n}}"
 
     def buscar(self, tipo, q="matrix"):
         with patch("recordacoes.obras._pedir", side_effect=self.wikipedia):
@@ -127,7 +131,7 @@ class ObrasTest(TestCase):
 
     def test_sugestoes_filtram_pelo_tipo(self):
         self.assertEqual(self.buscar("filme").data, [{
-            "titulo": "Matrix", "descricao": "filme de 1999 dirigido por Lana", "ano": "1999", "autoria": ["Lana"], "resumo": "Matrix é um filme.",
+            "titulo": "Matrix", "descricao": "filme de 1999 dirigido por Lana", "ano": "1999", "autoria": ["Lana"], "elenco": ["Keanu Reeves", "Ana"], "resumo": "Matrix é um filme.",
             "fonte": "https://pt.wikipedia.org/2", "imagem": self.CAPA, "item": "Q2",
         }])
         self.assertEqual(len(self.pedidos), 1, "digitar não pode consultar o Wikidata")
@@ -140,9 +144,30 @@ class ObrasTest(TestCase):
         obras.detalhes.cache_clear()
         with patch("recordacoes.obras._pedir", side_effect=self.wikipedia):
             r = self.client.post("/api/obras/detalhes", {"item": "Q2", "tipo": "filme"})
-        self.assertEqual(r.data, {"ano": "1999", "autoria": ["Lana"], "genero": ["ficção científica", "ação"]})
+        self.assertEqual(r.data, {"ano": "1999", "autoria": ["Lana"], "elenco": ["Lana"], "genero": ["ficção científica", "ação"]})
         r = self.client.post("/api/obras/detalhes", {"item": "Q2|Q3", "tipo": "filme"})
         self.assertEqual(r.status_code, 400)
+
+    def test_formatos_do_quadro_de_elenco(self):
+        for valor_do_campo, nomes in (
+            ("{{Lista simples|\n*Alexandre\n*[[Alice Braga]]}}", ["Alexandre", "Alice Braga"]),
+            ("{{ubl|[[Ana]]|{{ilc|Bia Lima|en|Bia}}}}", ["Ana", "Bia Lima"]),
+            ("[[Ana]], [[Robert Downey, Jr.]]<ref>Fonte, x</ref><br/ >''[[Bia]]'' (voz)", ["Ana", "Robert Downey, Jr", "Bia"]),
+            ("", []),
+        ):
+            texto = "{{Info/Filme|título=X|elenco = " + valor_do_campo + "\n|género=[[Drama]]}}\nX é"
+            self.assertEqual(obras._nomes_do_quadro(obras._campo_do_quadro(texto, "elenco")), nomes)
+        self.assertEqual(obras._campo_do_quadro("{{Info|elenco=[[Ana", "elenco"), "")
+
+    def test_buscar_de_novo_nao_repete_a_capa(self):
+        foto = BytesIO()
+        Image.new("RGB", (300, 450), "green").save(foto, "JPEG")
+        with patch("recordacoes.obras.baixar_imagem", return_value=foto.getvalue()):
+            r = self.criar(fonte="https://pt.wikipedia.org/2")
+            for fonte, total in (("https://pt.wikipedia.org/2", 1), ("https://pt.wikipedia.org/9", 2)):
+                dados = {"fonte": fonte, "capa_url": self.CAPA, "detalhes": {"elenco": ["Ana"]}}
+                novo = self.client.patch(f"/api/recordacoes/{r.data['id']}", dados)
+                self.assertEqual((novo.status_code, len(novo.data["arquivos"])), (200, total))
 
     def test_fora_do_ar(self):
         with patch("recordacoes.obras._pedir", side_effect=obras.ServicoFora):

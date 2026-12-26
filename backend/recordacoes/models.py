@@ -10,14 +10,14 @@ from nucleo.models import Local, ModeloBase, Pessoa
 DETALHES = {
     "show": ("artistas",),
     "exposicao": ("artistas",),
-    "filme": ("autoria", "ano", "genero"),
+    "filme": ("autoria", "elenco", "ano", "genero"),
     "serie": ("ano", "genero", "temporada"),
     "livro": ("autoria", "ano", "genero"),
     "restaurante": ("pedido", "ocasiao"),
     "compra": ("valor", "loja", "marca"),
 }
 # Guardados como lista de tags; os outros são um texto só.
-TAGS = ("artistas", "autoria", "genero", "pedido", "ocasiao")
+TAGS = ("artistas", "autoria", "elenco", "genero", "pedido", "ocasiao")
 VALOR = re.compile(r"^\d{1,9}(\.\d{1,2})?$")
 
 

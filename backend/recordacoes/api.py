@@ -32,6 +32,11 @@ class SerializadorRecordacao(SerializadorBase):
 
     def update(self, recordacao, dados):
         capa = dados.pop("capa_url", "")
+        # Buscar de novo a mesma obra, para completar os detalhes, não repete a capa.
+        if dados.get("fonte") == recordacao.fonte and any(
+            a.nome == "capa.jpg" for a in por_dono("recordacao", self.context)[recordacao.pk]
+        ):
+            capa = ""
         recordacao = super().update(recordacao, dados)
         if capa:
             guardar_capa(recordacao, capa)

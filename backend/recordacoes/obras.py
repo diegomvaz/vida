@@ -20,6 +20,7 @@ WIKIPEDIA = "https://pt.wikipedia.org/w/api.php"
 WIKIDATA = "https://www.wikidata.org/w/api.php"
 CABECALHOS = {"User-Agent": "vida-app/1.0 (uso pessoal)"}
 IMAGENS = "upload.wikimedia.org"
+ATORES = 6
 IMAGEM_MAXIMA = 10 * 1024 * 1024
 registro = logging.getLogger(__name__)
 
@@ -128,15 +129,60 @@ def _pistas(pagina):
     return {"ano": ano[0] if ano else "", "autoria": [(quem[1] or quem[2]).strip()] if quem else []}
 
 
+def _campo_do_quadro(texto, campo):
+    """Valor de um campo do quadro lateral do artigo, que pode ter links e listas dentro."""
+    achado = re.search(rf"\|\s*{campo}\s*=", texto, re.I)
+    if not achado:
+        return ""
+    fundo, fim = 0, achado.end()
+    for parte in re.finditer(r"\[\[|\{\{|\]\]|\}\}|\|", texto[achado.end() :]):
+        if parte[0] in ("[[", "{{"):
+            fundo += 1
+        elif fundo == 0:
+            fim += parte.start()
+            break
+        elif parte[0] != "|":
+            fundo -= 1
+    else:
+        return ""
+    return texto[achado.end() : fim]
+
+
+def _nomes_do_quadro(valor):
+    """Nomes de gente em ordem, a partir de “[[Ana (atriz)|Ana]]<br>[[Bia]] como Eva”."""
+    valor = re.sub(r"<!--.*?-->|<ref[^>]*/>|<ref.*?</ref>", "", valor, flags=re.S | re.I)
+    valor = re.sub(r"\[\[(?:[^\]|]*\|)?([^\]|]*)\]\]", r"\1", valor)
+    # Links para outras línguas levam o nome primeiro; nas listas, cada parte é um nome.
+    valor = re.sub(r"\{\{\s*(?:ilc|ill|link interl[^|]*|lknb)\s*\|([^|}]*)[^}]*\}\}", r"\1", valor, flags=re.I)
+    valor = re.sub(r"\{\{[^|{}]*\|([^{}]*)\}\}", lambda m: "\n" + m[1].replace("|", "\n") + "\n", valor)
+    nomes = []
+    for parte in re.split(r"<br[^>]*>|<[^>]*>|[\n*•;]|,(?!\s*Jr\b)", valor, flags=re.I):
+        nome = re.split(r"\(|:|\s(?:como|as|e outros)\s| [–-] ", parte.replace("'" * 2, ""))[0].strip(" .")
+        if re.fullmatch(r"[^\W\d_][^\[\]{}|=<>]{1,79}", nome) and nome not in nomes:
+            nomes.append(nome)
+    return nomes
+
+
+def _elenco(pagina):
+    """Atores principais, na ordem em que o quadro do artigo os apresenta."""
+    try:
+        texto = pagina["revisions"][0]["slots"]["main"]["content"]
+    except (KeyError, IndexError):
+        return []
+    return _nomes_do_quadro(_campo_do_quadro(texto, "elenco"))[:ATORES]
+
+
 @lru_cache(maxsize=200)
 def procurar(texto, tipo):
+    # O elenco vem no mesmo pedido: a Wikipédia recusa muitos em seguida.
+    quadro = {"rvprop": "content", "rvslots": "main", "rvsection": 0} if tipo == "filme" else {}
     paginas = _pedir(
         WIKIPEDIA,
         action="query",
         generator="search",
         gsrsearch=f"{texto} {PALAVRA[tipo]}",
         gsrlimit=10,
-        prop="pageimages|pageprops|extracts|info|description",
+        prop="pageimages|pageprops|extracts|info|description" + ("|revisions" if quadro else ""),
         inprop="url",
         piprop="thumbnail",
         pithumbsize=500,
@@ -145,6 +191,7 @@ def procurar(texto, tipo):
         explaintext=1,
         exsentences=3,
         exlimit="max",
+        **quadro,
     )
     paginas = paginas.get("query", {}).get("pages", [])
     paginas = [
@@ -158,6 +205,7 @@ def procurar(texto, tipo):
             "titulo": re.sub(r"\s*\([^)]*\)$", "", p["title"]),
             "descricao": p.get("description") or "",
             **_pistas(p),
+            "elenco": _elenco(p),
             "resumo": re.sub(r"\s+", " ", p.get("extract", "")).strip(),
             "fonte": p.get("canonicalurl", ""),
             "imagem": p.get("thumbnail", {}).get("source", "").split("?")[0],
@@ -174,7 +222,7 @@ def _sem_filme(genero):
 
 @lru_cache(maxsize=300)
 def detalhes(item, tipo):
-    """Ano, autoria e gênero da obra escolhida. O Wikidata limita pedidos seguidos."""
+    """Ano, autoria, gênero e atores da obra escolhida. O Wikidata limita pedidos seguidos."""
     dados = _pedir(WIKIDATA, action="wbgetentities", ids=item, props="claims")["entities"].get(item, {})
     # Direção no filme e autoria no livro; a série não guarda quem a criou.
     quem = {
@@ -183,10 +231,13 @@ def detalhes(item, tipo):
         "livro": _ids(dados, "P50"),
     }[tipo]
     generos = _ids(dados, "P136")
-    nomes = _nomes({*quem, *generos}, so_portugues=generos)
+    # Só para artigos sem elenco no quadro: esta lista nem sempre começa pelos principais.
+    atores = _ids(dados, "P161", ATORES) if tipo == "filme" else []
+    nomes = _nomes({*quem, *generos, *atores}, so_portugues=generos)
     return {
         "ano": _ano(dados, "P577", "P580", "P571"),
         "autoria": [nomes[i] for i in quem if i in nomes],
+        "elenco": [nomes[i] for i in atores if i in nomes],
         "genero": [_sem_filme(nomes[i]) for i in generos if i in nomes],
     }
 

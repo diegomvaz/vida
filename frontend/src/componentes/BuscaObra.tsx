@@ -10,6 +10,7 @@ type Obra = {
   descricao: string;
   ano: string;
   autoria: string[];
+  elenco: string[];
   resumo: string;
   fonte: string;
   imagem: string;
@@ -34,7 +35,7 @@ export function BuscaObra({ tipo, mudar }: { tipo: TipoObra; mudar: Mudar }) {
       resumo: o.resumo,
       fonte: o.fonte,
       capa_url: o.imagem,
-      detalhes: { ...d.detalhes, ano: o.ano, autoria: o.autoria, genero: [] },
+      detalhes: { ...d.detalhes, ano: o.ano, autoria: o.autoria, elenco: o.elenco, genero: [] },
     }));
     setAviso(o.imagem ? "Preenchido. A capa entra ao salvar." : "Preenchido, mas sem capa disponível.");
     if (!o.item) return;
@@ -42,6 +43,8 @@ export function BuscaObra({ tipo, mudar }: { tipo: TipoObra; mudar: Mudar }) {
       const extras = await api<Record<string, string | string[]>>("obras/detalhes", "POST", { item: o.item, tipo });
       const achados = Object.fromEntries(Object.entries(extras).filter(([, valor]) => valor.length > 0));
       // Se a pessoa já trocou de obra, estes detalhes são da anterior.
+      // Os atores do artigo são os principais; os de fora só entram se ele não trouxer nenhum.
+      if (o.elenco.length) delete achados.elenco;
       mudar((d) => (d.fonte === o.fonte ? { detalhes: { ...d.detalhes, ...achados } } : {}));
     } catch {
       setAviso("Preenchido em parte: confira os detalhes, que não vieram completos desta vez.");
