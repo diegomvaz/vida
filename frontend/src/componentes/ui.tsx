@@ -129,7 +129,7 @@ export function BotaoIcone({
   );
 }
 
-export type Tom = "bom" | "alerta" | "info" | "neutro";
+export type Tom = "bom" | "ruim" | "alerta" | "info" | "neutro";
 export const Selo = ({ tom = "neutro", children }: { tom?: Tom; children: ReactNode }) => (
   <span className={`selo ${tom}`}>{children}</span>
 );

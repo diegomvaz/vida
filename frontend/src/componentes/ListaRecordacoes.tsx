@@ -3,13 +3,19 @@ import { Link } from "react-router";
 
 import { dataAproximada, dinheiro } from "../formato";
 import { periodoDe } from "../modulos/recordacoes";
-import { iconeDoTipo, nomeTipo, OBRAS, valoresDe } from "../modulos/recordacoes-tipos";
+import { CLASSIFICACOES, iconeDoTipo, nomeTipo, OBRAS, valoresDe } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
 import { ehFoto, Miniatura } from "./Anexos";
 import { useNomes } from "./nomes";
-import { Avatares, DataBloco, Partes } from "./ui";
+import { Avatares, DataBloco, Partes, Selo } from "./ui";
 
 export const textoPuro = (markdown: string) => markdown.replace(/[*_#>`]/g, "").replace(/\s+/g, " ");
+
+/** Não aparece quando a recordação não foi classificada. */
+export function SeloClassificacao({ r }: { r: Recordacao }) {
+  const c = CLASSIFICACOES[r.classificacao];
+  return c ? <Selo tom={c.tom}>{c.nome}</Selo> : null;
+}
 
 export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recordacao[]; comAno?: boolean }) {
   const { nomes } = useNomes();
@@ -44,6 +50,7 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
               <Miniatura arquivo={r.arquivos.find(ehFoto)!} className="miniatura passa" />
             )}
             <span className="lado passa">
+              <SeloClassificacao r={r} />
               <Avatares pessoas={r.pessoas} />
             </span>
           </li>
@@ -65,6 +72,7 @@ export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] 
           <Link key={r.id} to={`/recordacoes/${r.id}`}>
             <span className={`capa${cartaz ? " cartaz" : ""}`}>
               <Icone aria-hidden="true" />
+              <SeloClassificacao r={r} />
               {fotos[0] && cartaz && <Miniatura arquivo={fotos[0]} className="fundo" />}
               {fotos[0] && <Miniatura arquivo={fotos[0]} />}
               {fotos.length > 1 && (

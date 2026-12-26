@@ -8,7 +8,7 @@ import { Anexos } from "../componentes/Anexos";
 import { Carregando, Folha } from "../componentes/base";
 import { FiltrosRecordacoes, useFiltrosRecordacoes } from "../componentes/FiltrosRecordacoes";
 import { FormRegistro } from "../componentes/FormRegistro";
-import { GaleriaRecordacoes, ListaRecordacoes } from "../componentes/ListaRecordacoes";
+import { GaleriaRecordacoes, ListaRecordacoes, SeloClassificacao } from "../componentes/ListaRecordacoes";
 import { useNomes } from "../componentes/nomes";
 import {
   Avatar,
@@ -228,6 +228,7 @@ export function PaginaRecordacao() {
               <Fatos
                 itens={[
                   ["Grupo", <Selo>{nomeTipo(r.tipo)}</Selo>],
+                  ["Classificação", r.classificacao && <SeloClassificacao r={r} />],
                   ...Object.entries(detalhesDoTipo(r.tipo))
                     .filter(([campo]) => valoresDe(r.detalhes[campo]).length > 0)
                     .map(

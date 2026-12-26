@@ -206,6 +206,7 @@ kbd { margin-left: auto; padding: 0.1rem 0.35rem; border: 1px solid var(--linha)
 .selo svg.lucide { width: 0.8rem; height: 0.8rem; }
 .selo.bom { color: var(--marca-forte); background: color-mix(in srgb, var(--marca) 13%, var(--papel)); }
 .selo.alerta { color: var(--alerta); background: color-mix(in srgb, var(--alerta) 14%, var(--papel)); }
+.selo.ruim { color: var(--perigo); background: color-mix(in srgb, var(--perigo) 13%, var(--papel)); }
 .selo.info { color: light-dark(#2c48b8, #9db2f7); background: color-mix(in srgb, var(--estudos) 13%, var(--papel)); }
 
 .vazio { display: grid; justify-items: center; gap: 0.35rem; padding: 2.25rem 1.25rem; text-align: center; color: var(--tinta-3); }
@@ -427,6 +428,7 @@ tr:last-child td { border-bottom: 0; }
 .album .cartaz img.fundo { object-fit: cover; filter: blur(18px) brightness(0.8); scale: 1.2; }
 .album a:hover .capa img:not(.fundo) { scale: 1.04; }
 .album .varias { position: absolute; right: 0.5rem; bottom: 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 560; color: #fff; background: rgb(0 0 0 / 0.55); }
+.album .capa .selo { position: absolute; z-index: 1; left: 0.5rem; top: 0.5rem; }
 .album .varias svg { width: 0.8rem; height: 0.8rem; }
 .album b { font-weight: 580; line-height: 1.3; overflow-wrap: anywhere; }
 .album a > span:last-child { display: grid; gap: 0.1rem; padding-inline: 0.15rem; }

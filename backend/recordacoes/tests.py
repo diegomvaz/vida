@@ -61,6 +61,14 @@ class RecordacoesTest(TestCase):
         ):
             self.criar(400, tipo=tipo, detalhes=detalhes)
 
+    def test_classificacao_opcional(self):
+        r = self.criar()
+        self.assertEqual(r["classificacao"], "")
+        rota = f"/api/recordacoes/{r['id']}"
+        for valor, status in (("bom", 200), ("medio", 200), ("ruim", 200), ("otimo", 400), ("", 200)):
+            self.assertEqual(self.client.patch(rota, {"classificacao": valor}).status_code, status, valor)
+        self.assertEqual(self.client.get(rota).data["classificacao"], "")
+
     def test_busca_encontra_pelas_tags(self):
         self.criar(titulo="Show", tipo="show", detalhes={"artistas": ["Gilberto Gil"]})
         grupos = self.client.post("/api/busca", {"q": "gilberto"}).data

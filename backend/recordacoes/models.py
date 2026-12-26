@@ -58,6 +58,11 @@ def ultimo_dia(data, precisao):
 
 
 class Recordacao(ModeloBase):
+    class Classificacao(models.TextChoices):
+        RUIM = "ruim", "Ruim"
+        MEDIO = "medio", "Médio"
+        BOM = "bom", "Bom"
+
     titulo = models.CharField(max_length=200)
     tipo = models.CharField(max_length=50, default="outro")
     # A data aproximada é guardada no primeiro dia do mês ou do ano.
@@ -74,6 +79,8 @@ class Recordacao(ModeloBase):
     resumo = models.TextField(blank=True)
     fonte = models.URLField(max_length=500, blank=True)
     detalhes = models.JSONField(default=dict, blank=True)
+    # Em branco quando a pessoa prefere não classificar.
+    classificacao = models.CharField(max_length=5, choices=Classificacao.choices, blank=True)
     parte_de = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="partes"
     )

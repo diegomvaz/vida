@@ -5,7 +5,7 @@ import { Campo } from "../componentes/base";
 import { DetalhesRecordacao } from "../componentes/DetalhesRecordacao";
 import { dataAproximada, isoEm, MESES } from "../formato";
 import type { Precisao, Recordacao } from "../tipos";
-import { buscaLugar, detalhesDoTipo, OBRAS, semLugar, TIPOS } from "./recordacoes-tipos";
+import { buscaLugar, CLASSIFICACOES, detalhesDoTipo, OBRAS, semLugar, TIPOS } from "./recordacoes-tipos";
 
 export const novaRecordacao = (parte_de: string | null = null) => ({
   titulo: "",
@@ -17,6 +17,7 @@ export const novaRecordacao = (parte_de: string | null = null) => ({
   locais: [],
   pessoas: [],
   relato: "",
+  classificacao: "",
   resumo: "",
   fonte: "",
   capa_url: "",
@@ -124,6 +125,29 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     ),
   },
   { nome: "locais", rotulo: "Onde", tipo: "refs", rota: "locais", criar: true, mostrar: (d) => !semLugar(d.tipo) || d.locais?.length > 0 },
+  {
+    nome: "classificacao",
+    rotulo: "Classificação",
+    tipo: "livre",
+    render: (d, mudar) => (
+      <fieldset>
+        <legend>Classificação (opcional)</legend>
+        <div className="linha">
+          {Object.entries({ "": { nome: "Nenhuma" }, ...CLASSIFICACOES }).map(([valor, c]) => (
+            <button
+              key={valor}
+              type="button"
+              className="opcao"
+              aria-pressed={(d.classificacao ?? "") === valor}
+              onClick={() => mudar({ classificacao: valor })}
+            >
+              {c.nome}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    ),
+  },
   { nome: "relato", rotulo: "Como foi (aceita Markdown)", tipo: "longo", linhas: 4 },
   {
     nome: "novos_arquivos",

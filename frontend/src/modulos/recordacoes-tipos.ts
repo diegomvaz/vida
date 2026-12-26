@@ -1,3 +1,4 @@
+import type { Tom } from "../componentes/ui";
 import type { Recordacao } from "../tipos";
 import {
   BookHeart,
@@ -107,6 +108,13 @@ export const nomeTipo = (tipo: string) => TIPOS[tipo]?.nome ?? tipo;
 export const nomeGrupo = (tipo: string) => TIPOS[tipo]?.grupo ?? tipo;
 export const iconeDoTipo = (tipo: string): LucideIcon => TIPOS[tipo]?.icone ?? BookHeart;
 export const detalhesDoTipo = (tipo: string) => TIPOS[tipo]?.detalhes ?? {};
+
+/** Da melhor para a pior; é sempre opcional. */
+export const CLASSIFICACOES: Record<string, { nome: string; tom: Tom }> = {
+  bom: { nome: "Bom", tom: "bom" },
+  medio: { nome: "Médio", tom: "alerta" },
+  ruim: { nome: "Ruim", tom: "ruim" },
+};
 
 /** Aceitam vários valores; os outros detalhes são um texto só. */
 const TAGS = ["artistas", "autoria", "elenco", "genero", "pedido", "ocasiao"];

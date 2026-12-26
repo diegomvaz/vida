@@ -215,6 +215,8 @@ export type Recordacao = {
   locais: string[];
   pessoas: string[];
   relato: string;
+  /** Vazia quando não foi classificada. */
+  classificacao: "" | "ruim" | "medio" | "bom";
   resumo: string;
   fonte: string;
   detalhes: Record<string, string | string[]>;

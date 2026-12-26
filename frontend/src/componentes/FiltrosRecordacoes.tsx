@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 
 import { mesmoNome } from "../formato";
 import {
+  CLASSIFICACOES,
   detalhesDoTipo,
   FAIXAS,
   iconeDoTipo,
@@ -28,6 +29,7 @@ type Filtro = {
   decrescente?: boolean;
 };
 
+const SEM_CLASSIFICACAO = "sem";
 const chaveDe = (texto: string) => texto.trim().toLocaleLowerCase("pt-BR");
 const faixaDe = (valor: string) => {
   const n = Number(valor);
@@ -42,10 +44,20 @@ export function useFiltrosRecordacoes(todas: Recordacao[]) {
   const nomeEm = (itens: { id: string; nome: string }[]) => (id: string) =>
     itens.find((i) => i.id === id)?.nome ?? "";
 
+  const algumaClassificada = todas.some((r) => r.classificacao);
+
   const filtros: Filtro[] = [
     { nome: "ano", rotulo: "Ano", valores: (r) => [r.inicio.slice(0, 4)], decrescente: true },
     { nome: "pessoa", rotulo: "Pessoa", valores: (r) => r.pessoas, texto: nomeEm(pessoas) },
     { nome: "local", rotulo: "Local", valores: (r) => r.locais, texto: nomeEm(locais) },
+    {
+      nome: "classificacao",
+      rotulo: "Classificação",
+      // Só vira filtro depois que alguma recordação for classificada.
+      valores: (r) => (algumaClassificada ? [r.classificacao || SEM_CLASSIFICACAO] : []),
+      texto: (valor) => CLASSIFICACOES[valor]?.nome ?? "Sem classificação",
+      ordem: [...Object.keys(CLASSIFICACOES), SEM_CLASSIFICACAO],
+    },
     ...Object.entries(detalhesDoTipo(tipo)).map(([campo, rotulo]): Filtro => {
       const comum = { nome: parametroDe(campo), rotulo };
       const valores = (r: Recordacao) => valoresDe(r.detalhes[campo]);
@@ -91,7 +103,7 @@ export function useFiltrosRecordacoes(todas: Recordacao[]) {
       (p) => {
         if (valor) p.set(nome, valor);
         else p.delete(nome);
-        // As características são de cada grupo; ano, pessoa e local valem para todos.
+        // As características são de cada grupo; os outros filtros valem para todos.
         if (nome === "tipo")
           for (const chave of [...p.keys()]) if (chave.startsWith(parametroDe(""))) p.delete(chave);
         return p;
