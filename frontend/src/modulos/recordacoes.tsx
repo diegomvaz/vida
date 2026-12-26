@@ -1,25 +1,11 @@
-import type { CampoDef, Dados } from "../componentes/FormRegistro";
+import { BuscaEndereco, completarLugar, dadosDoEndereco } from "../componentes/BuscaEndereco";
+import { BuscaObra, type TipoObra } from "../componentes/BuscaObra";
+import type { CampoDef, Dados, Referencia } from "../componentes/FormRegistro";
 import { Campo } from "../componentes/base";
-import { isoEm, MESES } from "../formato";
-import type { Precisao } from "../tipos";
-
-export const TIPOS: Record<string, string> = {
-  show: "Show",
-  exposicao: "Exposição",
-  evento: "Evento",
-  viagem: "Viagem",
-  passeio: "Passeio",
-  encontro: "Encontro",
-  outro: "Outro",
-};
-export const nomeTipo = (tipo: string) => TIPOS[tipo] ?? tipo;
-
-export const DETALHES: Record<string, Record<string, string>> = {
-  show: { artistas: "Artistas", turne: "Turnê", setor: "Setor", musicas: "Músicas marcantes" },
-  exposicao: { artistas: "Artistas", curadoria: "Curadoria", obras: "Obras marcantes" },
-  evento: { organizador: "Organizador", categoria: "Categoria" },
-  viagem: { motivo: "Motivo", transporte: "Transporte", hospedagem: "Hospedagem" },
-};
+import { DetalhesRecordacao } from "../componentes/DetalhesRecordacao";
+import { dataAproximada, isoEm, MESES } from "../formato";
+import type { Precisao, Recordacao } from "../tipos";
+import { buscaLugar, detalhesDoTipo, OBRAS, semLugar, TIPOS } from "./recordacoes-tipos";
 
 export const novaRecordacao = (parte_de: string | null = null) => ({
   titulo: "",
@@ -31,26 +17,78 @@ export const novaRecordacao = (parte_de: string | null = null) => ({
   locais: [],
   pessoas: [],
   relato: "",
+  resumo: "",
+  fonte: "",
+  capa_url: "",
   detalhes: {},
   parte_de,
   ocultar_no_painel: false,
 });
 
+/** “2019”, “3 de maio de 2025 até 17 de maio” ou, para onde se mora, “2019 até hoje”. */
+export function periodoDe(r: Recordacao) {
+  const inicio = dataAproximada(r.inicio, r.inicio_precisao);
+  if (r.fim) return `${inicio} até ${dataAproximada(r.fim, r.fim_precisao)}`;
+  return r.tipo === "moradia" ? `${inicio} até hoje` : inicio;
+}
+
 /** Mantém só os detalhes preenchidos que pertencem ao tipo escolhido. */
 export function prepararRecordacao(dados: Dados): Dados {
-  const permitidos = DETALHES[dados.tipo] ?? {};
+  const permitidos = detalhesDoTipo(dados.tipo);
   return {
     ...dados,
-    tipo: dados.tipo?.trim() || "outro",
+    // O resumo é da obra; ao trocar para outro tipo, ele não faz mais sentido.
+    ...(!OBRAS.includes(dados.tipo) && { resumo: "", fonte: "", capa_url: "" }),
     detalhes: Object.fromEntries(
-      Object.entries(dados.detalhes ?? {}).filter(([k, v]) => k in permitidos && v),
+      Object.entries(dados.detalhes ?? {})
+        .filter(([k, v]) => k in permitidos && (v as string | string[]).length > 0)
+        .map(([k, v]) => [k, k === "valor" ? Number(v).toFixed(2) : v]),
     ),
   };
 }
 
 export const camposRecordacao = (id?: string): CampoDef[] => [
-  { nome: "titulo", rotulo: "O que você viveu?", obrigatorio: true, foco: true },
-  { nome: "tipo", rotulo: "Tipo", maximo: 50, mapa: TIPOS },
+  {
+    nome: "tipo",
+    rotulo: "Grupo",
+    tipo: "livre",
+    render: (d, mudar) => (
+      <Campo rotulo="Grupo">
+        <select value={d.tipo} onChange={(e) => mudar({ tipo: e.target.value })}>
+          {!(d.tipo in TIPOS) && <option value={d.tipo}>{d.tipo}</option>}
+          {Object.entries(TIPOS).map(([valor, t]) => (
+            <option key={valor} value={valor}>
+              {t.nome}
+            </option>
+          ))}
+        </select>
+      </Campo>
+    ),
+  },
+  {
+    nome: "obra",
+    rotulo: "Buscar",
+    tipo: "livre",
+    chaves: ["fonte", "capa_url"],
+    mostrar: (d) => OBRAS.includes(d.tipo),
+    render: (d, mudar) => <BuscaObra tipo={d.tipo as TipoObra} mudar={mudar} />,
+  },
+  {
+    nome: "titulo",
+    rotulo: "Título",
+    tipo: "livre",
+    render: (d, mudar) => (
+      <Campo rotulo={TIPOS[d.tipo]?.pergunta ?? "O que você viveu?"}>
+        <input
+          required
+          maxLength={200}
+          data-foco
+          value={d.titulo}
+          onChange={(e) => mudar({ titulo: e.target.value })}
+        />
+      </Campo>
+    ),
+  },
   {
     nome: "inicio",
     rotulo: "Quando",
@@ -59,25 +97,49 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     render: (d, mudar) => <DataAproximada rotulo="Quando" nome="inicio" dados={d} mudar={mudar} />,
   },
   { nome: "pessoas", rotulo: "Com quem", tipo: "refs", rota: "pessoas", criar: true },
-  { nome: "locais", rotulo: "Onde", tipo: "refs", rota: "locais", criar: true },
+  {
+    nome: "lugar",
+    rotulo: "Buscar lugar",
+    tipo: "livre",
+    chaves: [],
+    mostrar: (d) => buscaLugar(d.tipo),
+    render: (_, mudar) => (
+      <BuscaEndereco
+        rotulo="Buscar o lugar no mapa (opcional)"
+        confirmacao={(e) => `“${e.nome || e.endereco || e.cidade}” entrou em Onde.`}
+        aoEscolher={(e) => {
+          const novo = e.nome || e.endereco || e.cidade;
+          const juntar = (extras: Dados | null) =>
+            mudar((d) => ({
+              // O lugar encontrado vira um Local completo quando a recordação for salva.
+              locais: [
+                ...d.locais.filter((l: Referencia) => typeof l !== "object" || l.novo !== novo),
+                { novo, dados: { ...dadosDoEndereco(e), categoria: e.categoria, ...extras } },
+              ],
+            }));
+          juntar(null);
+          mudar((d) => (d.tipo === "restaurante" && !d.titulo ? { titulo: novo } : {}));
+          completarLugar(e).then((extras) => extras && juntar(extras));
+        }}
+      />
+    ),
+  },
+  { nome: "locais", rotulo: "Onde", tipo: "refs", rota: "locais", criar: true, mostrar: (d) => !semLugar(d.tipo) || d.locais?.length > 0 },
   { nome: "relato", rotulo: "Como foi (aceita Markdown)", tipo: "longo", linhas: 4 },
+  {
+    nome: "novos_arquivos",
+    rotulo: "Fotos e documentos",
+    tipo: "arquivos",
+    dono: "recordacao",
+    papel: "arquivo",
+    legenda: (d) => TIPOS[d.tipo]?.anexos ?? "Fotos e documentos",
+  },
   {
     nome: "detalhes",
     rotulo: "Detalhes",
     tipo: "livre",
-    mostrar: (d) => d.tipo in DETALHES,
-    render: (d, mudar) => (
-      <div className="dupla">
-        {Object.entries(DETALHES[d.tipo]).map(([campo, rotulo]) => (
-          <Campo key={campo} rotulo={rotulo}>
-            <input
-              value={d.detalhes?.[campo] ?? ""}
-              onChange={(e) => mudar({ detalhes: { ...d.detalhes, [campo]: e.target.value } })}
-            />
-          </Campo>
-        ))}
-      </div>
-    ),
+    mostrar: (d) => Object.keys(detalhesDoTipo(d.tipo)).length > 0,
+    render: (d, mudar) => <DetalhesRecordacao dados={d} mudar={mudar} />,
   },
   {
     nome: "fim",
@@ -85,8 +147,20 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     tipo: "livre",
     chaves: ["fim", "fim_precisao"],
     render: (d, mudar) => (
-      <DataAproximada rotulo="Até quando (opcional)" nome="fim" dados={d} mudar={mudar} opcional />
+      <DataAproximada
+        rotulo={d.tipo === "moradia" ? "Até quando (em branco, ainda moro)" : "Até quando (opcional)"}
+        nome="fim"
+        dados={d}
+        mudar={mudar}
+        opcional
+      />
     ),
+  },
+  {
+    nome: "resumo",
+    rotulo: "Sobre a obra (da Wikipédia)",
+    tipo: "longo",
+    mostrar: (d) => OBRAS.includes(d.tipo) && !!d.resumo,
   },
   { nome: "parte_de", rotulo: "Faz parte de", tipo: "ref", rota: "recordacoes", exceto: id },
   { nome: "ocultar_no_painel", rotulo: "Não mostrar na tela Hoje", tipo: "caixa" },

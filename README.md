@@ -30,8 +30,9 @@ Cada módulo registra na busca o que pode ser encontrado (`apps.py`), sem que o 
 
 Exames, consultas, recordações e tarefas aceitam fotos e PDFs, de até 25 MB, que só abrem com login.
 
-A busca de endereços usa o [Photon](https://photon.komoot.io) e o [ViaCEP](https://viacep.com.br). O
-pedido parte do servidor e leva só o texto digitado no campo de busca.
+As buscas públicas partem do servidor e levam só o texto digitado nelas: endereços vêm do
+[Photon](https://photon.komoot.io) e do [ViaCEP](https://viacep.com.br); telefone, site e horário dos lugares,
+do OpenStreetMap; filmes, séries e livros, da Wikipédia e do Wikidata, com o link da fonte.
 
 O mapa usa imagens do OpenStreetMap. Ele recebe a região vista e o domínio do app, mas não os
 nomes dos locais nem outros dados.

@@ -54,6 +54,12 @@ export type Local = {
   bairro: string;
   cidade: string;
   pais: string;
+  telefone: string;
+  site: string;
+  cardapio: string;
+  instagram: string;
+  horario: string;
+  cozinha: string;
   latitude: string | null;
   longitude: string | null;
   observacoes: string;
@@ -206,7 +212,9 @@ export type Recordacao = {
   locais: string[];
   pessoas: string[];
   relato: string;
-  detalhes: Record<string, string>;
+  resumo: string;
+  fonte: string;
+  detalhes: Record<string, string | string[]>;
   arquivos: Arquivo[];
   parte_de: string | null;
   parte_de_titulo: string | null;

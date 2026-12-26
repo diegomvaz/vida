@@ -71,6 +71,7 @@ class PainelTest(TestCase):
         Tarefa.objects.create(titulo="Esquecida", proximo_prazo=dia)
         viagem = {"titulo": "Viagem", "inicio": date(2027, 1, 10), "fim": date(2027, 1, 12)}
         Recordacao.objects.create(**viagem)
+        Recordacao.objects.create(**{**viagem, "titulo": "Apartamento", "tipo": "moradia"})
         Recordacao.objects.create(titulo="Mês vago", inicio=date(2027, 1, 1), inicio_precisao="mes", fim=dia)
         Recordacao.objects.create(titulo="Há 7 anos", inicio=date(2020, 1, 12))
 

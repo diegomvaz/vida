@@ -89,6 +89,26 @@ class EnderecosTest(TestCase):
         self.cep = {"erro": "true"}
         self.assertEqual(self.buscar("99999999"), [])
 
+    def test_dados_publicos_do_lugar(self):
+        self.brasil = [{**MASP, "properties": {**MASP["properties"], "osm_type": "N", "osm_id": 5}}, RUA]
+        achados = self.buscar("masp")
+        self.assertEqual([r["osm"] for r in achados], ["N5", ""])
+        marcas = {
+            "phone": "+55 11 1", "website": "exemplo.com.br", "contact:instagram": "@casa",
+            "website:menu": "javascript:alert(1)", "cuisine": "pizza;steak_house;x_y",
+            "opening_hours": "Mo-Fr 12:00-15:00; Su,PH off", "internet_access:password": "segredo",
+        }
+        enderecos.dados_publicos.cache_clear()
+        with patch("nucleo.enderecos._pedir", return_value=[{"extratags": marcas}]):
+            r = self.client.post("/api/enderecos/lugar", {"osm": "N5"}).data
+        self.assertEqual(r, {
+            "telefone": "+55 11 1", "site": "https://exemplo.com.br", "cardapio": "",
+            "instagram": "https://www.instagram.com/casa", "cozinha": "pizza, carnes, x y",
+            "horario": "seg-sex 12:00-15:00; dom, feriados fechado",
+        })
+        self.assertEqual(self.client.post("/api/locais", {"nome": "Casa", **r}).status_code, 201)
+        self.assertEqual(self.client.post("/api/enderecos/lugar", {"osm": "N5&x=1"}).status_code, 400)
+
     def test_leva_so_o_texto_e_repete_do_cache(self):
         self.buscar("masp")
         self.buscar("  masp ")

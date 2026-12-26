@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { BookHeart, Map, MapPin, Pencil, Plus } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { BookHeart, Map as IconeMapa, MapPin, Pencil, Plus } from "lucide-react";
+import { lazy, type ReactNode, Suspense, useState } from "react";
 import Markdown from "react-markdown";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
 import { Anexos } from "../componentes/Anexos";
 import { Carregando, Folha } from "../componentes/base";
+import { FiltrosRecordacoes, useFiltrosRecordacoes } from "../componentes/FiltrosRecordacoes";
 import { FormRegistro } from "../componentes/FormRegistro";
-import { iconeDoTipo, ListaRecordacoes } from "../componentes/ListaRecordacoes";
+import { GaleriaRecordacoes, ListaRecordacoes } from "../componentes/ListaRecordacoes";
 import { useNomes } from "../componentes/nomes";
 import {
   Avatar,
@@ -15,47 +16,61 @@ import {
   Cabecalho,
   Fatos,
   Painel,
+  Segmentado,
   Selo,
   Vazio,
 } from "../componentes/ui";
-import { dataAproximada, plural } from "../formato";
+import { dinheiro, plural } from "../formato";
 import {
   camposRecordacao,
-  DETALHES,
-  nomeTipo,
   novaRecordacao,
+  periodoDe,
   prepararRecordacao,
 } from "../modulos/recordacoes";
+import {
+  detalhesDoTipo,
+  iconeDoTipo,
+  nomeTipo,
+  rotaFiltrada,
+  TIPOS,
+  valoresDe,
+} from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
 
 const Mapa = lazy(() => import("../componentes/Mapa"));
 
+const VISTAS = { galeria: "Galeria", lista: "Lista" };
+type Vista = keyof typeof VISTAS;
+const CHAVE_VISTA = "vida.recordacoes";
+function lerVista(): Vista {
+  try {
+    return localStorage.getItem(CHAVE_VISTA) === "lista" ? "lista" : "galeria";
+  } catch {
+    return "galeria";
+  }
+}
+function guardarVista(vista: Vista) {
+  try {
+    localStorage.setItem(CHAVE_VISTA, vista);
+  } catch {
+    // Sem armazenamento, a escolha vale até recarregar.
+  }
+}
+
 export function Recordacoes() {
-  const [params, setParams] = useSearchParams();
   const [criando, setCriando] = useState(false);
-  const { pessoas, locais } = useNomes();
+  const [vista, setVista] = useState(lerVista);
+  const mudarVista = (nova: Vista) => {
+    guardarVista(nova);
+    setVista(nova);
+  };
   const consulta = useQuery<Recordacao[]>({ queryKey: ["recordacoes"] });
+  const todas = consulta.data ?? [];
+  const filtro = useFiltrosRecordacoes(todas);
   if (!consulta.data) return <Carregando consulta={consulta} />;
 
-  const todas = consulta.data;
+  const { visiveis } = filtro;
   const ano = (r: Recordacao) => r.inicio.slice(0, 4);
-  const filtro = (nome: string) => params.get(nome) ?? "";
-  const visiveis = todas.filter(
-    (r) =>
-      (!filtro("tipo") || r.tipo === filtro("tipo")) &&
-      (!filtro("ano") || ano(r) === filtro("ano")) &&
-      (!filtro("pessoa") || r.pessoas.includes(filtro("pessoa"))) &&
-      (!filtro("local") || r.locais.includes(filtro("local"))),
-  );
-  const usados = (ids: string[], itens: { id: string; nome: string }[]) =>
-    itens.filter((i) => ids.includes(i.id)).map((i) => [i.id, i.nome]);
-  const filtros: [string, string, string[][]][] = [
-    ["tipo", "Tipo", [...new Set(todas.map((r) => r.tipo))].map((t) => [t, nomeTipo(t)])],
-    ["ano", "Ano", [...new Set(todas.map(ano))].map((a) => [a, a])],
-    ["pessoa", "Pessoa", usados(todas.flatMap((r) => r.pessoas), pessoas)],
-    ["local", "Local", usados(todas.flatMap((r) => r.locais), locais)],
-  ];
-  const filtrando = filtros.some(([nome]) => filtro(nome));
 
   return (
     <>
@@ -64,7 +79,7 @@ export function Recordacoes() {
         sub={todas.length > 0 && plural(todas.length, "momento guardado", "momentos guardados")}
       >
         <Link to="/mapa" className="botao">
-          <Map aria-hidden="true" />
+          <IconeMapa aria-hidden="true" />
           Mapa
         </Link>
         <button className="principal" onClick={() => setCriando(true)}>
@@ -77,39 +92,9 @@ export function Recordacoes() {
           <p>Shows, viagens, encontros. Vale também o que é antigo, mesmo sem lembrar o dia.</p>
         </Vazio>
       ) : (
-        <div className="ferramentas">
-          {filtros
-            .filter(([, , opcoes]) => opcoes.length > 0)
-            .map(([nome, rotulo, opcoes]) => (
-              <select
-                key={nome}
-                aria-label={rotulo}
-                value={filtro(nome)}
-                onChange={(e) =>
-                  setParams(
-                    (p) => {
-                      if (e.target.value) p.set(nome, e.target.value);
-                      else p.delete(nome);
-                      return p;
-                    },
-                    { replace: true },
-                  )
-                }
-              >
-                <option value="">{rotulo}</option>
-                {opcoes.map(([valor, texto]) => (
-                  <option key={valor} value={valor}>
-                    {texto}
-                  </option>
-                ))}
-              </select>
-            ))}
-          {filtrando && (
-            <button className="discreto" onClick={() => setParams({}, { replace: true })}>
-              Limpar filtros
-            </button>
-          )}
-        </div>
+        <FiltrosRecordacoes todas={todas} filtro={filtro}>
+          <Segmentado rotulo="Mostrar como" opcoes={VISTAS} valor={vista} aoMudar={mudarVista} />
+        </FiltrosRecordacoes>
       )}
       {todas.length > 0 && visiveis.length === 0 && (
         <Vazio icone={BookHeart} titulo="Nada com esses filtros" />
@@ -117,9 +102,13 @@ export function Recordacoes() {
       {[...new Set(visiveis.map(ano))].map((a) => (
         <section key={a} className="ano">
           <h2>{a}</h2>
-          <Painel>
-            <ListaRecordacoes recordacoes={visiveis.filter((r) => ano(r) === a)} />
-          </Painel>
+          {vista === "galeria" ? (
+            <GaleriaRecordacoes recordacoes={visiveis.filter((r) => ano(r) === a)} />
+          ) : (
+            <Painel>
+              <ListaRecordacoes recordacoes={visiveis.filter((r) => ano(r) === a)} />
+            </Painel>
+          )}
         </section>
       ))}
       {criando && (
@@ -127,13 +116,29 @@ export function Recordacoes() {
           <FormRegistro
             rota="recordacoes"
             campos={camposRecordacao()}
-            inicial={novaRecordacao()}
+            // Dentro de um grupo, a nova recordação já nasce nele.
+            inicial={{ ...novaRecordacao(), ...(filtro.tipo && { tipo: filtro.tipo }) }}
             preparar={prepararRecordacao}
             aoSalvar={() => setCriando(false)}
           />
         </Folha>
       )}
     </>
+  );
+}
+
+/** Cada valor leva às outras recordações do grupo que também o têm. */
+function Detalhe({ r, campo }: { r: Recordacao; campo: string }) {
+  const valores = valoresDe(r.detalhes[campo]);
+  if (campo === "valor") return <>{dinheiro(valores[0])}</>;
+  return (
+    <span className="linha">
+      {valores.map((valor) => (
+        <Link key={valor} to={rotaFiltrada(r.tipo, campo, valor)} className="botao ficha">
+          {valor}
+        </Link>
+      ))}
+    </span>
   );
 }
 
@@ -147,12 +152,6 @@ export function PaginaRecordacao() {
   if (!consulta.data) return <Carregando consulta={consulta} />;
   const r = consulta.data;
   const fechar = () => setFolha(null);
-  const quando = [
-    dataAproximada(r.inicio, r.inicio_precisao),
-    r.fim && dataAproximada(r.fim, r.fim_precisao),
-  ]
-    .filter(Boolean)
-    .join(" até ");
   const comQuem = pessoas.filter((p) => r.pessoas.includes(p.id));
   const onde = locais.filter((l) => r.locais.includes(l.id));
 
@@ -160,7 +159,7 @@ export function PaginaRecordacao() {
     <>
       <Cabecalho
         titulo={r.titulo}
-        sub={quando}
+        sub={periodoDe(r)}
         voltar={
           r.parte_de
             ? [`/recordacoes/${r.parte_de}`, r.parte_de_titulo ?? "Voltar"]
@@ -179,8 +178,8 @@ export function PaginaRecordacao() {
             dono={{ tipo: "recordacao", id: r.id }}
             arquivos={r.arquivos}
             papel="arquivo"
-            titulo="Fotos e ingressos"
-            vazio="Guarde as fotos, o ingresso ou o mapa da viagem."
+            titulo={TIPOS[r.tipo]?.anexos ?? "Fotos e documentos"}
+            vazio="Guarde fotos, ingressos ou qualquer documento desta lembrança."
             galeria
           />
           <Painel titulo="Como foi">
@@ -188,6 +187,22 @@ export function PaginaRecordacao() {
               {r.relato ? <Markdown>{r.relato}</Markdown> : <p>Sem relato ainda.</p>}
             </div>
           </Painel>
+          {r.resumo && (
+            <Painel titulo="Sobre a obra">
+              <div className="recheio">
+                <p className="apoio">{r.resumo}</p>
+                {r.fonte && (
+                  <small>
+                    Texto da{" "}
+                    <a href={r.fonte} target="_blank" rel="noreferrer">
+                      Wikipédia
+                    </a>
+                    , licença CC BY-SA.
+                  </small>
+                )}
+              </div>
+            </Painel>
+          )}
           <Painel
             titulo="O que fez parte"
             total={partes.length}
@@ -212,9 +227,11 @@ export function PaginaRecordacao() {
             <div className="recheio">
               <Fatos
                 itens={[
-                  ["Tipo", <Selo>{nomeTipo(r.tipo)}</Selo>],
-                  ...Object.entries(DETALHES[r.tipo] ?? {}).map(
-                    ([campo, rotulo]) => [rotulo, r.detalhes[campo]] as [string, string],
+                  ["Grupo", <Selo>{nomeTipo(r.tipo)}</Selo>],
+                  ...Object.entries(detalhesDoTipo(r.tipo))
+                    .filter(([campo]) => valoresDe(r.detalhes[campo]).length > 0)
+                    .map(
+                    ([campo, rotulo]): [string, ReactNode] => [rotulo, <Detalhe r={r} campo={campo} />],
                   ),
                 ]}
               />

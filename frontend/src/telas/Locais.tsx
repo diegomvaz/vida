@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { Carregando, Folha } from "../componentes/base";
 import { FormRegistro } from "../componentes/FormRegistro";
-import { Azulejo, Cabecalho, Fatos, Painel, Partes, Segmentado, Selo, Vazio } from "../componentes/ui";
+import { Azulejo, Cabecalho, type Fato, Fatos, Painel, Partes, Segmentado, Selo, Vazio } from "../componentes/ui";
 import { useVividoCom, VividoCom } from "../componentes/VividoCom";
 import { dataAproximada, plural, semAcento } from "../formato";
 import { camposLocal, novoLocal } from "../modulos/cadastros";
@@ -242,6 +242,23 @@ export function PaginaLocal() {
                   ["Endereço", l.endereco],
                   ["Bairro", l.bairro],
                   ["Cidade", l.cidade],
+                  ["Cozinha", l.cozinha],
+                  ["Horário", l.horario],
+                  ["Telefone", l.telefone && <a href={`tel:${l.telefone.split(",")[0].replace(/[^\d+]/g, "")}`}>{l.telefone}</a>],
+                  ...(
+                    [
+                      ["Site", l.site],
+                      ["Cardápio", l.cardapio],
+                      ["Instagram", l.instagram],
+                    ] as const
+                  ).map(([nome, url]): Fato => [
+                    nome,
+                    url && (
+                      <a href={url} target="_blank" rel="noreferrer">
+                        {url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+                      </a>
+                    ),
+                  ]),
                   ["No mapa", !l.latitude && "Edite e busque o endereço para marcar o ponto"],
                 ]}
               />

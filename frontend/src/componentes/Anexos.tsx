@@ -281,11 +281,17 @@ export function CampoPedido(props: { arquivo: File | null; aoMudar: (arquivo: Fi
 }
 
 /** Arquivos escolhidos antes de o registro existir; vão junto quando ele é salvo. */
-export function CampoArquivos(props: { arquivos: File[]; aoMudar: (arquivos: File[]) => void }) {
+export function CampoArquivos(props: {
+  arquivos: File[];
+  aoMudar: (arquivos: File[]) => void;
+  legenda?: string;
+  /** Quantos o registro já tem; esses aparecem na página dele. */
+  guardados?: number;
+}) {
   const { arquivos } = props;
   return (
     <fieldset>
-      <legend>Fotos e documentos</legend>
+      <legend>{props.legenda ?? "Fotos e documentos"}</legend>
       <div className="linha">
         <EscolherArquivo
           varios
@@ -305,6 +311,9 @@ export function CampoArquivos(props: { arquivos: File[]; aoMudar: (arquivos: Fil
           </button>
         ))}
       </div>
+      {!!props.guardados && (
+        <small>{contarArquivos(props.guardados)} já na página, onde dá para ver e excluir.</small>
+      )}
     </fieldset>
   );
 }

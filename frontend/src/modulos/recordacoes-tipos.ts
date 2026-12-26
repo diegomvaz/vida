@@ -1,0 +1,144 @@
+import type { Recordacao } from "../tipos";
+import {
+  BookHeart,
+  BookOpen,
+  CalendarHeart,
+  Clapperboard,
+  Footprints,
+  Frame,
+  House,
+  type LucideIcon,
+  Music,
+  Plane,
+  ShoppingBag,
+  Tv,
+  Users,
+  Utensils,
+} from "lucide-react";
+
+type Tipo = {
+  nome: string;
+  /** Nome do grupo no filtro. */
+  grupo: string;
+  icone: LucideIcon;
+  /** Pergunta do título no formulário. */
+  pergunta?: string;
+  anexos?: string;
+  /** Características próprias, com seus nomes. Todas servem de filtro. */
+  detalhes?: Record<string, string>;
+};
+
+export const TIPOS: Record<string, Tipo> = {
+  evento: {
+    nome: "Evento",
+    grupo: "Eventos",
+    icone: CalendarHeart,
+  },
+  show: {
+    nome: "Show",
+    grupo: "Shows",
+    icone: Music,
+    detalhes: { artistas: "Artistas" },
+  },
+  viagem: {
+    nome: "Viagem",
+    grupo: "Viagens",
+    icone: Plane,
+  },
+  passeio: { nome: "Passeio", grupo: "Passeios", icone: Footprints },
+  encontro: { nome: "Encontro", grupo: "Encontros", icone: Users },
+  exposicao: {
+    nome: "Exposição",
+    grupo: "Exposições",
+    icone: Frame,
+    detalhes: { artistas: "Artistas" },
+  },
+  restaurante: {
+    nome: "Restaurante",
+    grupo: "Restaurantes",
+    icone: Utensils,
+    pergunta: "Título (ex.: o nome do restaurante)",
+    detalhes: { pedido: "O que pedi", ocasiao: "Ocasião" },
+  },
+  filme: {
+    nome: "Filme",
+    grupo: "Filmes",
+    icone: Clapperboard,
+    pergunta: "Filme",
+    detalhes: { autoria: "Direção", ano: "Ano de lançamento", genero: "Gênero" },
+  },
+  serie: {
+    nome: "Série",
+    grupo: "Séries",
+    icone: Tv,
+    pergunta: "Série",
+    detalhes: {
+      ano: "Ano de lançamento",
+      genero: "Gênero",
+      temporada: "Temporada",
+    },
+  },
+  livro: {
+    nome: "Livro",
+    grupo: "Livros",
+    icone: BookOpen,
+    pergunta: "Livro",
+    detalhes: { autoria: "Autoria", ano: "Ano de lançamento", genero: "Gênero" },
+  },
+  compra: {
+    nome: "Compra",
+    grupo: "Compras",
+    icone: ShoppingBag,
+    pergunta: "O que você comprou?",
+    anexos: "Fotos, nota fiscal e garantia",
+    detalhes: { valor: "Valor", loja: "Loja", marca: "Marca ou modelo" },
+  },
+  moradia: {
+    nome: "Onde morei",
+    grupo: "Onde morei",
+    icone: House,
+    pergunta: "Título (ex.: Apartamento da Vila Mariana)",
+  },
+  outro: { nome: "Outro", grupo: "Outros", icone: BookHeart },
+};
+
+/** Tipos criados à mão em versões anteriores continuam aparecendo pelo próprio nome. */
+export const nomeTipo = (tipo: string) => TIPOS[tipo]?.nome ?? tipo;
+export const nomeGrupo = (tipo: string) => TIPOS[tipo]?.grupo ?? tipo;
+export const iconeDoTipo = (tipo: string): LucideIcon => TIPOS[tipo]?.icone ?? BookHeart;
+export const detalhesDoTipo = (tipo: string) => TIPOS[tipo]?.detalhes ?? {};
+
+/** Aceitam vários valores; os outros detalhes são um texto só. */
+const TAGS = ["artistas", "autoria", "genero", "pedido", "ocasiao"];
+export const ehTag = (campo: string) => TAGS.includes(campo);
+export const valoresDe = (detalhe?: string | string[]) =>
+  Array.isArray(detalhe) ? detalhe : detalhe ? [detalhe] : [];
+
+/** O que já foi usado neste campo, em qualquer tipo, sem repetir por causa de maiúsculas. */
+export function valoresUsados(recordacoes: Recordacao[], campo: string) {
+  const usados = new Map<string, string>();
+  for (const valor of recordacoes.flatMap((r) => valoresDe(r.detalhes[campo]))) {
+    const chave = valor.toLocaleLowerCase("pt-BR");
+    if (!usados.has(chave)) usados.set(chave, valor);
+  }
+  return [...usados.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+/** Valor das compras, em faixas: quase nenhuma tem exatamente o mesmo preço. */
+export const FAIXAS: Record<string, { nome: string; ate: number }> = {
+  "ate-100": { nome: "Até R$ 100", ate: 100 },
+  "ate-500": { nome: "De R$ 100 a R$ 500", ate: 500 },
+  "ate-1000": { nome: "De R$ 500 a R$ 1.000", ate: 1000 },
+  mais: { nome: "Mais de R$ 1.000", ate: Infinity },
+};
+
+/** Nome do filtro de um detalhe no endereço; não se confunde com o ano ou o local da recordação. */
+export const parametroDe = (campo: string) => `d.${campo}`;
+export const rotaFiltrada = (tipo: string, campo: string, valor: string) =>
+  `/recordacoes?${new URLSearchParams({ tipo, [parametroDe(campo)]: valor })}`;
+
+export const OBRAS = ["filme", "serie", "livro"];
+/** Nestes, o lugar não é o assunto. */
+export const semLugar = (tipo: string) => tipo === "livro" || tipo === "compra";
+/** Filmes e séries usam os locais já cadastrados (casa, cinema), sem procurar no mapa. */
+export const buscaLugar = (tipo: string) => !semLugar(tipo) && !OBRAS.includes(tipo);

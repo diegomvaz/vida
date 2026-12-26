@@ -1,6 +1,11 @@
 from django.apps import AppConfig
 
 
+def textos_dos_detalhes(recordacao):
+    for valor in recordacao.detalhes.values():
+        yield from valor if isinstance(valor, list) else [valor]
+
+
 class RecordacoesConfig(AppConfig):
     name = "recordacoes"
 
@@ -21,6 +26,6 @@ class RecordacoesConfig(AppConfig):
             Recordacao,
             "Recordações",
             rota=lambda r: f"/recordacoes/{r.pk}",
-            textos=lambda r: [r.tipo, r.relato, *r.detalhes.values()],
+            textos=lambda r: [r.tipo, r.relato, r.resumo, *textos_dos_detalhes(r)],
             detalhe=lambda r: str(r.inicio.year),
         )

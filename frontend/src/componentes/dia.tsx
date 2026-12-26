@@ -16,7 +16,8 @@ import {
 import type { DadosHoje, Evento, Recordacao } from "../tipos";
 import { modulosDoDia, Pontos } from "./ListaEventos";
 import { ehFoto, Miniatura } from "./Anexos";
-import { iconeDoTipo, textoPuro } from "./ListaRecordacoes";
+import { iconeDoTipo } from "../modulos/recordacoes-tipos";
+import { textoPuro } from "./ListaRecordacoes";
 import { useNomes } from "./nomes";
 import { Avatar, Avatares, Painel } from "./ui";
 

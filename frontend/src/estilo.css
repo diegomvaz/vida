@@ -393,6 +393,31 @@ tr:last-child td { border-bottom: 0; }
 .sugestoes li[aria-selected="true"], .sugestoes li:hover { background: var(--relevo); }
 .sugestoes > p { padding: 0.6rem; font-size: 0.875rem; color: var(--tinta-3); }
 
+.sugestoes li > img { flex: none; width: 2.4rem; height: 3.4rem; object-fit: cover; border-radius: 5px; background: var(--relevo); }
+
+/* ---------- Filtros e galeria ---------- */
+.filtros { gap: 0.75rem; }
+.grupo-escolhido { position: relative; }
+.grupo-escolhido svg { position: absolute; left: 0.7rem; top: 50%; translate: 0 -50%; width: 1.05rem; height: 1.05rem; color: var(--recordacoes); pointer-events: none; }
+.grupo-escolhido svg + select { padding-left: 2.2rem; }
+.filtros [aria-expanded="true"] { background: var(--relevo); }
+.painel-filtros:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.9rem; }
+.painel-filtros[hidden] { display: none; }
+.painel-filtros > small { grid-column: 1 / -1; }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 1rem; }
+.album a { display: grid; gap: 0.6rem; align-content: start; color: inherit; text-decoration: none; border-radius: 14px; }
+.album .capa { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; overflow: hidden; color: var(--recordacoes); background: color-mix(in srgb, var(--recordacoes) 11%, var(--papel)); border: 1px solid var(--linha); }
+.album .capa > svg { width: 2.4rem; height: 2.4rem; stroke-width: 1.25; opacity: 0.75; }
+.album .capa img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale 0.25s; }
+/* Capas de filme e livro são altas: mostra a capa inteira sobre ela mesma desfocada. */
+.album .cartaz img { object-fit: contain; }
+.album .cartaz img.fundo { object-fit: cover; filter: blur(18px) brightness(0.8); scale: 1.2; }
+.album a:hover .capa img:not(.fundo) { scale: 1.04; }
+.album .varias { position: absolute; right: 0.5rem; bottom: 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 560; color: #fff; background: rgb(0 0 0 / 0.55); }
+.album .varias svg { width: 0.8rem; height: 0.8rem; }
+.album b { font-weight: 580; line-height: 1.3; overflow-wrap: anywhere; }
+.album a > span:last-child { display: grid; gap: 0.1rem; padding-inline: 0.15rem; }
+
 /* ---------- Recordações e mapa ---------- */
 .ano { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .ano > h2 { position: sticky; top: 1.25rem; padding-top: 0.7rem; font-size: 1.375rem; font-weight: 620; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
@@ -487,6 +512,7 @@ form { display: grid; gap: 1rem; }
   .mestre { grid-template-columns: minmax(0, 1fr); }
   .mestre-lista { display: none; }
   .mestre-escolha { display: block; }
+  .album { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 0.75rem; }
   .campos > .larga { grid-column: 1 / -1; }
   .itens > li, .recheio, .rapida { padding-inline: 0.85rem; }
   .ano { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
@@ -507,6 +533,9 @@ form { display: grid; gap: 1rem; }
   .numeros > div:nth-child(odd) { border-left: 0; }
   .numeros > div:nth-child(n + 3) { border-top: 1px solid var(--linha); }
   .ferramentas select { flex: 1 1 8rem; max-width: none; }
+  .grupo-escolhido { flex: 1 1 11rem; }
+  .grupo-escolhido select { width: 100%; }
+  .painel-filtros:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tipos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tipos button { min-height: 3.6rem; }
   .aninhados { margin-inline: 0.85rem; }

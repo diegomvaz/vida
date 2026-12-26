@@ -1,30 +1,13 @@
-import {
-  BookHeart,
-  CalendarHeart,
-  Footprints,
-  Frame,
-  type LucideIcon,
-  Music,
-  Plane,
-  Users,
-} from "lucide-react";
+import { Images } from "lucide-react";
 import { Link } from "react-router";
 
-import { nomeTipo } from "../modulos/recordacoes";
+import { dataAproximada, dinheiro } from "../formato";
+import { periodoDe } from "../modulos/recordacoes";
+import { iconeDoTipo, nomeTipo, OBRAS, valoresDe } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
 import { ehFoto, Miniatura } from "./Anexos";
 import { useNomes } from "./nomes";
 import { Avatares, DataBloco, Partes } from "./ui";
-
-const ICONES_TIPO: Record<string, LucideIcon> = {
-  show: Music,
-  exposicao: Frame,
-  evento: CalendarHeart,
-  viagem: Plane,
-  passeio: Footprints,
-  encontro: Users,
-};
-export const iconeDoTipo = (tipo: string) => ICONES_TIPO[tipo] ?? BookHeart;
 
 export const textoPuro = (markdown: string) => markdown.replace(/[*_#>`]/g, "").replace(/\s+/g, " ");
 
@@ -50,6 +33,9 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
                     {nomeTipo(r.tipo)}
                   </span>,
                   comAno && r.inicio_precisao !== "ano" && r.inicio.slice(0, 4),
+                  r.tipo === "moradia" && periodoDe(r),
+                  valoresDe(r.detalhes.autoria).join(", "),
+                  typeof r.detalhes.valor === "string" && dinheiro(r.detalhes.valor),
                   nomes(r.locais).join(", "),
                 ]}
               />
@@ -64,5 +50,39 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
         );
       })}
     </ul>
+  );
+}
+
+/** As mesmas recordações, com as fotos em primeiro plano. */
+export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] }) {
+  return (
+    <div className="album">
+      {recordacoes.map((r) => {
+        const Icone = iconeDoTipo(r.tipo);
+        const fotos = r.arquivos.filter(ehFoto);
+        const cartaz = OBRAS.includes(r.tipo);
+        return (
+          <Link key={r.id} to={`/recordacoes/${r.id}`}>
+            <span className={`capa${cartaz ? " cartaz" : ""}`}>
+              <Icone aria-hidden="true" />
+              {fotos[0] && cartaz && <Miniatura arquivo={fotos[0]} className="fundo" />}
+              {fotos[0] && <Miniatura arquivo={fotos[0]} />}
+              {fotos.length > 1 && (
+                <span className="varias">
+                  <Images aria-hidden="true" />
+                  {fotos.length}
+                </span>
+              )}
+            </span>
+            <span>
+              <b>{r.titulo}</b>
+              <small>
+                {nomeTipo(r.tipo)}, {r.tipo === "moradia" ? periodoDe(r) : dataAproximada(r.inicio, r.inicio_precisao)}
+              </small>
+            </span>
+          </Link>
+        );
+      })}
+    </div>
   );
 }

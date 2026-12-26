@@ -369,7 +369,7 @@ class Command(BaseCommand):
 
         portugal = r(
             "Duas semanas em Portugal", "viagem", em(1, 5, 3), pessoas=("Marina", "Rafael"), locais=("lisboa", "porto"),
-            fim=em(1, 5, 17), detalhes={"motivo": "Férias", "transporte": "Avião e trem", "hospedagem": "Apartamento em Alfama"},
+            fim=em(1, 5, 17), 
             relato="Lisboa a pé, muito pastel de nata e um trem até o Porto.\n\nA melhor parte foi **se perder em Alfama** sem pressa nenhuma.",
         )
         for nome, *cores in (("miradouro.jpg", "#f2a65a", "#8c3f5f"), ("ribeira.jpg", "#7fb7d9", "#f3d9a4"), ("sintra.jpg", "#a8c89a", "#e9e3c4")):
@@ -378,14 +378,29 @@ class Command(BaseCommand):
         r("Tarde na Livraria Lello", "passeio", em(1, 5, 12), pessoas=("Marina",), locais=("porto",), parte_de=portugal)
         bahia = r("Bahia com a família", "viagem", em(3, 7, 8), pessoas=("Helena", "Antônio", "Beatriz"), locais=("pelo", "chapada"), fim=em(3, 7, 20), relato="Primeira viagem da vó de avião.")
         r("Trilha da Fumacinha", "passeio", em(3, 7, 15), pessoas=("Beatriz",), locais=("chapada",), parte_de=bahia)
-        r("Show no Circo Voador", "show", em(0, 3, 14) if self.hoje.month > 3 else em(1, 3, 14), pessoas=("Rafael", "Júlia"), locais=("circo",), detalhes={"artistas": "Banda fictícia", "setor": "Pista", "musicas": "O bis inteiro"}, relato="Chuva na fila, calor lá dentro.")
-        r("Exposição de arte popular", "exposicao", em(1, 9, 21), pessoas=("Júlia",), locais=("masp",), detalhes={"obras": "Os ex-votos do segundo andar"})
+        r("Show no Circo Voador", "show", em(0, 3, 14) if self.hoje.month > 3 else em(1, 3, 14), pessoas=("Rafael", "Júlia"), locais=("circo",), detalhes={"artistas": ["Banda Fictícia", "Trio Exemplo"]}, relato="Chuva na fila, calor lá dentro.")
+        r("Exposição de arte popular", "exposicao", em(1, 9, 21), pessoas=("Júlia",), locais=("masp",), detalhes={"artistas": ["Artistas populares"]})
         jantar = r("Jantar de aniversário da Marina", "encontro", ha(2), pessoas=("Marina", "Rafael", "Júlia"), locais=("bistro",), relato="Dividimos quatro sobremesas.")
         arquivos.guardar("recordacao", jantar, "arquivo", "jantar.jpg", foto_simples("#33426b", "#d98a5f"))
         r("Mudança para o apartamento novo", "evento", ha(5), pessoas=("Antônio", "Beatriz"), relato="Dormimos no colchão na sala, comendo pizza na caixa.")
         r("Fim de semana em Inhotim", "viagem", em(2, 10, 12), pessoas=("Marina",), locais=("inhotim",), fim=em(2, 10, 14))
         r("Primeiro show que fui sozinho", "show", em(17, 1, 1), "ano", relato="Não lembro o dia, só que voltei de ônibus às 3 da manhã.")
         r("Formatura do colégio", "evento", em(16, 12, 1), "mes", pessoas=("Rafael",))
+        filme = r("O filme da sessão das dez", "filme", self.dia(-33), pessoas=("Júlia",), detalhes={"autoria": ["Diretora Exemplo"], "ano": "1999", "genero": ["drama", "suspense"]}, resumo="Obra fictícia, criada para mostrar como fica um filme.", relato="Saímos discutindo o final até em casa.")
+        arquivos.guardar("recordacao", filme, "arquivo", "capa.jpg", foto_simples("#5b2a4f", "#e0a458"))
+        livro = r("Um romance de cabeceira", "livro", em(1, 8, 2), detalhes={"autoria": ["Autora Exemplo"], "ano": "1987", "genero": ["romance"]}, fim=em(1, 9, 5), relato="Li metade em um dia de chuva.")
+        arquivos.guardar("recordacao", livro, "arquivo", "capa.jpg", foto_simples("#1f4e5f", "#c9d6c3"))
+        r("A série que vimos no inverno", "serie", em(1, 7, 1), "mes", pessoas=("Beatriz",), detalhes={"ano": "2021", "genero": ["drama", "comédia"], "temporada": "1ª"})
+        moqueca = r("Moqueca no Bistrô", "restaurante", self.dia(-48), pessoas=("Marina",), locais=("bistro",), detalhes={"pedido": ["Moqueca", "Suco de caju"], "ocasiao": ["Folga", "Almoço"]})
+        arquivos.guardar("recordacao", moqueca, "arquivo", "mesa.jpg", foto_simples("#d9782d", "#f3e0b5"))
+        filme2 = r("Aquela comédia de domingo", "filme", self.dia(-70), pessoas=("Rafael",), detalhes={"autoria": ["Diretor Exemplo"], "ano": "2015", "genero": ["comédia"]})
+        arquivos.guardar("recordacao", filme2, "arquivo", "capa.jpg", foto_simples("#c4553b", "#f4d58d"))
+        r("Pizza de aniversário", "restaurante", self.dia(-140), pessoas=("Rafael", "Júlia"), locais=("cantina",), detalhes={"pedido": ["Pizza", "Vinho"], "ocasiao": ["Aniversário", "Jantar"]})
+        r("Fone de ouvido", "compra", self.dia(-95), detalhes={"valor": "289.90", "loja": "Loja Exemplo", "marca": "Outra Marca"})
+        r("Violão novo", "compra", em(1, 11, 20), detalhes={"valor": "1150", "loja": "Loja Exemplo", "marca": "Marca Exemplo"}, relato="Economizei seis meses para ele.")
+        casa = r("Apartamento da Vila Mariana", "moradia", ha(5), relato="O primeiro lugar só meu.")
+        arquivos.guardar("recordacao", casa, "arquivo", "sala.jpg", foto_simples("#8aa39b", "#efe6d2"))
+        r("República da faculdade", "moradia", em(9, 2, 1), "ano", pessoas=("Rafael",), fim=em(6, 12, 1), fim_precisao="ano")
         r("Café com o Caio", "encontro", self.dia(-6), pessoas=("Caio",), locais=("bistro",))
         r("Manhã na Pinacoteca", "exposicao", self.dia(-19), pessoas=("Beatriz",), locais=("pina",), relato="A Bia quis ver cada escultura duas vezes.")
 

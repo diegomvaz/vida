@@ -1,8 +1,8 @@
 import { lazy, Suspense } from "react";
 
-import { BuscaEndereco } from "../componentes/BuscaEndereco";
-import type { CampoDef } from "../componentes/FormRegistro";
-import { MESES, VINCULOS } from "../formato";
+import { BuscaEndereco, completarLugar, dadosDoEndereco } from "../componentes/BuscaEndereco";
+import type { CampoDef, Dados } from "../componentes/FormRegistro";
+import { MESES, semAcento, VINCULOS } from "../formato";
 import type { Local } from "../tipos";
 
 const Mapa = lazy(() => import("../componentes/Mapa"));
@@ -74,6 +74,10 @@ const TIPOS_LOCAL = [
   "Bar", "Café", "Casa de show", "Cidade", "Clínica", "Hotel", "Laboratório", "Loja", "Mercado",
   "Museu", "Parque", "Praia", "Restaurante", "Teatro",
 ];
+const serveComida = (d: Dados) =>
+  !!(d.cozinha || d.cardapio) ||
+  /restaurante|bar|cafe|padaria|pizzaria|lanchonete/.test(semAcento(d.categoria ?? ""));
+
 /** Sugere o que já foi usado, para o mesmo lugar não virar dois grupos. */
 const usados = (locais: Local[], campo: "categoria" | "bairro" | "cidade" | "pais") =>
   [...new Set(locais.map((l) => l[campo]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
@@ -88,19 +92,15 @@ export const camposLocal = (locais: Local[]): CampoDef[] => [
       <BuscaEndereco
         // Endereço já escrito, mas ainda fora do mapa: basta um toque para procurar.
         sugestao={!d.latitude && d.endereco ? [d.endereco, d.cidade].filter(Boolean).join(", ") : ""}
-        aoEscolher={(e) =>
-          mudar({
+        aoEscolher={(e) => {
+          mudar((atual) => ({
             // Nome e tipo que você já escreveu são seus; o endereço passa a ser o encontrado.
-            nome: d.nome || e.nome,
-            categoria: d.categoria || e.categoria,
-            endereco: e.endereco,
-            bairro: e.bairro,
-            cidade: e.cidade,
-            pais: e.pais,
-            latitude: e.latitude === null ? null : e.latitude.toFixed(6),
-            longitude: e.longitude === null ? null : e.longitude.toFixed(6),
-          })
-        }
+            ...dadosDoEndereco(e),
+            nome: atual.nome || e.nome,
+            categoria: atual.categoria || e.categoria,
+          }));
+          completarLugar(e).then((publicos) => publicos && mudar(publicos));
+        }}
       />
     ),
   },
@@ -152,5 +152,11 @@ export const camposLocal = (locais: Local[]): CampoDef[] => [
       </fieldset>
     ),
   },
+  { nome: "telefone", rotulo: "Telefone", maximo: 60 },
+  { nome: "site", rotulo: "Site", tipo: "url" },
+  { nome: "horario", rotulo: "Horário", maximo: 300 },
+  { nome: "cozinha", rotulo: "Cozinha", mostrar: serveComida },
+  { nome: "cardapio", rotulo: "Cardápio", tipo: "url", mostrar: serveComida },
+  { nome: "instagram", rotulo: "Instagram", tipo: "url" },
   { nome: "observacoes", rotulo: "Observações (aceita Markdown)", tipo: "longo" },
 ];

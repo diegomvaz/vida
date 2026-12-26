@@ -1,17 +1,40 @@
 import calendar
+import re
 
 from django.core.exceptions import ValidationError
 from django.db import models
 
 from nucleo.models import Local, ModeloBase, Pessoa
 
-# Campos opcionais de cada tipo, guardados em `detalhes`.
+# Campos opcionais de cada tipo, guardados em `detalhes`. Todos servem de filtro.
 DETALHES = {
-    "show": ("artistas", "turne", "setor", "musicas"),
-    "exposicao": ("artistas", "curadoria", "obras"),
-    "evento": ("organizador", "categoria"),
-    "viagem": ("motivo", "transporte", "hospedagem"),
+    "show": ("artistas",),
+    "exposicao": ("artistas",),
+    "filme": ("autoria", "ano", "genero"),
+    "serie": ("ano", "genero", "temporada"),
+    "livro": ("autoria", "ano", "genero"),
+    "restaurante": ("pedido", "ocasiao"),
+    "compra": ("valor", "loja", "marca"),
 }
+# Guardados como lista de tags; os outros são um texto só.
+TAGS = ("artistas", "autoria", "genero", "pedido", "ocasiao")
+VALOR = re.compile(r"^\d{1,9}(\.\d{1,2})?$")
+
+
+def detalhe_valido(campo, valor):
+    if campo in TAGS:
+        return (
+            isinstance(valor, list)
+            and len(valor) <= 40
+            and all(isinstance(tag, str) and 0 < len(tag.strip()) <= 100 for tag in valor)
+        )
+    if not isinstance(valor, str) or len(valor) > 200:
+        return False
+    return campo != "valor" or bool(VALOR.match(valor))
+
+
+# Duram meses ou anos; não fazem sentido no destaque de cada um dos dias.
+LONGOS = ("filme", "serie", "livro", "compra", "moradia")
 
 
 class Precisao(models.TextChoices):
@@ -47,6 +70,9 @@ class Recordacao(ModeloBase):
     locais = models.ManyToManyField(Local, blank=True, related_name="recordacoes")
     pessoas = models.ManyToManyField(Pessoa, blank=True, related_name="recordacoes")
     relato = models.TextField(blank=True)
+    # Texto e endereço da Wikipédia, separados do relato, que é da pessoa.
+    resumo = models.TextField(blank=True)
+    fonte = models.URLField(max_length=500, blank=True)
     detalhes = models.JSONField(default=dict, blank=True)
     parte_de = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="partes"
@@ -66,10 +92,11 @@ class Recordacao(ModeloBase):
             raise ValidationError({"fim": "O fim não pode ser antes do início."})
         permitidos = DETALHES.get(self.tipo, ())
         if not isinstance(self.detalhes, dict) or any(
-            campo not in permitidos or not isinstance(valor, str)
-            for campo, valor in self.detalhes.items()
+            campo not in permitidos for campo in self.detalhes
         ):
             raise ValidationError({"detalhes": "Há um detalhe que não pertence a este tipo."})
+        if not all(detalhe_valido(campo, valor) for campo, valor in self.detalhes.items()):
+            raise ValidationError({"detalhes": "Um dos detalhes está em um formato inválido."})
         acima = self.parte_de
         while acima is not None:
             if acima.pk == self.pk:

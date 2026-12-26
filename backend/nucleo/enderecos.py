@@ -16,6 +16,8 @@ from rest_framework.views import APIView
 from .busca import sem_acento
 
 PHOTON = "https://photon.komoot.io/api/"
+# Consultado só quando a pessoa escolhe um lugar, e só com o código dele no mapa.
+NOMINATIM = "https://nominatim.openstreetmap.org/lookup"
 VIACEP = "https://viacep.com.br/ws/{}/json/"
 CABECALHOS = {"User-Agent": "vida-app/1.0"}
 BRASIL = "-74.0,-33.9,-34.7,5.3"
@@ -81,6 +83,8 @@ def _resultado(item, numero):
         "latitude": round(latitude, 6),
         "longitude": round(longitude, 6),
         "aproximado": aproximado,
+        # Só lugares têm mais dados públicos; ruas e cidades, não.
+        "osm": f"{p['osm_type']}{p['osm_id']}" if nome and not e_cidade and "osm_id" in p else "",
     }
 
 
@@ -101,6 +105,7 @@ def _por_cep(cep):
         "latitude": None,
         "longitude": None,
         "aproximado": True,
+        "osm": "",
     }
     try:
         for item in _photon(", ".join(filter(None, [rua, cidade, dados["uf"]])), 5, bbox=BRASIL):
@@ -170,6 +175,60 @@ def _distancia(r, texto, numero):
     return (not cidade_exata, faltando, r["pais_codigo"] != "BR", outro_numero)
 
 
+DIAS = {"Mo": "seg", "Tu": "ter", "We": "qua", "Th": "qui", "Fr": "sex", "Sa": "sáb", "Su": "dom"}
+COZINHAS = {
+    "brazilian": "brasileira", "italian": "italiana", "japanese": "japonesa", "chinese": "chinesa",
+    "mexican": "mexicana", "arab": "árabe", "lebanese": "libanesa", "french": "francesa",
+    "portuguese": "portuguesa", "spanish": "espanhola", "indian": "indiana", "thai": "tailandesa",
+    "korean": "coreana", "peruvian": "peruana", "argentinian": "argentina", "german": "alemã",
+    "mediterranean": "mediterrânea", "american": "americana", "regional": "regional",
+    "pizza": "pizza", "burger": "hambúrguer", "sushi": "sushi", "seafood": "frutos do mar",
+    "fish": "peixes", "steak_house": "carnes", "barbecue": "churrasco", "grill": "grelhados",
+    "coffee_shop": "cafeteria", "ice_cream": "sorvetes", "sandwich": "sanduíches", "salad": "saladas",
+    "dessert": "sobremesas", "vegetarian": "vegetariana", "vegan": "vegana", "pasta": "massas",
+    "noodle": "massas orientais", "ramen": "lámen", "chicken": "frango", "cake": "bolos",
+    "breakfast": "café da manhã", "international": "internacional", "asian": "asiática",
+}  # fmt: skip
+
+
+def _horario(texto):
+    """“Mo-Fr 12:00-15:00; Su off” vira “seg-sex 12:00-15:00; dom fechado”."""
+    texto = re.sub(r"\b(Mo|Tu|We|Th|Fr|Sa|Su)\b", lambda m: DIAS[m[1]], texto)
+    texto = re.sub(r"\bPH\b", "feriados", re.sub(r"\b(off|closed)\b", "fechado", texto))
+    return "todos os dias, 24 horas" if texto == "24/7" else texto.replace(",", ", ").replace(",  ", ", ")
+
+
+def _link(texto, prefixo=""):
+    """Aceita só páginas da web; um endereço sem https:// ganha o prefixo."""
+    texto = texto.split(";")[0].strip()
+    if not texto:
+        return ""
+    if not re.match(r"https?://", texto, re.I):
+        if ":" in texto or " " in texto:
+            return ""
+        texto = (prefixo or "https://") + texto.lstrip("@")
+    return texto[:300]
+
+
+@lru_cache(maxsize=300)
+def dados_publicos(osm):
+    achados = _pedir(NOMINATIM, {"osm_ids": osm, "format": "jsonv2", "extratags": 1})
+    marcas = (achados[0].get("extratags") or {}) if achados else {}
+
+    def marca(*nomes):
+        return next((marcas[n] for n in nomes if marcas.get(n)), "")
+
+    cozinhas = [c.strip() for c in marca("cuisine").split(";") if c.strip()]
+    return {
+        "telefone": marca("phone", "contact:phone", "contact:mobile").replace(";", ", ")[:60],
+        "site": _link(marca("website", "contact:website", "url")),
+        "cardapio": _link(marca("website:menu", "menu:url")),
+        "instagram": _link(marca("contact:instagram", "instagram"), "https://www.instagram.com/"),
+        "horario": _horario(marca("opening_hours"))[:300],
+        "cozinha": ", ".join(COZINHAS.get(c, c.replace("_", " ")) for c in cozinhas[:6])[:200],
+    }
+
+
 class DadosEndereco(serializers.Serializer):
     q = serializers.CharField(min_length=3, max_length=200)
 
@@ -185,3 +244,19 @@ class Enderecos(APIView):
                 {"detail": "A busca de endereços está fora do ar. Preencha à mão e toque no mapa."},
                 status=503,
             )
+
+
+class DadosLugar(serializers.Serializer):
+    osm = serializers.RegexField(r"^[NWR]\d{1,15}$")
+
+
+class DadosPublicos(APIView):
+    """Telefone, site e horário do lugar escolhido, quando o mapa os tem."""
+
+    def post(self, request):
+        entrada = DadosLugar(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            return Response(dados_publicos(entrada.validated_data["osm"]))
+        except ServicoFora:
+            return Response({"detail": "Os dados do lugar não puderam ser lidos agora."}, status=503)

@@ -1,14 +1,18 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 
 import { api, atualizarDados, consultas } from "../api";
+import { CampoArquivos, type Dono, enviarVarios } from "./Anexos";
 import { BotaoExcluir, Campo, Erro, useAviso } from "./base";
 import { dataCurta, mesmoNome } from "../formato";
+import { Etiquetas } from "./Etiquetas";
 
 // Os formulários são descritos por dados e servem a todos os módulos.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Dados = Record<string, any>;
-type Mudar = (parte: Dados) => void;
+/** Aceita uma função quando o novo valor depende do que está no formulário na hora. */
+export type Mudar = (parte: Dados | ((dados: Dados) => Dados)) => void;
 
 type Comum = {
   nome: string;
@@ -27,6 +31,8 @@ export type CampoDef = Comum &
     | { tipo: "data" | "datahora" | "caixa" | "escala" }
     | { tipo: "opcoes"; opcoes: Record<string, string> }
     | { tipo: "ref" | "refs"; rota: string; criar?: boolean; emLista?: boolean; exceto?: string; criarCom?: Dados | ((dados: Dados) => Dados) }
+    // Os arquivos vão depois de salvar, quando o registro já existe.
+    | { tipo: "arquivos"; dono: Dono["tipo"]; papel: string; legenda?: (dados: Dados) => string }
     | { tipo: "livre"; chaves?: string[]; render: (dados: Dados, mudar: Mudar) => ReactNode }
   );
 
@@ -43,7 +49,8 @@ type Item = {
 };
 /** Ajuda a distinguir locais de nome parecido na lista de sugestões. */
 const detalheDe = (i: Item) => [i.bairro, i.cidade].filter(Boolean).join(", ") || undefined;
-export type Referencia = string | { novo: string };
+/** Um id, ou um nome a cadastrar, com os dados que já se conhecem dele. */
+export type Referencia = string | { novo: string; dados?: Dados };
 const rotuloDe = (i: Item) =>
   i.nome ??
   i.titulo ??
@@ -67,7 +74,10 @@ export const resolver = (campo: CampoRef, r: Referencia | null, dados: Dados = {
     ? idPorNome(
         campo.rota,
         r.novo,
-        typeof campo.criarCom === "function" ? campo.criarCom(dados) : campo.criarCom,
+        {
+          ...(typeof campo.criarCom === "function" ? campo.criarCom(dados) : campo.criarCom),
+          ...r.dados,
+        },
       )
     : r;
 
@@ -83,9 +93,11 @@ export function FormRegistro<T extends { id: string }>(props: {
 }) {
   const { rota, id, campos } = props;
   const avisar = useAviso();
+  const navegar = useNavigate();
   const formulario = useRef<HTMLFormElement>(null);
   const [dados, setDados] = useState<Dados>(props.inicial);
-  const mudar: Mudar = (parte) => setDados((d) => ({ ...d, ...parte }));
+  const mudar: Mudar = (parte) => 
+    setDados((d) => ({ ...d, ...(typeof parte === "function" ? parte(d) : parte) }));
 
   useEffect(() => {
     formulario.current?.querySelector<HTMLElement>("[data-foco]")?.focus();
@@ -107,16 +119,26 @@ export function FormRegistro<T extends { id: string }>(props: {
           envio[c.nome] = [...new Set(ids)];
         }
       }
-      return api<T>(
+      const anexos = campos.filter((c) => c.tipo === "arquivos");
+      for (const c of anexos) delete envio[c.nome];
+      const registro = await api<T>(
         id ? `${rota}/${id}` : rota,
         id ? "PATCH" : "POST",
         props.preparar ? props.preparar(envio) : envio,
       );
+      const erros: string[] = [];
+      for (const c of anexos)
+        erros.push(...(await enviarVarios({ tipo: c.dono, id: registro.id }, c.papel, dados[c.nome] ?? [])));
+      return { registro, erros };
     },
-    onSuccess: (registro) => {
+    onSuccess: ({ registro, erros }) => {
       atualizarDados();
-      avisar({ texto: "Salvo." });
       props.aoSalvar(registro);
+      if (erros.length) {
+        // O registro já está salvo: leva até ele para tentar os arquivos de novo.
+        avisar({ texto: `Salvo, mas faltou anexo. ${erros.join(" ")}` });
+        navegar(`/${rota}/${registro.id}`);
+      } else avisar({ texto: "Salvo." });
     },
   });
   const excluir = useMutation({
@@ -149,7 +171,9 @@ export function FormRegistro<T extends { id: string }>(props: {
       <Erro>{salvar.error?.message ?? excluir.error?.message}</Erro>
       <div className="form-acoes">
         <button className="principal" disabled={salvar.isPending || excluir.isPending}>
-          {props.botao ?? "Salvar"}
+          {salvar.isPending && campos.some((c) => c.tipo === "arquivos" && dados[c.nome]?.length)
+            ? "Enviando arquivos…"
+            : (props.botao ?? "Salvar")}
         </button>
         {id && props.aoExcluir && <BotaoExcluir aoConfirmar={() => excluir.mutate()} />}
       </div>
@@ -166,6 +190,15 @@ function Entrada({ campo: c, dados, mudar }: { campo: CampoDef; dados: Dados; mu
   switch (c.tipo) {
     case "livre":
       return <>{c.render(dados, mudar)}</>;
+    case "arquivos":
+      return (
+        <CampoArquivos
+          arquivos={valor ?? []}
+          aoMudar={definir}
+          legenda={c.legenda?.(dados)}
+          guardados={dados.arquivos?.length}
+        />
+      );
     case "caixa":
       return (
         <label className="caixa">
@@ -412,69 +445,22 @@ function UmComCriacao({ campo, valor, aoMudar }: PropsRef<Referencia | null>) {
 }
 
 export function VariosComCriacao({ campo, valor, aoMudar }: PropsRef<Referencia[]>) {
-  const idLista = useId();
   const itens = useItens(campo);
-  const [texto, setTexto] = useState("");
   const nomeDe = (r: Referencia) =>
     typeof r === "object" ? r.novo : rotuloDe(itens.find((i) => i.id === r) ?? { id: "" });
-
-  function acrescentar(nome: string) {
-    setTexto("");
-    if (!nome.trim() || valor.some((r) => mesmoNome(nomeDe(r), nome))) return;
-    const item = itens.find((i) => mesmoNome(rotuloDe(i), nome));
-    aoMudar([...valor, item ? item.id : { novo: nome.trim() }]);
-  }
-
   return (
-    <Campo rotulo={campo.rotulo}>
-      <input
-        list={idLista}
-        maxLength={200}
-        placeholder="Digite um nome e tecle Enter"
-        value={texto}
-        onChange={(e) => {
-          const nome = e.target.value;
-          // Inclui na hora só o que foi escolhido na lista; digitar “Ana” pode virar “Ana Paula”.
-          const { inputType } = e.nativeEvent as InputEvent;
-          const escolhido = !inputType || inputType === "insertReplacementText";
-          if (escolhido && itens.some((i) => rotuloDe(i) === nome)) acrescentar(nome);
-          else setTexto(nome);
-        }}
-        onBlur={() => acrescentar(texto)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            acrescentar(texto);
-          }
-        }}
-      />
-      <datalist id={idLista}>
-        {itens
-          .filter((i) => !valor.includes(i.id))
-          .map((i) => (
-            <option key={i.id} value={rotuloDe(i)}>
-            {detalheDe(i)}
-          </option>
-          ))}
-      </datalist>
-      {valor.length > 0 && (
-        <span className="linha">
-          {valor.map((r, i) => (
-            <button
-              key={i}
-              type="button"
-              className="ficha"
-              aria-label={`Remover ${nomeDe(r)}`}
-              onClick={(e) => {
-                e.preventDefault();
-                aoMudar(valor.filter((_, j) => j !== i));
-              }}
-            >
-              {nomeDe(r)} ×
-            </button>
-          ))}
-        </span>
-      )}
-    </Campo>
+    <Etiquetas
+      rotulo={campo.rotulo}
+      exemplo="Digite um nome e tecle Enter"
+      valores={valor.map(nomeDe)}
+      sugestoes={itens.map((i) => ({ nome: rotuloDe(i), detalhe: detalheDe(i) }))}
+      aoAcrescentar={(nomes) =>
+        aoMudar([
+          ...valor,
+          ...nomes.map((nome) => itens.find((i) => mesmoNome(rotuloDe(i), nome))?.id ?? { novo: nome }),
+        ])
+      }
+      aoRemover={(i) => aoMudar(valor.filter((_, j) => j !== i))}
+    />
   );
 }

@@ -1,7 +1,14 @@
+from importlib import import_module
+from io import BytesIO
+from unittest.mock import patch
+
 from django.test import TestCase
+from PIL import Image
 from rest_framework.test import APIClient
 
-from nucleo.models import Local, Pessoa, Usuario
+from nucleo.models import Arquivo, Local, Pessoa, Usuario
+
+from . import obras
 
 
 class RecordacoesTest(TestCase):
@@ -42,6 +49,134 @@ class RecordacoesTest(TestCase):
             self.assertEqual(r.status_code, 400)
 
     def test_detalhes_do_tipo(self):
-        self.criar(tipo="show", detalhes={"artistas": "Gil"})
-        self.criar(400, tipo="viagem", detalhes={"artistas": "Gil"})
-        self.criar(400, tipo="show", detalhes={"artistas": 3})
+        for tipo, detalhes in (
+            ("show", {"artistas": ["Gil", "Gal"]}), ("restaurante", {"pedido": ["moqueca"], "ocasiao": []}),
+            ("compra", {"valor": "1150.50", "loja": "X"}), ("serie", {"temporada": "1ª", "genero": ["drama"]}),
+        ):
+            self.assertEqual(self.criar(tipo=tipo, detalhes=detalhes)["detalhes"], detalhes)
+        for tipo, detalhes in (
+            ("viagem", {"motivo": "férias"}), ("evento", {"organizador": "x"}), ("moradia", {"imovel": "casa"}),
+            ("serie", {"autoria": ["Ana"]}), ("show", {"artistas": "Gil"}), ("show", {"artistas": [" "]}), ("show", {"artistas": [3]}),
+            ("compra", {"valor": "R$ 10"}), ("compra", {"loja": ["X"]}), ("show", ["artistas"]),
+        ):
+            self.criar(400, tipo=tipo, detalhes=detalhes)
+
+    def test_busca_encontra_pelas_tags(self):
+        self.criar(titulo="Show", tipo="show", detalhes={"artistas": ["Gilberto Gil"]})
+        grupos = self.client.post("/api/busca", {"q": "gilberto"}).data
+        self.assertEqual(grupos[0]["itens"][0]["titulo"], "Show")
+
+    def test_migracao_guarda_no_relato_o_que_deixou_de_existir(self):
+        converter = import_module("recordacoes.migrations.0004_detalhes_em_tags").converter
+        self.assertEqual(
+            converter("show", {"artistas": "Gil, Gal", "turne": "Refavela", "setor": ""}, "Foi lindo."),
+            ({"artistas": ["Gil", "Gal"]}, "Foi lindo.\n\nTurnê: Refavela"),
+        )
+        self.assertEqual(converter("serie", {"autoria": "Ana", "ano": "2021"}, ""), ({"ano": "2021"}, "Criação: Ana"))
+        self.assertEqual(converter("viagem", {"motivo": "Férias"}, ""), ({}, "Motivo: Férias"))
+        self.assertEqual(
+            converter("compra", {"valor": "R$ 1.150,50", "loja": "X"}, ""), ({"valor": "1150.50", "loja": "X"}, "")
+        )
+        self.assertEqual(converter("compra", {"valor": "caro"}, ""), ({}, "Valor: caro"))
+        self.assertEqual(converter("show", {"artistas": ["Gil"]}, "ok"), ({"artistas": ["Gil"]}, "ok"))
+
+
+
+def valor(ident):
+    return {"mainsnak": {"datavalue": {"value": {"id": ident}}}}
+
+
+def data(ano):
+    return {"mainsnak": {"datavalue": {"value": {"time": f"+{ano}-01-01T00:00:00Z"}}}}
+
+
+class ObrasTest(TestCase):
+    CAPA = "https://upload.wikimedia.org/wikipedia/pt/capa.jpg"
+
+    def setUp(self):
+        obras.procurar.cache_clear()
+        self.client = APIClient()
+        self.client.force_authenticate(Usuario.objects.create_user("diego", password="x"))
+        self.pedidos = []
+
+    def wikipedia(self, url, **p):
+        self.pedidos.append(p)
+        if p.get("generator"):
+            def pagina(i, titulo, descricao, extrato="", **extra):
+                return {"index": i, "title": titulo, "description": descricao, "extract": extrato,
+                        "pageprops": {"wikibase_item": f"Q{i}"}, "canonicalurl": f"https://pt.wikipedia.org/{i}", **extra}
+            ambigua = pagina(1, "Matrix", "filme")
+            ambigua["pageprops"]["disambiguation"] = ""
+            return {"query": {"pages": [
+                pagina(3, "Neo", "personagem do filme Matrix"), ambigua,
+                pagina(2, "Matrix (filme)", "filme de 1999 dirigido por Lana", "Matrix é\num filme.", thumbnail={"source": self.CAPA + "?utm=1"}),
+                pagina(4, "Matrix (livro)", None, "Matrix é um premiado livro de Autora sobre um filme."),
+                pagina(5, "Atriz", "atriz de filmes", "Atriz é uma atriz de filme e série."),
+                pagina(6, "Série X", None, "Série X é uma série de televisão."),
+                pagina(7, "Saga", "série de filmes"),
+            ]}}
+        if p["props"] == "claims":
+            return {"entities": {"Q2": {"claims": {
+                "P57": [valor("Q20")], "P136": [valor("Q21"), valor("Q23"), valor("Q24")], "P577": [data(2001), data(1999)]}}}}
+        nomes = {"Q20": ("en", "Lana"), "Q21": ("pt", "ficção científica"), "Q23": ("en", "thriller film"), "Q24": ("pt", "filme de ação")}
+        return {"entities": {i: {"labels": {nomes[i][0]: {"value": nomes[i][1]}}} for i in p["ids"].split("|")}}
+
+    def buscar(self, tipo, q="matrix"):
+        with patch("recordacoes.obras._pedir", side_effect=self.wikipedia):
+            return self.client.post("/api/obras", {"q": q, "tipo": tipo})
+
+    def test_sugestoes_filtram_pelo_tipo(self):
+        self.assertEqual(self.buscar("filme").data, [{
+            "titulo": "Matrix", "descricao": "filme de 1999 dirigido por Lana", "ano": "1999", "autoria": ["Lana"], "resumo": "Matrix é um filme.",
+            "fonte": "https://pt.wikipedia.org/2", "imagem": self.CAPA, "item": "Q2",
+        }])
+        self.assertEqual(len(self.pedidos), 1, "digitar não pode consultar o Wikidata")
+        self.assertEqual([r["titulo"] for r in self.buscar("livro").data], ["Matrix"])
+        self.assertEqual([r["titulo"] for r in self.buscar("serie").data], ["Série X"])
+        self.assertEqual(self.buscar("show").status_code, 400)
+        self.assertEqual(APIClient().post("/api/obras", {}).status_code, 401)
+
+    def test_detalhes_da_obra_escolhida(self):
+        obras.detalhes.cache_clear()
+        with patch("recordacoes.obras._pedir", side_effect=self.wikipedia):
+            r = self.client.post("/api/obras/detalhes", {"item": "Q2", "tipo": "filme"})
+        self.assertEqual(r.data, {"ano": "1999", "autoria": ["Lana"], "genero": ["ficção científica", "ação"]})
+        r = self.client.post("/api/obras/detalhes", {"item": "Q2|Q3", "tipo": "filme"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_fora_do_ar(self):
+        with patch("recordacoes.obras._pedir", side_effect=obras.ServicoFora):
+            r = self.client.post("/api/obras", {"q": "matrix", "tipo": "filme"})
+        self.assertEqual(r.status_code, 503)
+
+    def criar(self, **extra):
+        dados = {"titulo": "Matrix", "tipo": "filme", "inicio": "2020-05-10", "capa_url": self.CAPA}
+        return self.client.post("/api/recordacoes", {**dados, **extra})
+
+    def test_capa_vira_a_primeira_foto(self):
+        foto = BytesIO()
+        Image.new("RGB", (300, 450), "green").save(foto, "JPEG")
+        with patch("recordacoes.obras.baixar_imagem", return_value=foto.getvalue()):
+            r = self.criar(detalhes={"autoria": ["Lana"], "ano": "1999"})
+        self.assertEqual((r.status_code, [a["nome"] for a in r.data["arquivos"]]), (201, ["capa.jpg"]))
+        self.assertNotIn("capa_url", r.data)
+        self.assertTrue(Arquivo.objects.get().miniatura)
+
+    def test_capa_com_defeito_nao_impede_de_salvar(self):
+        with patch("recordacoes.obras.baixar_imagem", return_value=None):
+            self.assertEqual(self.criar().status_code, 201)
+        self.assertFalse(Arquivo.objects.exists())
+
+    def test_servidor_so_busca_imagens_da_wikimedia(self):
+        with patch("recordacoes.obras.requests.get", side_effect=AssertionError("não devia pedir")):
+            for url in ("http://127.0.0.1:8000/x.jpg", "http://upload.wikimedia.org/x.jpg",
+                        "https://upload.wikimedia.org.mal.com/x", "https://upload.wikimedia.org@10.0.0.1/x",
+                        "https://upload.wikimedia.org:8000/x", "file:///etc/passwd"):
+                self.assertEqual(self.criar(capa_url=url).status_code, 400, url)
+                self.assertEqual(self.client.get("/api/obras/imagem", {"url": url}).status_code, 404, url)
+
+    def test_grupos_novos(self):
+        for tipo, detalhes in (("compra", {"valor": "90", "loja": "X"}), ("moradia", {}),
+                               ("restaurante", {"pedido": ["moqueca"]})):
+            self.assertEqual(self.criar(tipo=tipo, detalhes=detalhes, capa_url="").status_code, 201, tipo)
+        self.assertEqual(self.criar(tipo="compra", detalhes={"autoria": "x"}, capa_url="").status_code, 400)

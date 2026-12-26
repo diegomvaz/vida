@@ -12,7 +12,7 @@ from nucleo.api import data_valida
 from nucleo.busca import rota_de
 from nucleo.models import Pessoa
 from recordacoes.api import SerializadorRecordacao
-from recordacoes.models import Recordacao
+from recordacoes.models import LONGOS, Recordacao
 from saude.api import SerializadorAtividade, SerializadorPeso, SerializadorRefeicao
 from saude.models import Atividade, Consulta, Exame, Peso, Refeicao
 from tarefas.api import SerializadorTarefa, tarefas_com_ultima_vez
@@ -107,7 +107,8 @@ def recordacoes_do_dia(dia):
     exatas = Recordacao.objects.filter(inicio_precisao="dia").prefetch_related("locais", "pessoas")
     # Uma viagem aparece em todos os dias entre o início e o fim.
     vividas = exatas.filter(
-        Q(inicio=dia) | Q(inicio__lt=dia, fim__gte=dia, fim_precisao="dia")
+        Q(inicio=dia)
+        | Q(inicio__lt=dia, fim__gte=dia, fim_precisao="dia") & ~Q(tipo__in=LONGOS)
     )
     de_outros_anos = exatas.filter(
         inicio__month=dia.month,

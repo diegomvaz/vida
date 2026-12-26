@@ -69,12 +69,20 @@ class Pessoa(ModeloBase):
 
 
 class Local(ModeloBase):
+    """Os campos de `telefone` a `instagram` costumam vir da busca pública."""
+
     nome = models.CharField(max_length=200)
     categoria = models.CharField(max_length=100, blank=True)
     endereco = models.CharField(max_length=300, blank=True)
     bairro = models.CharField(max_length=120, blank=True)
     cidade = models.CharField(max_length=120, blank=True)
     pais = models.CharField(max_length=120, blank=True)
+    telefone = models.CharField(max_length=60, blank=True)
+    site = models.URLField(max_length=500, blank=True)
+    cardapio = models.URLField(max_length=500, blank=True)
+    instagram = models.URLField(max_length=300, blank=True)
+    horario = models.CharField(max_length=300, blank=True)
+    cozinha = models.CharField(max_length=200, blank=True)
     latitude = models.DecimalField(
         max_digits=9,
         decimal_places=6,

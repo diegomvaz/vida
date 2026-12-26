@@ -77,6 +77,9 @@ export function segundaDe(iso: string): string {
 export const numero = (valor: string | number) =>
   Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 6 });
 
+export const dinheiro = (valor: string | number) =>
+  Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
 export function duracao(minutos: number): string {
   const h = Math.floor(minutos / 60);
   const m = minutos % 60;
