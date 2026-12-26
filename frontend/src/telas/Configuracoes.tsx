@@ -14,7 +14,12 @@ import type { Sistema } from "../tipos";
 const RETORNOS: Record<string, string> = {
   conectado: "Google Drive conectado.",
   cancelado: "A conexão com o Google foi cancelada.",
-  erro: "O Google não liberou o acesso. Tente de novo e aceite a permissão.",
+  permissao: "Faltou aceitar a permissão do Drive. Conecte de novo e deixe a caixa marcada.",
+  credencial:
+    "O Google recusou a credencial. Confira GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET no servidor.",
+  api: "A Google Drive API está desativada. Ative no Google Cloud, espere uns minutos e conecte de novo.",
+  conexao: "O servidor não conseguiu falar com o Google. Tente de novo em instantes.",
+  erro: "O Google devolveu um erro inesperado. O motivo está no log do app no servidor.",
   "outra-conta": "Já há arquivos em outra conta do Google. Conecte a mesma conta de antes.",
 };
 
@@ -31,9 +36,13 @@ export function Configuracoes() {
         : false,
   });
   const retorno = params.get("google");
+  const [problema, setProblema] = useState<string | null>(null);
   useEffect(() => {
     if (!retorno) return;
-    avisar({ texto: RETORNOS[retorno] ?? RETORNOS.erro });
+    const texto = RETORNOS[retorno] ?? RETORNOS.erro;
+    // Um erro fica na tela até a próxima tentativa; o aviso some em segundos.
+    if (retorno === "conectado") avisar({ texto });
+    else setProblema(texto);
     setParams({}, { replace: true });
   }, [retorno, avisar, setParams]);
 
@@ -43,7 +52,7 @@ export function Configuracoes() {
       <Cabecalho titulo="Configurações" />
       <div className="colunas">
         <div className="pilha">
-          <GoogleDrive sistema={consulta.data} />
+          <GoogleDrive sistema={consulta.data} problema={problema} />
           <PainelBackup sistema={consulta.data} />
         </div>
         <Painel titulo="Onde ficam seus arquivos">
@@ -68,7 +77,7 @@ export function Configuracoes() {
   );
 }
 
-function GoogleDrive({ sistema }: { sistema: Sistema }) {
+function GoogleDrive({ sistema, problema }: { sistema: Sistema; problema: string | null }) {
   const { google } = sistema;
   const { enviar, enviando } = useEnviar();
   const [saindo, setSaindo] = useState(false);
@@ -147,7 +156,7 @@ function GoogleDrive({ sistema }: { sistema: Sistema }) {
             conectar de novo.
           </p>
         )}
-        <Erro>{conectar.error?.message}</Erro>
+        <Erro>{conectar.error?.message ?? problema}</Erro>
       </div>
     </Painel>
   );

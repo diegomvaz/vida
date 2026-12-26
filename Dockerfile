@@ -21,4 +21,5 @@ USER vida
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
     CMD ["python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/saude-app', timeout=4)"]
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn vida.wsgi --bind 0.0.0.0:8000 --workers 2 --access-logfile -"]
+# O log guarda só o caminho: a parte depois do “?” pode ter códigos e dados pessoais.
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn vida.wsgi --bind 0.0.0.0:8000 --workers 2 --access-logfile - --access-logformat '%(t)s %(m)s %(U)s %(s)s %(b)s'"]

@@ -6,6 +6,7 @@ Essa permissão só alcança o que o próprio app criou; o resto do Drive é inv
 import base64
 import hashlib
 import json
+import logging
 from urllib.parse import urlencode
 
 import requests
@@ -22,6 +23,7 @@ API = "https://www.googleapis.com/drive/v3"
 ENVIO = "https://www.googleapis.com/upload/drive/v3/files"
 PASTA = "application/vnd.google-apps.folder"
 RAIZ = "Vida"
+registro = logging.getLogger(__name__)
 
 
 class ErroDrive(Exception):
@@ -34,6 +36,16 @@ class AcessoRevogado(ErroDrive):
 
 class NaoEncontrado(ErroDrive):
     pass
+
+
+class FalhaAoConectar(ErroDrive):
+    """`motivo` diz à tela o que a pessoa precisa corrigir."""
+
+    def __init__(self, motivo, detalhe):
+        # O detalhe é só o código de erro do Google, sem tokens nem credenciais.
+        registro.warning("Conexão com o Google: %s (%s)", motivo, detalhe)
+        super().__init__(motivo)
+        self.motivo = motivo
 
 
 def configurado():
@@ -91,10 +103,17 @@ def trocar_codigo(codigo):
             "redirect_uri": endereco_de_retorno(),
         },
     )
-    dados = resposta.json() if resposta.ok else {}
+    dados = resposta.json()
+    if not resposta.ok:
+        erro = str(dados.get("error"))
+        # Segredo errado, ID de outro cliente ou cliente apagado.
+        credencial = erro in ("invalid_client", "unauthorized_client", "deleted_client")
+        raise FalhaAoConectar("credencial" if credencial else "erro", erro)
     # O Google deixa desmarcar permissões na tela de autorização.
-    if ESCOPO not in dados.get("scope", "").split() or not dados.get("refresh_token"):
-        raise ErroDrive("O Google não liberou o acesso. Tente de novo e aceite a permissão.")
+    if ESCOPO not in dados.get("scope", "").split():
+        raise FalhaAoConectar("permissao", "sem drive.file")
+    if not dados.get("refresh_token"):
+        raise FalhaAoConectar("erro", "sem refresh_token")
     conta = _http(
         "GET",
         f"{API}/about",
@@ -102,7 +121,8 @@ def trocar_codigo(codigo):
         headers={"Authorization": f"Bearer {dados['access_token']}"},
     )
     if not conta.ok:
-        raise ErroDrive("O Google Drive não respondeu. Confira se a API do Drive está ativada.")
+        desativada = "accessNotConfigured" in conta.text or "SERVICE_DISABLED" in conta.text
+        raise FalhaAoConectar("api" if desativada else "erro", f"about {conta.status_code}")
     return dados["refresh_token"], conta.json()["user"]["emailAddress"]
 
 

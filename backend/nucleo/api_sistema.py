@@ -182,8 +182,10 @@ class RetornoGoogle(APIView):
                     resultado = "outra-conta"
                 else:
                     drive.salvar_conexao(token, email)
+            except drive.FalhaAoConectar as erro:
+                resultado = erro.motivo
             except drive.ErroDrive:
-                resultado = "erro"
+                resultado = "conexao"
         return HttpResponseRedirect(f"{settings.URL_BASE}/configuracoes?google={resultado}")
 
 

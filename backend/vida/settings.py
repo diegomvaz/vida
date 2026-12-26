@@ -31,8 +31,8 @@ if DEBUG:
 
 # Endereço usado na volta da autorização do Google; precisa ser igual ao cadastrado lá.
 URL_BASE = f"https://{DOMINIO}" if DOMINIO else "http://localhost:5173"
-GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
-GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip(" \"'\r\n")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip(" \"'\r\n")
 
 INSTALLED_APPS = [
     "django.contrib.auth",

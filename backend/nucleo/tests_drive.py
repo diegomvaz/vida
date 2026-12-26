@@ -52,6 +52,8 @@ class GoogleFalso:
     def __init__(self):
         self.itens, self.envios, self.n = {}, {}, 0
         self.revogado = self.fora_do_ar = self.perder_resposta = self.corromper = False
+        self.erro_token = None
+        self.api_desativada = False
         self.escopo, self.email = drive.ESCOPO, "eu@example.com"
 
     def __call__(self, metodo, url, params=None, headers=None, data=None, json=None):
@@ -59,6 +61,8 @@ class GoogleFalso:
             raise drive.ErroDrive("Sem conexão com o Google.")
         params = params or {}
         if url == drive.TOKEN:
+            if self.erro_token:
+                return Resposta(401, {"error": self.erro_token})
             if self.revogado:
                 return Resposta(400, {"error": "invalid_grant"})
             return Resposta(200, {"access_token": "a", "refresh_token": "longo", "scope": self.escopo})
@@ -67,6 +71,8 @@ class GoogleFalso:
             return Resposta()
         assert headers["Authorization"] == "Bearer a"
         if url.endswith("/about"):
+            if self.api_desativada:
+                return Resposta(403, {"error": {"errors": [{"reason": "accessNotConfigured"}]}})
             return Resposta(200, {"user": {"emailAddress": self.email}})
         if url == drive.ENVIO:
             self.envios["sessao"] = globals()["json"].loads(data)
@@ -160,7 +166,21 @@ class DriveTest(TestCase):
         r = self.client.get("/api/google/retorno", {"code": "c", "state": ""})
         self.assertIn("cancelado", r["Location"])
         self.google.escopo = "openid"
-        self.assertEqual(self.conectar(), "erro")
+        self.assertEqual(self.conectar(), "permissao")
+        self.google.escopo = drive.ESCOPO
+        self.google.api_desativada = True
+        self.assertEqual(self.conectar(), "api")
+        self.google.api_desativada = False
+        for erro, motivo in (("invalid_client", "credencial"), ("invalid_grant", "erro")):
+            self.google.erro_token = erro
+            with self.assertLogs("nucleo.drive", "WARNING") as log:
+                self.assertEqual(self.conectar(), motivo)
+            self.assertIn(erro, log.output[0])
+            self.assertNotIn("segredo", log.output[0])
+        self.google.erro_token = None
+        self.google.fora_do_ar = True
+        self.assertEqual(self.conectar(), "conexao")
+        self.google.fora_do_ar = False
         self.assertFalse(ConexaoGoogle.objects.exists())
 
     def test_nao_troca_de_conta_com_arquivos_na_anterior(self):
