@@ -66,6 +66,16 @@ def foto_simples(cor_a, cor_b):
     return saida.getvalue()
 
 
+def rosto_simples(fundo, pele, roupa):
+    foto = Image.new("RGB", (480, 480), fundo)
+    desenho = ImageDraw.Draw(foto)
+    desenho.ellipse((70, 330, 410, 700), fill=roupa)
+    desenho.ellipse((150, 100, 330, 320), fill=pele)
+    saida = BytesIO()
+    foto.save(saida, "JPEG", quality=85)
+    return saida.getvalue()
+
+
 def limpar():
     return sum(m.objects.filter(id__range=FAIXA).delete()[0] for m in MODELOS)
 
@@ -134,6 +144,12 @@ class Command(BaseCommand):
                 como_conheci=conheci,
                 observacoes=obs,
             )
+        for quem, cores in (
+            ("Júlia", ("#f0c987", "#8d5a3b", "#28536b")),
+            ("Rafael", ("#a9c5a0", "#e2b48f", "#7b2d26")),
+            ("Beatriz", ("#c9b6e4", "#c68863", "#2f3b36")),
+        ):
+            arquivos.guardar("pessoa", self.p[quem], "perfil", "perfil.jpg", rosto_simples(*cores))
         bairros = {
             "masp": "Bela Vista", "pina": "Luz", "circo": "Lapa", "pelo": "Centro", "bistro": "Pinheiros",
             "clinica": "Vila Mariana", "lab": "Vila Mariana", "campus": "Santana", "cantina": "Bela Vista",

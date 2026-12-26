@@ -753,7 +753,7 @@ export function PaginaEspecialidade() {
           <ul className="itens">
             {g.profissionais.map((p) => (
               <li key={p.id}>
-                <Avatar nome={p.nome} />
+                <Avatar nome={p.nome} pessoa={p.pessoa} />
                 <Link to={`/pessoas/${p.pessoa}`} className="corpo">
                   {p.nome}
                   {p.registro && <small>{p.registro}</small>}
@@ -799,7 +799,7 @@ export function Profissionais() {
           <ul className="itens">
             {consulta.data.map((p) => (
               <li key={p.id}>
-                <Avatar nome={p.nome} />
+                <Avatar nome={p.nome} pessoa={p.pessoa} />
                 <button className="corpo" onClick={() => setAberto(p)}>
                   {p.nome}
                   <Partes itens={[p.especialidade, p.registro]} />
@@ -861,7 +861,7 @@ export function PaginaConsulta() {
         titulo={c.profissional_nome}
         sub={c.motivo}
         voltar={[rotaDaEspecialidade(c.especialidade), c.especialidade || "Sem especialidade"]}
-        icone={<Avatar nome={c.profissional_nome} grande />}
+        icone={<Avatar nome={c.profissional_nome} pessoa={c.profissional_pessoa} grande />}
       >
         <button onClick={() => setFolha("editar")}>
           <Pencil aria-hidden="true" />

@@ -84,7 +84,7 @@ export function Lembrancas(props: { dia: string; recordacoes: Recordacao[]; nest
               <footer>
                 {pessoas.length > 0 && (
                   <span>
-                    <Avatares nomes={pessoas} />
+                    <Avatares pessoas={r.pessoas} />
                     com {listar(pessoas.map((n) => n.split(" ")[0]))}
                   </span>
                 )}
@@ -113,7 +113,7 @@ export function Aniversarios(props: {
       <ul className="itens">
         {props.aniversarios.map((a) => (
           <li key={a.pessoa}>
-            <Avatar nome={a.nome} />
+            <Avatar nome={a.nome} pessoa={a.pessoa} />
             <Link to={`/pessoas/${a.pessoa}`} className="corpo">
               {a.nome}
               {a.idade && <small>{a.idade} anos</small>}

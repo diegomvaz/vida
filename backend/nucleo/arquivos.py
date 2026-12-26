@@ -31,13 +31,17 @@ class Dono:
     pasta: str
     papeis: tuple
     ano: Callable
+    foto_unica: tuple = ()
 
 
 DONOS: dict[str, Dono] = {}
 
 
-def registrar(tipo, modelo, pasta, papeis, ano=lambda objeto: timezone.localdate().year):
-    DONOS[tipo] = Dono(modelo, pasta, papeis, ano)
+def registrar(
+    tipo, modelo, pasta, papeis, ano=lambda objeto: timezone.localdate().year, foto_unica=()
+):
+    """Os papéis em `foto_unica` só aceitam foto, e cada uma substitui a anterior."""
+    DONOS[tipo] = Dono(modelo, pasta, papeis, ano, foto_unica)
 
     def excluir_junto(instance, **_):
         for arquivo in visiveis().filter(dono_tipo=tipo, dono_id=instance.pk):
@@ -84,7 +88,7 @@ def guardar(dono_tipo, objeto, papel, nome, conteudo):
             miniatura, data_original = _ler_imagem(conteudo)
         except Exception as erro:  # O Pillow levanta tipos variados em fotos danificadas.
             registro.info("Foto sem miniatura (%s)", type(erro).__name__)
-    return Arquivo.objects.create(
+    novo = Arquivo.objects.create(
         dono_tipo=dono_tipo,
         dono_id=objeto.pk,
         papel=papel,
@@ -96,6 +100,11 @@ def guardar(dono_tipo, objeto, papel, nome, conteudo):
         data_original=data_original,
         conteudo=conteudo,
     )
+    if papel in dono.foto_unica:
+        anteriores = visiveis().filter(dono_tipo=dono_tipo, dono_id=objeto.pk, papel=papel)
+        for anterior in anteriores.exclude(pk=novo.pk):
+            excluir(anterior)
+    return novo
 
 
 def visiveis():

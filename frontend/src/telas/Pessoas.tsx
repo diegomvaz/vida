@@ -6,6 +6,7 @@ import { useNavigate, useParams, Link } from "react-router";
 
 import { Carregando, Folha } from "../componentes/base";
 import { FormRegistro } from "../componentes/FormRegistro";
+import { FotoDoPerfil } from "../componentes/FotoPerfil";
 import { ItemTarefa } from "../componentes/ItemTarefa";
 import {
   Avatar,
@@ -67,7 +68,7 @@ export function ListaPessoas() {
           <ul className="itens">
             {visiveis.map((p) => (
               <li key={p.id}>
-                <Avatar nome={p.nome} />
+                <Avatar nome={p.nome} pessoa={p.id} />
                 <Link to={`/pessoas/${p.id}`} className="corpo">
                   {p.nome}
                   <Partes itens={[p.apelido, aniversario(p)]} />
@@ -126,7 +127,7 @@ export function PaginaPessoa() {
         titulo={p.nome}
         sub={[p.apelido, VINCULOS[p.vinculo]].filter(Boolean).join(", ")}
         voltar={["/pessoas", "Pessoas"]}
-        icone={<Avatar nome={p.nome} grande />}
+        icone={<FotoDoPerfil pessoa={p} />}
       >
         <button onClick={() => setEditando(true)}>
           <Pencil aria-hidden="true" />

@@ -36,6 +36,8 @@ export type Pessoa = {
   nome: string;
   apelido: string;
   vinculo: string;
+  /** Id do arquivo com a foto de perfil. */
+  foto: string | null;
   aniversario_dia: number | null;
   aniversario_mes: number | null;
   aniversario_ano: number | null;
@@ -122,6 +124,7 @@ export type Consulta = {
   id: string;
   profissional: string;
   profissional_nome: string;
+  profissional_pessoa: string;
   especialidade: string;
   data_hora: string;
   local: string | null;

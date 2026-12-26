@@ -172,7 +172,7 @@ function Conteudo({ tarefa }: { tarefa: Tarefa }) {
               <ul className="itens">
                 {comQuem.map((p) => (
                   <li key={p.id}>
-                    <Avatar nome={p.nome} />
+                    <Avatar nome={p.nome} pessoa={p.id} />
                     <Link to={`/pessoas/${p.id}`} className="corpo">
                       {p.nome}
                       {p.telefone && <small>{p.telefone}</small>}

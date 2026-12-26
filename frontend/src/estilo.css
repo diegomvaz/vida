@@ -186,6 +186,19 @@ kbd { margin-left: auto; padding: 0.1rem 0.35rem; border: 1px solid var(--linha)
 .data-bloco i { font-style: normal; font-size: 0.6875rem; color: var(--c, var(--tinta-3)); font-weight: 520; }
 .avatar { display: grid; place-items: center; flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; font-size: 0.75rem; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 15%, var(--papel)); }
 .avatar.grande { width: 4rem; height: 4rem; font-size: 1.35rem; }
+.avatar { overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.foto-perfil { position: relative; flex: none; border-radius: 50%; cursor: pointer; }
+.foto-perfil:focus-within { outline: 2px solid var(--marca); outline-offset: 3px; }
+.foto-perfil-marca { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 2px solid var(--papel); border-radius: 50%; background: var(--marca); color: var(--sobre-marca); }
+.foto-perfil-marca svg { width: 0.85rem; height: 0.85rem; }
+.foto-perfil.ocupado { opacity: 0.6; }
+.recorte { position: relative; justify-self: center; width: min(100%, 20rem, 50dvh); aspect-ratio: 1; border-radius: var(--raio); overflow: hidden; background: var(--relevo); cursor: grab; touch-action: none; user-select: none; }
+.recorte:active { cursor: grabbing; }
+.recorte:focus-visible { outline: 2px solid var(--marca); outline-offset: 3px; }
+.recorte canvas { display: block; width: 100%; height: 100%; }
+.recorte::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 20rem rgb(10 18 14 / 0.55), inset 0 0 0 2px rgb(255 255 255 / 0.85); pointer-events: none; }
+.campo input[type="range"] { padding: 0; border: 0; box-shadow: none; background: none; accent-color: var(--marca); }
 .avatares { display: flex; }
 .avatares .avatar { width: 1.75rem; height: 1.75rem; font-size: 0.625rem; box-shadow: 0 0 0 2px var(--papel); }
 .avatares .avatar + .avatar { margin-left: -0.3rem; }

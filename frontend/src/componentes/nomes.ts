@@ -10,3 +10,10 @@ export function useNomes() {
   const nomes = (ids: string[]) => ids.flatMap((i) => mapa.get(i) ?? []);
   return { pessoas, locais, nomes };
 }
+
+/** Endereço da foto de perfil, se a pessoa tiver uma. */
+export function useFoto(pessoa?: string) {
+  const { data } = useQuery<Pessoa[]>({ queryKey: ["pessoas"], enabled: !!pessoa });
+  const foto = pessoa && data?.find((p) => p.id === pessoa)?.foto;
+  return foto ? `/api/arquivos/${foto}/miniatura` : null;
+}

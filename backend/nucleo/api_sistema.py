@@ -43,8 +43,13 @@ class DadosArquivo(serializers.Serializer):
         return arquivo
 
     def validate(self, dados):
-        if dados["papel"] not in arquivos.DONOS[dados["dono_tipo"]].papeis:
+        dono = arquivos.DONOS[dados["dono_tipo"]]
+        if dados["papel"] not in dono.papeis:
             raise serializers.ValidationError({"papel": "Este registro não aceita esse anexo."})
+        inicio = dados["arquivo"].read(16)
+        dados["arquivo"].seek(0)
+        if dados["papel"] in dono.foto_unica and arquivos.tipo_do_arquivo(inicio) == "application/pdf":
+            raise serializers.ValidationError({"arquivo": "Envie uma foto em JPG, PNG ou WebP."})
         return dados
 
 

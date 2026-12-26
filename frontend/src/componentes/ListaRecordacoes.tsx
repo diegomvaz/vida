@@ -44,7 +44,7 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
               <Miniatura arquivo={r.arquivos.find(ehFoto)!} className="miniatura passa" />
             )}
             <span className="lado passa">
-              <Avatares nomes={nomes(r.pessoas)} />
+              <Avatares pessoas={r.pessoas} />
             </span>
           </li>
         );

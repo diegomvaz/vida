@@ -29,6 +29,7 @@ proteção CSRF. Não há token guardado no navegador nem CORS.
 Cada módulo registra na busca o que pode ser encontrado (`apps.py`), sem que o núcleo o importe.
 
 Exames, consultas, recordações e tarefas aceitam fotos e PDFs, de até 25 MB, que só abrem com login.
+Cada pessoa pode ter uma foto de perfil; o corte é feito no navegador e só ele é enviado.
 
 As buscas públicas partem do servidor e levam só o texto digitado nelas: endereços vêm do
 [Photon](https://photon.komoot.io) e do [ViaCEP](https://viacep.com.br); telefone, site e horário dos lugares,

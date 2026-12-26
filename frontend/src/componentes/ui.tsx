@@ -7,11 +7,12 @@ import {
   type LucideIcon,
   UserRound,
 } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { type ButtonHTMLAttributes, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 
 import { partesDaData } from "../formato";
 import type { Precisao } from "../tipos";
+import { useFoto, useNomes } from "./nomes";
 
 export type Modulo = "tarefas" | "saude" | "recordacoes" | "estudos" | "pessoas";
 export const ICONES: Record<Modulo, LucideIcon> = {
@@ -156,7 +157,18 @@ export const Situacao = ({ valor, nomes }: { valor: string; nomes: Record<string
 );
 
 const CORES: Modulo[] = ["tarefas", "saude", "recordacoes", "estudos"];
-export function Avatar({ nome, grande }: { nome: string; grande?: boolean }) {
+/** A foto da pessoa ou, sem ela, as iniciais. */
+export function Avatar(props: {
+  nome: string;
+  pessoa?: string;
+  /** Usada no lugar da foto salva, como a prévia de uma foto nova. */
+  imagem?: string | null;
+  grande?: boolean;
+}) {
+  const { nome, grande } = props;
+  const salva = useFoto(props.pessoa);
+  const imagem = props.imagem ?? salva;
+  const [falhou, setFalhou] = useState<string | null>(null);
   const partes = nome.replace(/^(Dra?|Prof|Seu)\.? /, "").split(/\s+/);
   const iniciais = (partes[0]?.[0] ?? "") + (partes.length > 1 ? partes.at(-1)![0] : "");
   const soma = [...nome].reduce((s, c) => s + c.charCodeAt(0), 0);
@@ -166,19 +178,27 @@ export function Avatar({ nome, grande }: { nome: string; grande?: boolean }) {
       title={nome}
       aria-hidden="true"
     >
-      {iniciais.toUpperCase()}
+      {imagem && imagem !== falhou ? (
+        <img src={imagem} alt="" onError={() => setFalhou(imagem)} />
+      ) : (
+        iniciais.toUpperCase()
+      )}
     </span>
   );
 }
 
-export const Avatares = ({ nomes }: { nomes: string[] }) =>
-  nomes.length ? (
-    <span className="avatares" aria-label={`Com ${nomes.join(", ")}`}>
-      {nomes.slice(0, 4).map((n) => (
-        <Avatar key={n} nome={n} />
+export function Avatares({ pessoas }: { pessoas: string[] }) {
+  const { pessoas: todas } = useNomes();
+  const presentes = todas.filter((p) => pessoas.includes(p.id));
+  if (!presentes.length) return null;
+  return (
+    <span className="avatares" aria-label={`Com ${presentes.map((p) => p.nome).join(", ")}`}>
+      {presentes.slice(0, 4).map((p) => (
+        <Avatar key={p.id} nome={p.nome} pessoa={p.id} />
       ))}
     </span>
-  ) : null;
+  );
+}
 
 export function DataBloco(props: { iso: string; precisao?: Precisao; modulo?: Modulo }) {
   const { dia, mes } = partesDaData(props.iso);

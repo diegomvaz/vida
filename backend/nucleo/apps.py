@@ -5,9 +5,13 @@ class NucleoConfig(AppConfig):
     name = "nucleo"
 
     def ready(self):
+        from . import arquivos
         from .busca import registrar
         from .models import Local, Pessoa
 
+        arquivos.registrar(
+            "pessoa", Pessoa, pasta="Pessoas", papeis=("perfil",), foto_unica=("perfil",)
+        )
         registrar(
             Pessoa,
             "Pessoas",

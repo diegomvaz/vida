@@ -10,11 +10,12 @@ import { useEnviar } from "./enviar";
 import { BotaoIcone, Painel, Partes, Selo } from "./ui";
 
 // Com esta lista, o iPhone converte as fotos para JPG antes de enviar.
-const ACEITOS = "application/pdf,image/jpeg,image/png,image/webp";
+export const FOTOS = "image/jpeg,image/png,image/webp";
+const ACEITOS = `application/pdf,${FOTOS}`;
 const MAXIMO = 25 * 1024 * 1024;
 
 /** O registro a que o arquivo pertence; o tipo é o nome usado pela API. */
-export type Dono = { tipo: "exame" | "consulta" | "recordacao" | "tarefa"; id: string };
+export type Dono = { tipo: "exame" | "consulta" | "recordacao" | "tarefa" | "pessoa"; id: string };
 
 export function enviarArquivo(dono: Dono, papel: string, arquivo: File) {
   if (arquivo.size > MAXIMO) return Promise.reject(new Error("O arquivo passa de 25 MB."));
@@ -73,6 +74,7 @@ export function EscolherArquivo(props: {
   rotulo: string;
   ocupado?: boolean;
   varios?: boolean;
+  soFotos?: boolean;
   aoEscolher: (arquivos: File[]) => void;
 }) {
   return (
@@ -82,7 +84,7 @@ export function EscolherArquivo(props: {
       <input
         type="file"
         className="oculto"
-        accept={ACEITOS}
+        accept={props.soFotos ? FOTOS : ACEITOS}
         multiple={props.varios}
         disabled={props.ocupado}
         onChange={(e) => {

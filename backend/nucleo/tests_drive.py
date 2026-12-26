@@ -132,6 +132,24 @@ class DriveTest(TestCase):
         self.client.force_login(Usuario.objects.create_user("diego", password="x"))
         self.exame = Exame.objects.create(nome="Raio X", situacao="realizado", data_realizacao="2025-03-01")
 
+    def test_foto_de_perfil(self):
+        pessoa = self.client.post("/api/pessoas", {"nome": "Ana"}, format="json").data
+        self.assertIsNone(pessoa["foto"])
+        rota = f"/api/pessoas/{pessoa['id']}"
+        enviar = lambda conteudo: self.enviar(conteudo, "perfil.jpg", "perfil", "pessoa", pessoa["id"])
+        self.assertEqual(enviar(PDF).status_code, 400)
+        primeira = enviar(foto(480, 480)).data["id"]
+        self.assertEqual(str(self.client.get(rota).data["foto"]), primeira)
+        # A nova substitui a anterior, também na lista.
+        segunda = enviar(foto(480, 480)).data["id"]
+        self.assertEqual(str(self.client.get("/api/pessoas").data[0]["foto"]), segunda)
+        self.assertFalse(Arquivo.objects.filter(pk=primeira).exists())
+        self.client.delete(f"/api/arquivos/{segunda}")
+        self.assertIsNone(self.client.get(rota).data["foto"])
+        enviar(foto(480, 480))
+        self.client.delete(rota)
+        self.assertFalse(Arquivo.objects.filter(dono_tipo="pessoa").exists())
+
     def enviar(self, conteudo=PDF, nome="pedido.pdf", papel="pedido", tipo="exame", dono=None):
         return self.client.post(
             "/api/arquivos",

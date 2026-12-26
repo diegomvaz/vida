@@ -3,6 +3,7 @@ from django.db import models, transaction
 from django.utils.dateparse import parse_date
 from rest_framework import serializers, viewsets
 
+from .arquivos import por_dono
 from .models import Local, Pessoa
 
 
@@ -90,9 +91,15 @@ def data_valida(texto):
 
 
 class SerializadorPessoa(SerializadorBase):
+    foto = serializers.SerializerMethodField()
+
     class Meta:
         model = Pessoa
         fields = "__all__"
+
+    def get_foto(self, pessoa):
+        fotos = por_dono("pessoa", self.context)[pessoa.pk]
+        return fotos[-1].pk if fotos else None
 
 
 class SerializadorLocal(SerializadorBase):

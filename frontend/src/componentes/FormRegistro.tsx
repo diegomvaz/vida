@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 
 import { api, atualizarDados, consultas } from "../api";
 import { CampoArquivos, type Dono, enviarVarios } from "./Anexos";
+import { CampoFoto } from "./FotoPerfil";
 import { BotaoExcluir, Campo, Erro, useAviso } from "./base";
 import { dataCurta, mesmoNome } from "../formato";
 import { Etiquetas } from "./Etiquetas";
@@ -33,6 +34,8 @@ export type CampoDef = Comum &
     | { tipo: "ref" | "refs"; rota: string; criar?: boolean; emLista?: boolean; exceto?: string; criarCom?: Dados | ((dados: Dados) => Dados) }
     // Os arquivos vão depois de salvar, quando o registro já existe.
     | { tipo: "arquivos"; dono: Dono["tipo"]; papel: string; legenda?: (dados: Dados) => string }
+    /** Uma foto só, que o registro informa pelo id do arquivo. */
+    | { tipo: "foto"; dono: Dono["tipo"]; papel: string }
     | { tipo: "livre"; chaves?: string[]; render: (dados: Dados, mudar: Mudar) => ReactNode }
   );
 
@@ -119,7 +122,7 @@ export function FormRegistro<T extends { id: string }>(props: {
           envio[c.nome] = [...new Set(ids)];
         }
       }
-      const anexos = campos.filter((c) => c.tipo === "arquivos");
+      const anexos = campos.filter((c) => c.tipo === "arquivos" || c.tipo === "foto");
       for (const c of anexos) delete envio[c.nome];
       const registro = await api<T>(
         id ? `${rota}/${id}` : rota,
@@ -127,8 +130,14 @@ export function FormRegistro<T extends { id: string }>(props: {
         props.preparar ? props.preparar(envio) : envio,
       );
       const erros: string[] = [];
-      for (const c of anexos)
-        erros.push(...(await enviarVarios({ tipo: c.dono, id: registro.id }, c.papel, dados[c.nome] ?? [])));
+      for (const c of anexos) {
+        const valor = dados[c.nome];
+        const novos = c.tipo === "arquivos" ? (valor ?? []) : valor instanceof File ? [valor] : [];
+        erros.push(...(await enviarVarios({ tipo: c.dono, id: registro.id }, c.papel, novos)));
+        // A foto retirada no formulário só sai de fato ao salvar.
+        const anterior = props.inicial[c.nome];
+        if (c.tipo === "foto" && anterior && !valor) await api(`arquivos/${anterior}`, "DELETE");
+      }
       return { registro, erros };
     },
     onSuccess: ({ registro, erros }) => {
@@ -199,6 +208,8 @@ function Entrada({ campo: c, dados, mudar }: { campo: CampoDef; dados: Dados; mu
           guardados={dados.arquivos?.length}
         />
       );
+    case "foto":
+      return <CampoFoto nome={dados.nome ?? ""} valor={valor ?? null} aoMudar={definir} />;
     case "caixa":
       return (
         <label className="caixa">

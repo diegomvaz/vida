@@ -87,6 +87,7 @@ class SerializadorPergunta(serializers.Serializer):
 class SerializadorConsulta(SerializadorBase):
     perguntas = serializers.JSONField(required=False)
     profissional_nome = serializers.CharField(source="profissional.pessoa.nome", read_only=True)
+    profissional_pessoa = serializers.UUIDField(source="profissional.pessoa_id", read_only=True)
     especialidade = serializers.CharField(source="profissional.especialidade", read_only=True)
     local_nome = serializers.CharField(source="local.nome", read_only=True, default=None)
 
