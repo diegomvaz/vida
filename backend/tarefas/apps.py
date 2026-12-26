@@ -15,6 +15,6 @@ class TarefasConfig(AppConfig):
             Tarefa,
             "Tarefas",
             rota=lambda t: f"/tarefas/{t.pk}",
-            textos=lambda t: [t.area, t.comodo, t.detalhes],
+            textos=lambda t: [t.area, t.detalhes],
             detalhe=lambda t: t.get_situacao_display().lower(),
         )

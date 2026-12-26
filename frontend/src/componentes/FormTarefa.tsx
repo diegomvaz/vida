@@ -6,16 +6,25 @@ import { api, atualizarDados } from "../api";
 import { AREAS, codigoArea, isoEm, nomeArea, SEMANA } from "../formato";
 import type { Regra, Tarefa } from "../tipos";
 import { Campo, Erro, useAviso } from "./base";
+import { type CampoRef, type Referencia, resolver, VariosComCriacao } from "./FormRegistro";
 
 const NOVA = {
   titulo: "",
   area: "outras",
-  comodo: "",
+  pessoas: [] as Referencia[],
   detalhes: "",
   proximo_prazo: isoEm(0) as string | null,
   prioridade: "normal" as Tarefa["prioridade"],
   repeticao: "nenhuma" as Tarefa["repeticao"],
   regra_repeticao: {} as Regra,
+};
+
+const PESSOAS: CampoRef = {
+  nome: "pessoas",
+  rotulo: "Pessoas",
+  tipo: "refs",
+  rota: "pessoas",
+  criar: true,
 };
 
 const REGRA_INICIAL: Record<Tarefa["repeticao"], Regra> = {
@@ -36,7 +45,7 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
     ...(tarefa && {
       titulo: tarefa.titulo,
       area: tarefa.area,
-      comodo: tarefa.comodo,
+      pessoas: tarefa.pessoas,
       detalhes: tarefa.detalhes,
       proximo_prazo: tarefa.proximo_prazo,
       prioridade: tarefa.prioridade,
@@ -49,8 +58,11 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
   const mudar = (parte: Partial<typeof dados>) => setDados((d) => ({ ...d, ...parte }));
 
   const salvar = useMutation({
-    mutationFn: () => {
-      const envio = { ...dados, area: codigoArea(area) };
+    mutationFn: async () => {
+      // Quem foi digitado e ainda não existe é cadastrado em Pessoas.
+      const pessoas: string[] = [];
+      for (const p of dados.pessoas) pessoas.push((await resolver(PESSOAS, p))!);
+      const envio = { ...dados, pessoas: [...new Set(pessoas)], area: codigoArea(area) };
       return tarefa
         ? api<Tarefa>(`tarefas/${tarefa.id}`, "PATCH", envio)
         : api<Tarefa>("tarefas", "POST", envio);
@@ -109,33 +121,23 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
 
       {completo ? (
         <>
-          <div className="dupla">
-            <Campo rotulo="Área">
-              <input
-                list="areas"
-                maxLength={50}
-                value={area}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) => setArea(e.target.value)}
-              />
-            </Campo>
-            <Campo rotulo="Cômodo">
-              <input
-                list="comodos"
-                maxLength={80}
-                value={dados.comodo}
-                onChange={(e) => mudar({ comodo: e.target.value })}
-              />
-            </Campo>
-          </div>
+          <VariosComCriacao
+            campo={PESSOAS}
+            valor={dados.pessoas}
+            aoMudar={(pessoas) => mudar({ pessoas })}
+          />
+          <Campo rotulo="Área">
+            <input
+              list="areas"
+              maxLength={50}
+              value={area}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setArea(e.target.value)}
+            />
+          </Campo>
           <datalist id="areas">
             {unicos([...Object.values(AREAS), ...todas.map((t) => nomeArea(t.area))]).map((a) => (
               <option key={a} value={a} />
-            ))}
-          </datalist>
-          <datalist id="comodos">
-            {unicos(todas.map((t) => t.comodo)).map((c) => (
-              <option key={c} value={c} />
             ))}
           </datalist>
           <div className="dupla">
@@ -179,7 +181,7 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
       ) : (
         <button type="button" onClick={() => setCompleto(true)}>
           <ChevronDown aria-hidden="true" />
-          Repetição, área e detalhes
+          Repetição, pessoas e detalhes
         </button>
       )}
       <Erro>{salvar.error?.message}</Erro>

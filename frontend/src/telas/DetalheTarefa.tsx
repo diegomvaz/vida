@@ -11,7 +11,8 @@ import { BotaoExcluir, Carregando, Folha, useAviso } from "../componentes/base";
 import { useEnviar } from "../componentes/enviar";
 import { type CampoDef, FormRegistro } from "../componentes/FormRegistro";
 import { FormTarefa } from "../componentes/FormTarefa";
-import { Cabecalho, Fatos, Painel, Selo, Vazio } from "../componentes/ui";
+import { useNomes } from "../componentes/nomes";
+import { Avatar, Cabecalho, Fatos, Painel, Selo, Vazio } from "../componentes/ui";
 import { dataCurta, descreverRepeticao, diasAte, isoEm, nomeArea, prazo } from "../formato";
 import type { Execucao, Tarefa } from "../tipos";
 
@@ -42,6 +43,8 @@ function Conteudo({ tarefa }: { tarefa: Tarefa }) {
   const historico = useQuery<Execucao[]>({ queryKey: ["tarefas", tarefa.id, "execucoes"] });
   const { executar, ocupado } = useAcoesTarefa(tarefa);
   const { enviar } = useEnviar();
+  const { pessoas } = useNomes();
+  const comQuem = pessoas.filter((p) => tarefa.pessoas.includes(p.id));
   const rota = `tarefas/${tarefa.id}`;
   const fechar = () => setFolha(null);
   const mudarSituacao = (situacao: Tarefa["situacao"]) =>
@@ -145,7 +148,6 @@ function Conteudo({ tarefa }: { tarefa: Tarefa }) {
                   ["Repetição", descreverRepeticao(tarefa.repeticao, tarefa.regra_repeticao)],
                   ["Última vez", tarefa.ultima_vez ? dataCurta(tarefa.ultima_vez) : "ainda não feita"],
                   ["Área", nomeArea(tarefa.area)],
-                  ["Cômodo", tarefa.comodo],
                   ["Prioridade", tarefa.prioridade !== "normal" && tarefa.prioridade],
                   [
                     "Ligada a",
@@ -157,6 +159,21 @@ function Conteudo({ tarefa }: { tarefa: Tarefa }) {
               />
             </div>
           </Painel>
+          {comQuem.length > 0 && (
+            <Painel titulo="Pessoas" total={comQuem.length}>
+              <ul className="itens">
+                {comQuem.map((p) => (
+                  <li key={p.id}>
+                    <Avatar nome={p.nome} />
+                    <Link to={`/pessoas/${p.id}`} className="corpo">
+                      {p.nome}
+                      {p.telefone && <small>{p.telefone}</small>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Painel>
+          )}
           <AnexosDe
             dono={{ tipo: "tarefa", id: tarefa.id }}
             papel="documento"

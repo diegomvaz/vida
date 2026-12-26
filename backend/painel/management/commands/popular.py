@@ -163,7 +163,7 @@ class Command(BaseCommand):
             )
         }
 
-    def tarefa(self, titulo, prazo, area="outras", historico=(), **campos):
+    def tarefa(self, titulo, prazo, area="outras", historico=(), pessoas=(), **campos):
         regra = campos.get("regra_repeticao")
         if campos.get("repeticao") == "calendario":
             regra["ancora"] = self.dia(prazo).isoformat()
@@ -174,6 +174,7 @@ class Command(BaseCommand):
             proximo_prazo=None if prazo is None else self.dia(prazo),
             **campos,
         )
+        t.pessoas.set(self.p[nome] for nome in pessoas)
         for dias, resultado, *resto in historico:
             Execucao.objects.create(
                 tarefa=t,
@@ -211,25 +212,26 @@ class Command(BaseCommand):
         ).days
         feitas = [(7, "feita"), (14, "feita"), (21, "pulada"), (28, "feita"), (35, "feita")]
         t = self.tarefa
-        t("Regar as plantas da varanda", 0, "outras", [(3, "feita"), (6, "feita"), (10, "feita")], comodo="Varanda", **apos(3))
-        t("Lavar roupa clara", 0, "roupa", feitas, comodo="Lavanderia", **semanal(self.hoje.weekday()))
+        t("Regar as plantas da varanda", 0, "outras", [(3, "feita"), (6, "feita"), (10, "feita")], **apos(3))
+        t("Lavar roupa clara", 0, "roupa", feitas, **semanal(self.hoje.weekday()))
         t("Responder o síndico sobre a obra", 0, prioridade="alta", detalhes="Confirmar:\n\n- horário permitido\n- uso do elevador de serviço")
         t("Comprar ração e areia do gato", 0)
-        t("Trocar o filtro de água", -4, "manutencao", [(94, "feita", "Refil original"), (186, "feita", "Refil original"), (280, "feita")], comodo="Cozinha", prioridade="alta", detalhes="1. Fechar o registro\n2. Girar o refil para a **esquerda**\n3. Deixar correr água por 2 minutos", **apos(90))
-        t("Limpar os armários da cozinha", -2, "limpeza", [(62, "feita"), (121, "feita")], comodo="Cozinha", **apos(2, "meses"))
-        t("Devolver o livro da Marina", -9)
-        t("Trocar a roupa de cama", sabado, "roupa", feitas, comodo="Quarto", **semanal(5))
-        t("Aspirar a casa", sabado, "limpeza", feitas, comodo="Sala", **semanal(5))
-        t("Lavar o banheiro", sabado + 1, "limpeza", feitas[:3], comodo="Banheiro", **semanal(6))
+        t("Ligar para a vó", 0, pessoas=("Helena",), **semanal(self.hoje.weekday()))
+        t("Trocar o filtro de água", -4, "manutencao", [(94, "feita", "Refil original"), (186, "feita", "Refil original"), (280, "feita")], prioridade="alta", detalhes="1. Fechar o registro\n2. Girar o refil para a **esquerda**\n3. Deixar correr água por 2 minutos", **apos(90))
+        t("Limpar os armários da cozinha", -2, "limpeza", [(62, "feita"), (121, "feita")], **apos(2, "meses"))
+        t("Devolver o livro da Marina", -9, pessoas=("Marina",))
+        t("Trocar a roupa de cama", sabado, "roupa", feitas, **semanal(5))
+        t("Aspirar a casa", sabado, "limpeza", feitas, **semanal(5))
+        t("Lavar o banheiro", sabado + 1, "limpeza", feitas[:3], **semanal(6))
         t("Pagar o condomínio", 12, "outras", [(18, "feita"), (48, "feita")], **mensal(self.dia(12).day))
-        t("Limpar o ar-condicionado", 21, "manutencao", [(69, "feita", "Limpeza completa", jorge)], comodo="Quarto", **apos(90))
-        t("Revisar a caixa de gordura", 40, "manutencao", [(140, "feita", "Trocou a vedação", jorge)], comodo="Cozinha", **apos(6, "meses"))
-        t("Organizar as fotos da viagem", 5)
+        t("Limpar o ar-condicionado", 21, "manutencao", [(69, "feita", "Limpeza completa", jorge)], **apos(90))
+        t("Revisar a caixa de gordura", 40, "manutencao", [(140, "feita", "Trocou a vedação", jorge)], **apos(6, "meses"))
+        t("Organizar as fotos da viagem", 5, pessoas=("Marina", "Rafael"))
         t("Levar o casaco para consertar", 2, "roupa")
-        t("Descobrir de onde vem o barulho da geladeira", None, "manutencao", comodo="Cozinha", prioridade="baixa")
+        t("Descobrir de onde vem o barulho da geladeira", None, "manutencao", prioridade="baixa")
         t("Doar as roupas que não uso", None, "roupa", prioridade="baixa")
-        t("Pintar a parede do escritório", None, "manutencao", comodo="Escritório", situacao="pausada")
-        t("Instalar a prateleira da sala", -6, "manutencao", [(6, "feita", "Usou bucha de 8 mm")], comodo="Sala", situacao="concluida")
+        t("Pintar a parede do escritório", None, "manutencao", situacao="pausada")
+        t("Instalar a prateleira da sala", -6, "manutencao", [(6, "feita", "Usou bucha de 8 mm")], situacao="concluida")
         t("Renovar o passaporte", -15, historico=[(15, "feita")], situacao="concluida")
         t("Passar aspirador no carro", 0, "limpeza", [(0, "feita")], situacao="concluida")
 

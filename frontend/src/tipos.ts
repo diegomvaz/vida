@@ -10,7 +10,7 @@ export type Tarefa = {
   id: string;
   titulo: string;
   area: string;
-  comodo: string;
+  pessoas: string[];
   detalhes: string;
   proximo_prazo: string | null;
   prioridade: "baixa" | "normal" | "alta";

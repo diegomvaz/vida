@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router";
 
 import { Carregando } from "../componentes/base";
 import { ItemTarefa } from "../componentes/ItemTarefa";
+import { useNomes } from "../componentes/nomes";
 import { NovaRapida } from "../componentes/NovaRapida";
 import { Azulejo, Cabecalho, Painel, Partes, Segmentado, Vazio } from "../componentes/ui";
 import { dataCurta, diasAte, nomeArea, plural, semAcento } from "../formato";
@@ -18,13 +19,9 @@ function grupoPrazo({ proximo_prazo }: Tarefa) {
   return GRUPOS_PRAZO[dias < 0 ? 0 : dias === 0 ? 1 : dias <= 7 ? 2 : 3];
 }
 
-const VISOES = { prazo: "Por prazo", area: "Por área", comodo: "Por cômodo" };
+const VISOES = { prazo: "Por prazo", area: "Por área", pessoa: "Por pessoa" };
 type Visao = keyof typeof VISOES;
-const GRUPO: Record<Visao, (t: Tarefa) => string> = {
-  prazo: grupoPrazo,
-  area: (t) => nomeArea(t.area),
-  comodo: (t) => t.comodo || "Sem cômodo",
-};
+const SEM_PESSOA = "Sem ninguém";
 const SITUACOES = {
   ativa: "Ativas",
   pausada: "Pausadas",
@@ -43,6 +40,7 @@ export function Tarefas() {
   const mudar = (chave: string, valor: string) =>
     setParams((p) => (p.set(chave, valor), p), { replace: true });
 
+  const { nomes } = useNomes();
   const consulta = useQuery<Tarefa[]>({ queryKey: ["tarefas"] });
   if (!consulta.data) return <Carregando consulta={consulta} />;
 
@@ -50,16 +48,26 @@ export function Tarefas() {
   const visiveis = consulta.data.filter(
     (t) =>
       t.situacao === situacao &&
-      semAcento(`${t.titulo} ${t.comodo} ${nomeArea(t.area)}`).includes(semAcento(filtro)),
+      semAcento(`${t.titulo} ${nomes(t.pessoas).join(" ")} ${nomeArea(t.area)}`).includes(semAcento(filtro)),
   );
   const grupos = new Map<string, Tarefa[]>();
   for (const t of visiveis) {
-    const nome = GRUPO[visao](t);
-    grupos.set(nome, [...(grupos.get(nome) ?? []), t]);
+    // Uma tarefa com duas pessoas aparece no grupo de cada uma.
+    const chaves =
+      visao === "prazo"
+        ? [grupoPrazo(t)]
+        : visao === "area"
+          ? [nomeArea(t.area)]
+          : t.pessoas.length
+            ? nomes(t.pessoas)
+            : [SEM_PESSOA];
+    for (const nome of chaves) grupos.set(nome, [...(grupos.get(nome) ?? []), t]);
   }
-  const nomes = [...grupos.keys()];
-  nomes.sort((a, b) =>
-    visao === "prazo" ? GRUPOS_PRAZO.indexOf(a) - GRUPOS_PRAZO.indexOf(b) : a.localeCompare(b, "pt-BR"),
+  const titulos = [...grupos.keys()];
+  titulos.sort((a, b) =>
+    visao === "prazo"
+      ? GRUPOS_PRAZO.indexOf(a) - GRUPOS_PRAZO.indexOf(b)
+      : Number(a === SEM_PESSOA) - Number(b === SEM_PESSOA) || a.localeCompare(b, "pt-BR"),
   );
 
   return (
@@ -99,7 +107,7 @@ export function Tarefas() {
         </Vazio>
       )}
       {situacao === "ativa"
-        ? nomes.map((nome) => (
+        ? titulos.map((nome) => (
             <Painel key={nome} titulo={nome} total={grupos.get(nome)!.length}>
               <ul className="itens">
                 {grupos.get(nome)!.map((t) => (
@@ -116,7 +124,7 @@ export function Tarefas() {
                     <Azulejo modulo="tarefas" />
                     <Link to={`/tarefas/${t.id}`} className="corpo">
                       {t.titulo}
-                      <Partes itens={[nomeArea(t.area), t.comodo]} />
+                      <Partes itens={[nomeArea(t.area), nomes(t.pessoas).join(", ")]} />
                     </Link>
                     {t.ultima_vez && (
                       <span className="lado passa">feita em {dataCurta(t.ultima_vez)}</span>

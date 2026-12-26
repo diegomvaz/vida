@@ -4,10 +4,12 @@ import { Link } from "react-router";
 import { descreverRepeticao, diasAte, isoEm, nomeArea, prazo } from "../formato";
 import type { Tarefa } from "../tipos";
 import { useAcoesTarefa } from "./acoes";
-import { BotaoIcone, Partes, Selo } from "./ui";
+import { useNomes } from "./nomes";
+import { Avatares, BotaoIcone, Partes, Selo } from "./ui";
 
 export function ItemTarefa({ tarefa, semPrazo }: { tarefa: Tarefa; semPrazo?: boolean }) {
   const { executar, ocupado } = useAcoesTarefa(tarefa);
+  const { nomes } = useNomes();
   const dias = tarefa.proximo_prazo === null ? null : diasAte(tarefa.proximo_prazo);
   const atrasada = dias !== null && dias < 0;
   // Um dia depois do prazo; se estiver atrasada ou sem prazo, amanhã.
@@ -34,7 +36,6 @@ export function ItemTarefa({ tarefa, semPrazo }: { tarefa: Tarefa; semPrazo?: bo
             ),
             tarefa.prioridade === "alta" && "prioridade alta",
             nomeArea(tarefa.area),
-            tarefa.comodo,
             repeticao && (
               <>
                 <Repeat aria-hidden="true" style={{ width: 12, height: 12, verticalAlign: -1 }} />{" "}
@@ -44,6 +45,11 @@ export function ItemTarefa({ tarefa, semPrazo }: { tarefa: Tarefa; semPrazo?: bo
           ]}
         />
       </Link>
+      {tarefa.pessoas.length > 0 && (
+        <span className="passa">
+          <Avatares nomes={nomes(tarefa.pessoas)} />
+        </span>
+      )}
       {tarefa.proximo_prazo && !(semPrazo && dias === 0) && (
         <span className="passa so-largo">
           <Selo tom={atrasada ? "alerta" : dias === 0 ? "bom" : "neutro"}>

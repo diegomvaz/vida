@@ -43,7 +43,7 @@ type Item = {
 };
 /** Ajuda a distinguir locais de nome parecido na lista de sugestões. */
 const detalheDe = (i: Item) => [i.bairro, i.cidade].filter(Boolean).join(", ") || undefined;
-type Referencia = string | { novo: string };
+export type Referencia = string | { novo: string };
 const rotuloDe = (i: Item) =>
   i.nome ??
   i.titulo ??
@@ -62,7 +62,7 @@ async function idPorNome(rota: string, nome: string, criarCom: Dados = {}): Prom
   return (await api<Item>(rota, "POST", dados)).id;
 }
 
-const resolver = (campo: CampoRef, r: Referencia | null, dados: Dados) =>
+export const resolver = (campo: CampoRef, r: Referencia | null, dados: Dados = {}) =>
   r && typeof r === "object"
     ? idPorNome(
         campo.rota,
@@ -284,7 +284,7 @@ function Entrada({ campo: c, dados, mudar }: { campo: CampoDef; dados: Dados; mu
   }
 }
 
-type CampoRef = Extract<CampoDef, { rota: string }>;
+export type CampoRef = Extract<CampoDef, { rota: string }>;
 type PropsRef<V> = { campo: CampoRef; valor: V; aoMudar: (v: V) => void };
 
 function useItens({ rota, exceto }: CampoRef) {
@@ -411,7 +411,7 @@ function UmComCriacao({ campo, valor, aoMudar }: PropsRef<Referencia | null>) {
   );
 }
 
-function VariosComCriacao({ campo, valor, aoMudar }: PropsRef<Referencia[]>) {
+export function VariosComCriacao({ campo, valor, aoMudar }: PropsRef<Referencia[]>) {
   const idLista = useId();
   const itens = useItens(campo);
   const [texto, setTexto] = useState("");

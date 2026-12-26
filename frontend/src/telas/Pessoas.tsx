@@ -6,6 +6,7 @@ import { useNavigate, useParams, Link } from "react-router";
 
 import { Carregando, Folha } from "../componentes/base";
 import { FormRegistro } from "../componentes/FormRegistro";
+import { ItemTarefa } from "../componentes/ItemTarefa";
 import {
   Avatar,
   Cabecalho,
@@ -19,7 +20,7 @@ import {
 import { VividoCom } from "../componentes/VividoCom";
 import { MESES, plural, semAcento, VINCULOS } from "../formato";
 import { camposPessoa, novaPessoa } from "../modulos/cadastros";
-import type { Pessoa } from "../tipos";
+import type { Pessoa, Tarefa } from "../tipos";
 
 const aniversario = (p: Pessoa) =>
   p.aniversario_dia && p.aniversario_mes
@@ -97,6 +98,20 @@ export function ListaPessoas() {
   );
 }
 
+function TarefasCom({ pessoa }: { pessoa: string }) {
+  const { data } = useQuery<Tarefa[]>({ queryKey: [`tarefas?situacao=ativa&pessoa=${pessoa}`] });
+  if (!data?.length) return null;
+  return (
+    <Painel titulo="Tarefas" total={data.length}>
+      <ul className="itens">
+        {data.map((t) => (
+          <ItemTarefa key={t.id} tarefa={t} />
+        ))}
+      </ul>
+    </Painel>
+  );
+}
+
 export function PaginaPessoa() {
   const { id } = useParams();
   const navegar = useNavigate();
@@ -119,7 +134,10 @@ export function PaginaPessoa() {
         </button>
       </Cabecalho>
       <div className="colunas">
-        <VividoCom filtro={`pessoa=${p.id}`} titulo="Vivido juntos" vazio="Nenhuma recordação com esta pessoa" />
+        <div className="pilha">
+          <TarefasCom pessoa={p.id} />
+          <VividoCom filtro={`pessoa=${p.id}`} titulo="Vivido juntos" vazio="Nenhuma recordação com esta pessoa" />
+        </div>
         <div className="pilha">
           <Painel titulo="Informações">
             <div className="recheio">

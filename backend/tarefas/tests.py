@@ -159,6 +159,20 @@ class ApiTest(TestCase):
         self.client.delete(f"/api/pessoas/{ana.pk}")
         self.assertIsNone(self.client.get(rota).data[0]["profissional_nome"])
 
+    def test_pessoas_da_tarefa(self):
+        ana, bia = (Pessoa.objects.create(nome=n) for n in ("Ana", "Bia"))
+        t = self.criar(titulo="Juntos", pessoas=[str(ana.pk), str(bia.pk)])
+        self.criar(titulo="Sozinho")
+        r = self.client.get(f"/api/tarefas?pessoa={ana.pk}").data
+        self.assertEqual([x["titulo"] for x in r], ["Juntos"])
+        # Concluir e editar outros campos não mexe nas pessoas.
+        self.assertEqual(len(self.acao(t, "execucoes", resultado="feita")["pessoas"]), 2)
+        self.client.delete(f"/api/pessoas/{ana.pk}")
+        self.assertEqual(self.client.get(f"/api/tarefas/{t['id']}").data["pessoas"], [bia.pk])
+        r = self.client.patch(f"/api/tarefas/{t['id']}", {"pessoas": []})
+        self.assertEqual(r.data["pessoas"], [])
+        self.criar(400, pessoas=["00000000-0000-0000-0000-000000000000"])
+
     def test_lista_em_ordem_de_prazo_com_sem_prazo_no_fim(self):
         for titulo, prazo in (("c", None), ("b", "2027-02-01"), ("a", "2027-03-01"), ("d", "2027-01-01")):
             self.criar(titulo=titulo, proximo_prazo=prazo)

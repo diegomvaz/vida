@@ -84,7 +84,7 @@ class GeraTarefa:
 
 
 def tarefas_com_ultima_vez():
-    return Tarefa.objects.prefetch_related("origem").annotate(
+    return Tarefa.objects.prefetch_related("origem", "pessoas").annotate(
         ultima_vez=Max("execucoes__data", filter=Q(execucoes__resultado="feita"))
     ).order_by(*Tarefa._meta.ordering)  # O Django descarta a ordem padrão ao agrupar.
 
@@ -97,6 +97,9 @@ class Tarefas(viewsets.ModelViewSet):
         origem = self.request.query_params.get("origem")
         if origem:
             consulta = consulta.filter(origem_id=origem)
+        pessoa = self.request.query_params.get("pessoa")
+        if pessoa:
+            consulta = consulta.filter(pessoas=pessoa)
         situacao = self.request.query_params.get("situacao")
         return consulta.filter(situacao=situacao) if situacao else consulta
 

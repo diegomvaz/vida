@@ -25,7 +25,8 @@ class Tarefa(ModeloBase):
     titulo = models.CharField(max_length=200)
     # Texto livre: limpeza, roupa, manutencao e outras são as áreas iniciais.
     area = models.CharField(max_length=50, default="outras")
-    comodo = models.CharField(max_length=80, blank=True)
+    # Com quem fazer, ou a quem a tarefa diz respeito.
+    pessoas = models.ManyToManyField(Pessoa, blank=True, related_name="tarefas")
     detalhes = models.TextField(blank=True)
     proximo_prazo = models.DateField(null=True, blank=True)
     prioridade = models.CharField(
