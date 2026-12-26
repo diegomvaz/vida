@@ -136,12 +136,35 @@ export type Resultado = {
   dentro_da_faixa?: boolean | null;
 };
 
-export type Anexo = {
+export type Arquivo = {
   id: string;
-  tipo: "pedido" | "laudo";
+  papel: string;
   nome: string;
   tipo_mime: string;
   tamanho: number;
+  situacao: "local" | "no_drive" | "ausente";
+};
+
+export type Sistema = {
+  avisos: string[];
+  google: {
+    configurado: boolean;
+    endereco_de_retorno: string;
+    situacao: "desconectado" | "conectado" | "revogado";
+    email: string;
+  };
+  arquivos: { no_drive: number; no_app: number; ausentes: number };
+  backup: {
+    suportado: boolean;
+    chave_criada_em: string | null;
+    historico: {
+      id: string;
+      criado_em: string;
+      situacao: "pedido" | "concluido" | "falhou";
+      tamanho: number | null;
+      erro: string;
+    }[];
+  };
 };
 
 export type Exame = {
@@ -156,7 +179,7 @@ export type Exame = {
   local_nome: string | null;
   observacao: string;
   resultados: Resultado[];
-  anexos: Anexo[];
+  anexos: Arquivo[];
 };
 
 export type Ponto = {
@@ -183,6 +206,7 @@ export type Recordacao = {
   pessoas: string[];
   relato: string;
   detalhes: Record<string, string>;
+  arquivos: Arquivo[];
   parte_de: string | null;
   parte_de_titulo: string | null;
   ocultar_no_painel: boolean;

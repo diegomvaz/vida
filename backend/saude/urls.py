@@ -12,7 +12,6 @@ rotas.register("consultas", api.Consultas)
 rotas.register("exames", api.Exames)
 
 urlpatterns = [
-    path("anexos-exame/<uuid:pk>", api.Anexo.as_view()),
     path("marcadores", api.Marcadores.as_view()),
     path("historico.pdf", api.Historico.as_view()),
     *rotas.urls,

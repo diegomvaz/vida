@@ -25,14 +25,32 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Defina SECRET_KEY no arquivo .env}
       DOMINIO: ${NOME:-vida}.${TAILNET:?Defina TAILNET no arquivo .env}
       DATABASE_URL: postgres://vida:${SENHA_BANCO:?Defina SENHA_BANCO no arquivo .env}@banco:5432/vida
-      BACKUP_CHAVE_PUBLICA: ${BACKUP_CHAVE_PUBLICA:-}
-      BACKUP_DESTINO: ${BACKUP_DESTINO:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     depends_on:
       banco:
         condition: service_healthy
       tailscale:
         condition: service_started
         restart: true
+    restart: unless-stopped
+
+  # Envia arquivos ao Google Drive e faz o backup diário.
+  rotinas:
+    build: .
+    command: ["python", "manage.py", "rotinas"]
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Defina SECRET_KEY no arquivo .env}
+      DOMINIO: ${NOME:-vida}.${TAILNET:?Defina TAILNET no arquivo .env}
+      DATABASE_URL: postgres://vida:${SENHA_BANCO:?Defina SENHA_BANCO no arquivo .env}@banco:5432/vida
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    healthcheck:
+      disable: true
+    depends_on:
+      app:
+        # O app aplica as migrações ao subir.
+        condition: service_healthy
     restart: unless-stopped
 
   banco:

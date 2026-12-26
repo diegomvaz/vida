@@ -101,3 +101,78 @@ class Local(ModeloBase):
     def clean(self):
         if (self.latitude is None) != (self.longitude is None):
             raise ValidationError({"latitude": "Informe a latitude e a longitude."})
+
+
+class ConexaoGoogle(ModeloBase):
+    """A autorização do Google Drive. Existe no máximo uma."""
+
+    class Situacao(models.TextChoices):
+        CONECTADO = "conectado", "Conectado"
+        REVOGADO = "revogado", "Autorização vencida ou retirada"
+
+    email = models.EmailField(blank=True)
+    # Criptografado com uma chave derivada de SECRET_KEY.
+    token = models.TextField()
+    situacao = models.CharField(
+        max_length=10, choices=Situacao.choices, default=Situacao.CONECTADO
+    )
+
+
+class PastaDrive(ModeloBase):
+    caminho = models.CharField(max_length=300, unique=True)
+    drive_id = models.CharField(max_length=200)
+
+
+class Arquivo(ModeloBase):
+    """Foto ou documento de qualquer módulo.
+
+    O conteúdo fica no banco até o Drive confirmar o recebimento, então uma queda
+    de conexão não perde nada. Sem Drive conectado, ele simplesmente continua aqui.
+    """
+
+    class Situacao(models.TextChoices):
+        LOCAL = "local", "Guardado no app"
+        NO_DRIVE = "no_drive", "No Google Drive"
+        AUSENTE = "ausente", "Apagado no Google Drive"
+        EXCLUINDO = "excluindo", "Sendo excluído"
+
+    # O tipo é o nome registrado pelo módulo em `arquivos.registrar`.
+    dono_tipo = models.CharField(max_length=40)
+    dono_id = models.UUIDField()
+    papel = models.CharField(max_length=20)
+    nome = models.CharField(max_length=200)
+    tipo_mime = models.CharField(max_length=50)
+    tamanho = models.PositiveIntegerField()
+    pasta = models.CharField(max_length=300)
+    data_original = models.DateTimeField(null=True, blank=True)
+    miniatura = models.BinaryField(null=True, blank=True)
+    conteudo = models.BinaryField(null=True, blank=True)
+    drive_id = models.CharField(max_length=200, blank=True)
+    situacao = models.CharField(max_length=10, choices=Situacao.choices, default=Situacao.LOCAL)
+    tentativas = models.PositiveIntegerField(default=0)
+    proxima_tentativa = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["criado_em"]
+        indexes = [models.Index(fields=["dono_tipo", "dono_id"])]
+
+
+class ChaveBackup(ModeloBase):
+    """Só a chave pública. A privada é mostrada uma vez e nunca é guardada."""
+
+    publica = models.CharField(max_length=200)
+
+
+class Backup(ModeloBase):
+    class Situacao(models.TextChoices):
+        PEDIDO = "pedido", "Na fila"
+        CONCLUIDO = "concluido", "Concluído"
+        FALHOU = "falhou", "Falhou"
+
+    situacao = models.CharField(max_length=10, choices=Situacao.choices)
+    nome = models.CharField(max_length=100, blank=True)
+    tamanho = models.PositiveBigIntegerField(null=True, blank=True)
+    erro = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-criado_em"]

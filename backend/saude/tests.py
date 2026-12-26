@@ -2,17 +2,13 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
 from nucleo.models import Local, Pessoa, Usuario
 
-from .models import AnexoExame, Profissional
+from .models import Profissional
 from .numeros import NumeroAmbiguo, ler_numero
-
-
-JPEG = b"\xff\xd8\xff\xe0" + b"0" * 40
 
 
 class NumerosTest(SimpleTestCase):
@@ -145,47 +141,6 @@ class SaudeTest(TestCase):
         self.assertEqual(self.client.get(rota).data["especialidades"], ["Endocrinologia"])
         self.client.delete(f"/api/consultas/{b}")
         self.assertEqual(self.client.get(rota).data["especialidades"], ["Urologia"])
-
-    def enviar(self, exame, conteudo, nome="pedido.pdf", tipo="pedido"):
-        return self.client.post(
-            f"/api/exames/{exame}/anexos",
-            {"tipo": tipo, "arquivo": SimpleUploadedFile(nome, conteudo)},
-            format="multipart",
-        )
-
-    def test_pedido_do_exame_em_anexo(self):
-        exame = self.criar("exames", nome="Raio X")["id"]
-        r = self.enviar(exame, b"%PDF-1.7 pedido", "pedido médico.pdf")
-        self.assertEqual((r.status_code, r.data["tipo_mime"]), (201, "application/pdf"))
-        self.assertEqual(self.enviar(exame, JPEG, "foto.png", "laudo").data["tipo_mime"], "image/jpeg")
-        anexos = self.client.get(f"/api/exames/{exame}").data["anexos"]
-        self.assertEqual([a["tipo"] for a in anexos], ["pedido", "laudo"])
-        self.assertNotIn("conteudo", anexos[0])
-
-        rota = f"/api/anexos-exame/{r.data['id']}"
-        aberto = self.client.get(rota)
-        self.assertEqual(aberto.content, b"%PDF-1.7 pedido")
-        self.assertEqual(aberto["Content-Type"], "application/pdf")
-        self.assertEqual(aberto["X-Content-Type-Options"], "nosniff")
-        self.assertEqual(aberto["Cache-Control"], "no-store")
-        self.assertEqual(APIClient().get(rota).status_code, 401)
-        self.assertEqual(APIClient().delete(rota).status_code, 401)
-
-        # Editar o exame não mexe nos anexos; excluir o exame leva os anexos junto.
-        self.client.patch(f"/api/exames/{exame}", {"nome": "Outro", "anexos": []})
-        self.assertEqual(AnexoExame.objects.count(), 2)
-        self.assertEqual(self.client.delete(rota).status_code, 204)
-        self.client.delete(f"/api/exames/{exame}")
-        self.assertFalse(AnexoExame.objects.exists())
-
-    def test_anexo_recusa_outros_tipos_e_arquivo_grande(self):
-        exame = self.criar("exames", nome="Raio X")["id"]
-        self.assertEqual(self.enviar(exame, b"<html><script>", "pedido.pdf").status_code, 400)
-        self.assertEqual(self.enviar(exame, b"", "vazio.pdf").status_code, 400)
-        self.assertEqual(self.enviar(exame, JPEG, tipo="outro").status_code, 400)
-        with patch("saude.api.TAMANHO_MAXIMO", 10):
-            self.assertEqual(self.enviar(exame, JPEG).status_code, 400)
-        self.assertFalse(AnexoExame.objects.exists())
 
     def test_calorias_por_dia(self):
         for dia, calorias in (("09", 300), ("10", 500), ("10", 700), ("10", None), ("11", None)):

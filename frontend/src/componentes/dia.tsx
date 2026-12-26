@@ -15,6 +15,7 @@ import {
 } from "../formato";
 import type { DadosHoje, Evento, Recordacao } from "../tipos";
 import { modulosDoDia, Pontos } from "./ListaEventos";
+import { ehFoto, Miniatura } from "./Anexos";
 import { iconeDoTipo, textoPuro } from "./ListaRecordacoes";
 import { useNomes } from "./nomes";
 import { Avatar, Avatares, Painel } from "./ui";
@@ -65,8 +66,10 @@ export function Lembrancas(props: { dia: string; recordacoes: Recordacao[]; nest
         const Icone = iconeDoTipo(r.tipo);
         const pessoas = nomes(r.pessoas);
         const locais = nomes(r.locais).join(", ");
+        const capa = r.arquivos.find(ehFoto);
         return (
-          <article key={r.id}>
+          <article key={r.id} className={capa ? "com-foto" : undefined}>
+            {capa && <Miniatura arquivo={capa} className="lembranca-foto" />}
             <p className="lembranca-quando">
               <Icone aria-hidden="true" />
               <b>{rotulo(r, props.dia)}</b>

@@ -6,9 +6,9 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM python:3.13-slim-trixie
-# pg_dump 17 (deve ser igual ou mais novo que o Postgres), age e rclone são usados no backup.
+# O pg_dump do backup precisa ser igual ou mais novo que o Postgres.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client-17 age rclone ca-certificates \
+    && apt-get install -y --no-install-recommends postgresql-client-17 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 FRONTEND_DIR=/app/interface
 WORKDIR /app

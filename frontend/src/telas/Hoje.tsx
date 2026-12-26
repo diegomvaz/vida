@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck, CircleCheckBig, NotebookPen } from "lucide-react";
+import { CalendarCheck, CircleCheckBig, NotebookPen, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 
 import { Carregando } from "../componentes/base";
@@ -9,7 +9,19 @@ import { ListaEventos } from "../componentes/ListaEventos";
 import { NovaRapida } from "../componentes/NovaRapida";
 import { Azulejo, Cabecalho, moduloDaRota, Painel, Vazio } from "../componentes/ui";
 import { dataLonga, plural } from "../formato";
-import type { DadosHoje } from "../tipos";
+import type { DadosHoje, Sistema } from "../tipos";
+
+/** Só aparece quando o backup ou o Google Drive precisam de atenção. */
+function Avisos() {
+  const avisos = useQuery<Sistema>({ queryKey: ["sistema"] }).data?.avisos ?? [];
+  return avisos.map((aviso) => (
+    <Link key={aviso} to="/configuracoes" className="alerta-sistema">
+      <TriangleAlert aria-hidden="true" />
+      <span>{aviso}</span>
+      <b>Resolver</b>
+    </Link>
+  ));
+}
 
 export function Hoje() {
   const consulta = useQuery<DadosHoje>({ queryKey: ["hoje"] });
@@ -28,6 +40,7 @@ export function Hoje() {
   return (
     <>
       <Cabecalho titulo={dataLonga(data)} sub={`${resumo}.`} />
+      <Avisos />
       <Semana dia={data} />
       <Lembrancas dia={data} recordacoes={recordacoes} nesteDia={neste_dia} />
       <div className="colunas">

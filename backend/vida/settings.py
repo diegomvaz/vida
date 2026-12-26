@@ -29,6 +29,11 @@ CSRF_TRUSTED_ORIGINS = [f"https://{DOMINIO}"] if DOMINIO else []
 if DEBUG:
     CSRF_TRUSTED_ORIGINS.append("http://localhost:5173")
 
+# Endereço usado na volta da autorização do Google; precisa ser igual ao cadastrado lá.
+URL_BASE = f"https://{DOMINIO}" if DOMINIO else "http://localhost:5173"
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",

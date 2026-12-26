@@ -14,6 +14,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
+from PIL import Image, ImageDraw
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen.canvas import Canvas
 
@@ -26,9 +27,10 @@ from estudos.models import (
     Sessao,
     Topico,
 )
+from nucleo import arquivos
 from nucleo.models import Local, Pessoa
 from recordacoes.models import Recordacao
-from saude.models import AnexoExame, Atividade, Consulta, Exame, Peso, Profissional, Refeicao
+from saude.models import Atividade, Consulta, Exame, Peso, Profissional, Refeicao
 from tarefas.models import Execucao, Tarefa
 from tarefas.repeticao import proxima_do_calendario
 
@@ -49,6 +51,18 @@ def pdf_simples(titulo, texto):
     pagina.setFont("Helvetica", 12)
     pagina.drawString(72, 730, texto)
     pagina.save()
+    return saida.getvalue()
+
+
+def foto_simples(cor_a, cor_b):
+    """Uma paisagem abstrata, para as recordações de exemplo não ficarem sem foto."""
+    ceu = Image.linear_gradient("L").resize((1200, 800))
+    foto = Image.composite(Image.new("RGB", ceu.size, cor_b), Image.new("RGB", ceu.size, cor_a), ceu)
+    desenho = ImageDraw.Draw(foto)
+    desenho.ellipse((820, 150, 980, 310), fill="#fff4d6")
+    desenho.polygon([(0, 800), (0, 560), (380, 380), (760, 640), (1200, 470), (1200, 800)], fill="#2f3b36")
+    saida = BytesIO()
+    foto.save(saida, "JPEG", quality=85)
     return saida.getvalue()
 
 
@@ -314,10 +328,7 @@ class Command(BaseCommand):
             exame(origem, "Perfil lipídico", dias, [("Colesterol total", total, "mg/dL", None, 190), ("HDL", hdl, "mg/dL", 40, None)], local=lab)
         ergometrico = exame(cardios[-1], "Teste ergométrico", None)
         pedido = pdf_simples("Pedido de exame (exemplo)", "Solicito teste ergométrico. Documento fictício.")
-        AnexoExame.objects.create(
-            exame=ergometrico, tipo="pedido", nome="pedido-exemplo.pdf",
-            tipo_mime="application/pdf", tamanho=len(pedido), conteudo=pedido,
-        )
+        arquivos.guardar("exame", ergometrico, "pedido", "pedido-exemplo.pdf", pedido)
         exame(cardios[-1], "Eletrocardiograma", None, situacao="agendado", data_agendada=self.momento(3, 8), local=lab)
         self.ligada("Agendar exame: Teste ergométrico", 1, ergometrico)
         consulta(
@@ -357,13 +368,16 @@ class Command(BaseCommand):
             fim=em(1, 5, 17), detalhes={"motivo": "Férias", "transporte": "Avião e trem", "hospedagem": "Apartamento em Alfama"},
             relato="Lisboa a pé, muito pastel de nata e um trem até o Porto.\n\nA melhor parte foi **se perder em Alfama** sem pressa nenhuma.",
         )
+        for nome, *cores in (("miradouro.jpg", "#f2a65a", "#8c3f5f"), ("ribeira.jpg", "#7fb7d9", "#f3d9a4"), ("sintra.jpg", "#a8c89a", "#e9e3c4")):
+            arquivos.guardar("recordacao", portugal, "arquivo", nome, foto_simples(*cores))
         r("Noite de fado em Alfama", "show", em(1, 5, 6), pessoas=("Marina", "Rafael"), locais=("lisboa",), parte_de=portugal, relato="Casa minúscula, sem microfone. Todo mundo em silêncio.")
         r("Tarde na Livraria Lello", "passeio", em(1, 5, 12), pessoas=("Marina",), locais=("porto",), parte_de=portugal)
         bahia = r("Bahia com a família", "viagem", em(3, 7, 8), pessoas=("Helena", "Antônio", "Beatriz"), locais=("pelo", "chapada"), fim=em(3, 7, 20), relato="Primeira viagem da vó de avião.")
         r("Trilha da Fumacinha", "passeio", em(3, 7, 15), pessoas=("Beatriz",), locais=("chapada",), parte_de=bahia)
         r("Show no Circo Voador", "show", em(0, 3, 14) if self.hoje.month > 3 else em(1, 3, 14), pessoas=("Rafael", "Júlia"), locais=("circo",), detalhes={"artistas": "Banda fictícia", "setor": "Pista", "musicas": "O bis inteiro"}, relato="Chuva na fila, calor lá dentro.")
         r("Exposição de arte popular", "exposicao", em(1, 9, 21), pessoas=("Júlia",), locais=("masp",), detalhes={"obras": "Os ex-votos do segundo andar"})
-        r("Jantar de aniversário da Marina", "encontro", ha(2), pessoas=("Marina", "Rafael", "Júlia"), locais=("bistro",), relato="Dividimos quatro sobremesas.")
+        jantar = r("Jantar de aniversário da Marina", "encontro", ha(2), pessoas=("Marina", "Rafael", "Júlia"), locais=("bistro",), relato="Dividimos quatro sobremesas.")
+        arquivos.guardar("recordacao", jantar, "arquivo", "jantar.jpg", foto_simples("#33426b", "#d98a5f"))
         r("Mudança para o apartamento novo", "evento", ha(5), pessoas=("Antônio", "Beatriz"), relato="Dormimos no colchão na sala, comendo pizza na caixa.")
         r("Fim de semana em Inhotim", "viagem", em(2, 10, 12), pessoas=("Marina",), locais=("inhotim",), fim=em(2, 10, 14))
         r("Primeiro show que fui sozinho", "show", em(17, 1, 1), "ano", relato="Não lembro o dia, só que voltei de ônibus às 3 da manhã.")

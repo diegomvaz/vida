@@ -12,6 +12,7 @@ import { Link } from "react-router";
 
 import { nomeTipo } from "../modulos/recordacoes";
 import type { Recordacao } from "../tipos";
+import { ehFoto, Miniatura } from "./Anexos";
 import { useNomes } from "./nomes";
 import { Avatares, DataBloco, Partes } from "./ui";
 
@@ -53,6 +54,9 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
                 ]}
               />
             </Link>
+            {r.arquivos.some(ehFoto) && (
+              <Miniatura arquivo={r.arquivos.find(ehFoto)!} className="miniatura passa" />
+            )}
             <span className="lado passa">
               <Avatares nomes={nomes(r.pessoas)} />
             </span>

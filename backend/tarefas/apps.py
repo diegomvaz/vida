@@ -5,10 +5,12 @@ class TarefasConfig(AppConfig):
     name = "tarefas"
 
     def ready(self):
+        from nucleo import arquivos
         from nucleo.busca import registrar
 
         from .models import Tarefa
 
+        arquivos.registrar("tarefa", Tarefa, pasta="Tarefas", papeis=("documento",))
         registrar(
             Tarefa,
             "Tarefas",

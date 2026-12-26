@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { api, atualizarDados, consultas } from "../api";
 import { useAcoesTarefa } from "../componentes/acoes";
+import { AnexosDe } from "../componentes/Anexos";
 import { BotaoExcluir, Carregando, Folha, useAviso } from "../componentes/base";
 import { useEnviar } from "../componentes/enviar";
 import { type CampoDef, FormRegistro } from "../componentes/FormRegistro";
@@ -156,6 +157,12 @@ function Conteudo({ tarefa }: { tarefa: Tarefa }) {
               />
             </div>
           </Painel>
+          <AnexosDe
+            dono={{ tipo: "tarefa", id: tarefa.id }}
+            papel="documento"
+            titulo="Documentos"
+            vazio="Nota fiscal, garantia ou fotos."
+          />
           {ativa && (
             <Painel titulo="Ações">
               <div className="recheio">

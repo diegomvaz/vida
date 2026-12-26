@@ -5,10 +5,18 @@ class RecordacoesConfig(AppConfig):
     name = "recordacoes"
 
     def ready(self):
+        from nucleo import arquivos
         from nucleo.busca import registrar
 
         from .models import Recordacao
 
+        arquivos.registrar(
+            "recordacao",
+            Recordacao,
+            pasta="Recordações",
+            papeis=("arquivo",),
+            ano=lambda r: r.inicio.year,
+        )
         registrar(
             Recordacao,
             "Recordações",

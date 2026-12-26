@@ -6,7 +6,7 @@ from django_otp.oath import TOTP
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework.test import APIClient
 
-from .management.commands.backup import copias_a_manter
+from .copia import copias_a_manter
 from .models import Local, Pessoa, Usuario
 
 SENHA = "uma-senha-bem-longa"

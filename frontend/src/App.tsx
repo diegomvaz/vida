@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Ellipsis, ListChecks, LogOut, Monitor, Moon, Plus, Search, Sun } from "lucide-react";
+import { CalendarDays, Ellipsis, ListChecks, LogOut, Monitor, Moon, Plus, Search, Settings, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router";
 
@@ -13,6 +13,7 @@ import { NAVEGACAO } from "./navegacao";
 import { Agenda } from "./telas/Agenda";
 import { Alimentacao } from "./telas/Alimentacao";
 import { Atividades } from "./telas/Atividades";
+import { Configuracoes } from "./telas/Configuracoes";
 import { DetalheTarefa } from "./telas/DetalheTarefa";
 import { PaginaDia } from "./telas/Dia";
 import { Entrar } from "./telas/Entrar";
@@ -146,6 +147,9 @@ function Interno({ usuario }: { usuario: string }) {
         </nav>
         <div className="conta">
           <span>{usuario}</span>
+          <Link className="botao icone" to="/configuracoes" aria-label="Configurações" title="Configurações">
+            <Settings aria-hidden="true" />
+          </Link>
           <BotaoTema />
           <BotaoIcone icone={LogOut} rotulo="Sair" onClick={sair} />
         </div>
@@ -176,6 +180,7 @@ function Interno({ usuario }: { usuario: string }) {
             <Route path="/mapa" element={<PaginaMapa />} />
             <Route path="/estudos" element={<Estudos />} />
             <Route path="/estudos/:id" element={<PaginaCurso />} />
+            <Route path="/configuracoes" element={<Configuracoes />} />
             <Route path="/busca" element={<PaginaBusca />} />
             <Route path="/pessoas" element={<ListaPessoas />} />
             <Route path="/pessoas/:id" element={<PaginaPessoa />} />
@@ -241,6 +246,10 @@ const Mais = () => (
       </ul>
     </Painel>
     <div className="linha">
+      <Link className="botao" to="/configuracoes">
+        <Settings aria-hidden="true" />
+        Configurações
+      </Link>
       <BotaoTema comTexto />
       <button onClick={sair}>
         <LogOut aria-hidden="true" />

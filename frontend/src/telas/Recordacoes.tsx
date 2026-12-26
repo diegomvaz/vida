@@ -4,6 +4,7 @@ import { lazy, Suspense, useState } from "react";
 import Markdown from "react-markdown";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
+import { Anexos } from "../componentes/Anexos";
 import { Carregando, Folha } from "../componentes/base";
 import { FormRegistro } from "../componentes/FormRegistro";
 import { iconeDoTipo, ListaRecordacoes } from "../componentes/ListaRecordacoes";
@@ -174,6 +175,14 @@ export function PaginaRecordacao() {
       </Cabecalho>
       <div className="colunas">
         <div className="pilha">
+          <Anexos
+            dono={{ tipo: "recordacao", id: r.id }}
+            arquivos={r.arquivos}
+            papel="arquivo"
+            titulo="Fotos e ingressos"
+            vazio="Guarde as fotos, o ingresso ou o mapa da viagem."
+            galeria
+          />
           <Painel titulo="Como foi">
             <div className="recheio markdown">
               {r.relato ? <Markdown>{r.relato}</Markdown> : <p>Sem relato ainda.</p>}

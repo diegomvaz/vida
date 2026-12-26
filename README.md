@@ -1,8 +1,7 @@
 # Vida
 
 Aplicativo privado, de um único usuário, para tarefas, saúde, recordações e estudos.
-Esta versão cobre as cinco etapas da especificação, exceto o Google Drive. Por enquanto,
-só os exames aceitam anexos.
+Esta versão cobre as cinco etapas da especificação, com arquivos e backup no Google Drive.
 
 ## Arquitetura
 
@@ -29,8 +28,7 @@ proteção CSRF. Não há token guardado no navegador nem CORS.
 
 Cada módulo registra na busca o que pode ser encontrado (`apps.py`), sem que o núcleo o importe.
 
-Pedidos e laudos de exames (foto ou PDF, até 15 MB) ficam no próprio banco. Por isso entram no
-backup criptografado e não dependem do disco do contêiner. Eles só abrem com login.
+Exames, consultas, recordações e tarefas aceitam fotos e PDFs, de até 25 MB, que só abrem com login.
 
 O mapa usa imagens do OpenStreetMap. Ele recebe a região vista e o domínio do app, mas não os
 nomes dos locais nem outros dados.
@@ -94,9 +92,8 @@ computador, enquanto ele estiver ligado, ou em um VPS com Docker.
    escolha **Disable key expiry**. Sem isso, ela sai da rede depois de alguns meses.
 7. Abra `https://vida.SUA-REDE.ts.net`. A primeira visita pode demorar, enquanto o certificado é emitido.
 
-Para atualizar, rode `git pull` e o `up -d --build` de novo. O backup é
-`docker compose -f compose.privado.yaml exec app python manage.py backup`; agende-o para rodar
-todo dia. `down` preserva os dados, mas **`down -v` apaga o banco**.
+Para atualizar, rode `git pull` e o `up -d --build` de novo. Configure também o Google Drive e o
+backup, descritos abaixo. `down` preserva os dados, mas **`down -v` apaga o banco**.
 
 ### No Coolify, também só pelo Tailscale
 
@@ -107,7 +104,7 @@ todo dia. `down` preserva os dados, mas **`down -v` apaga o banco**.
    Com nome repetido, a nova vira `vida-1` e o endereço não abre.
 4. Publique, rode `python manage.py createsuperuser` no terminal do serviço `app` e desative a
    expiração da máquina no painel do Tailscale.
-5. Em *Scheduled Tasks*, crie `python manage.py backup` no serviço `app`, todo dia (veja Backup).
+5. Configure o Google Drive e a chave de backup, como descrito abaixo. O backup diário é automático.
 
 ## Publicação no Coolify, com domínio público
 
@@ -127,27 +124,47 @@ todo dia. `down` preserva os dados, mas **`down -v` apaga o banco**.
 
 Se perder o autenticador e os códigos de reserva: `python manage.py redefinir_2fa USUARIO`.
 
+## Google Drive
+
+Fotos, exames e documentos vão para a pasta `Vida` do seu Drive, organizados por área e ano. O
+app usa a permissão `drive.file`: só enxerga o que ele mesmo criou. Cada arquivo fica no banco
+até o Google confirmar o recebimento; sem conexão, ele espera e tenta de novo.
+
+1. Em <https://console.cloud.google.com>, crie um projeto e ative a
+   [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com).
+2. Em [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure o app:
+   nome `Vida`, público **Externo**, seu e-mail nos contatos.
+3. Em **Público-alvo**, clique em **Publicar app**. No modo de teste, a autorização vence em 7 dias.
+4. Em **Clientes**, crie um cliente do tipo **Aplicativo da Web**, com este URI de
+   redirecionamento: `https://NOME.SUA-REDE.ts.net/api/google/retorno`.
+5. Defina `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no servidor e publique de novo.
+6. No app, em **Configurações**, clique em **Conectar Google Drive**. O aviso de app não
+   verificado é esperado: o app é seu.
+
+Para um módulo novo aceitar arquivos, registre o modelo com `arquivos.registrar` no `apps.py` dele
+e use o componente `AnexosDe` na tela.
+
 ## Backup
 
-O comando `python manage.py backup` copia o banco, criptografa com
-[age](https://age-encryption.org), envia com [rclone](https://rclone.org) e mantém 7 cópias
-diárias, 4 semanais e 12 mensais.
+O serviço `rotinas` faz uma cópia do banco por dia, depois das 3h, criptografa no formato
+[age](https://age-encryption.org) e envia para `Vida/Backups`. Ficam 7 cópias diárias, 4 semanais e
+12 mensais. Os arquivos que já estão no Drive não entram na cópia do banco.
 
-1. **No seu computador**, rode `age-keygen -o vida-chave.txt`. Guarde o arquivo em lugar
-   seguro, fora do VPS. Sem ele, nenhum backup abre.
-2. No Coolify, defina `BACKUP_CHAVE_PUBLICA` (a linha `age1...`) e `BACKUP_DESTINO`
-   (ex.: `remoto:vida-backup`).
-3. Configure o destino do rclone por variáveis. Exemplo para um serviço compatível com S3:
-   `RCLONE_CONFIG_REMOTO_TYPE=s3`, `RCLONE_CONFIG_REMOTO_PROVIDER=Other`,
-   `RCLONE_CONFIG_REMOTO_ENDPOINT`, `RCLONE_CONFIG_REMOTO_ACCESS_KEY_ID` e
-   `RCLONE_CONFIG_REMOTO_SECRET_ACCESS_KEY`.
-4. Crie uma tarefa agendada diária com `python manage.py backup`.
+Em **Configurações**, crie a chave de backup e guarde-a fora do servidor e do Drive. **Sem ela,
+nenhuma cópia abre.**
 
-Para restaurar em um banco vazio, no seu computador:
+Para restaurar, baixe a cópia do Drive, salve a chave em `chave.txt` e, em `backend`, rode:
 
 ```sh
-age -d -i vida-chave.txt -o vida.dump vida-AAAA-MM-DD-HHMMSS.dump.age
-pg_restore --no-owner --exit-on-error -d postgres://USUARIO:SENHA@SERVIDOR/BANCO vida.dump
+.venv/Scripts/python manage.py abrir_backup vida-DATA.dump.age chave.txt vida.dump
 ```
 
-Teste a restauração em outro banco de tempos em tempos, e apague o `vida.dump` depois.
+Depois, com um banco vazio (o serviço `banco` recém-criado, por exemplo):
+
+```sh
+docker compose -f compose.privado.yaml exec -T banco pg_restore -U vida -d vida --no-owner --exit-on-error < vida.dump
+```
+
+No PowerShell, que altera arquivos binários no `<`, copie antes com `docker compose cp vida.dump
+banco:/tmp/` e use `pg_restore ... /tmp/vida.dump`. Teste a restauração de tempos em tempos e apague
+o `vida.dump` depois.

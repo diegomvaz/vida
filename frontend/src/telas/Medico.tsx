@@ -17,7 +17,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { AbasSaude } from "../componentes/Abas";
 import { atualizarDados } from "../api";
-import { Anexos, CampoPedido, enviarAnexo } from "../componentes/Anexos";
+import { Anexos, AnexosDe, CampoPedido, enviarArquivo } from "../componentes/Anexos";
 import { Campo, Carregando, Folha, useAviso } from "../componentes/base";
 import { useEnviar } from "../componentes/enviar";
 import { FormRegistro } from "../componentes/FormRegistro";
@@ -106,7 +106,7 @@ const ItensExames = ({ exames, comEspecialidade }: { exames: Exame[]; comEspecia
           <Partes
             itens={[
               quandoExame(e), comEspecialidade && e.especialidades.join(", "), e.local_nome,
-              e.anexos.some((a) => a.tipo === "pedido") && "pedido anexado",
+              e.anexos.some((a) => a.papel === "pedido") && "pedido anexado",
             ]}
           />
           {e.resultados.length > 0 && (
@@ -179,7 +179,7 @@ function AdicionarExame(props: { consulta?: string; especialidade?: string; aoFe
             aoFechar();
             if (!pedido) return;
             try {
-              await enviarAnexo(exame.id, "pedido", pedido);
+              await enviarArquivo({ tipo: "exame", id: exame.id }, "pedido", pedido);
               atualizarDados();
             } catch (erro) {
               // O exame já está salvo: leva até ele para tentar o anexo de novo.
@@ -994,6 +994,12 @@ export function PaginaConsulta() {
               )}
             </div>
           </Painel>
+          <AnexosDe
+            dono={{ tipo: "consulta", id: c.id }}
+            papel="documento"
+            titulo="Documentos"
+            vazio="Receitas, pedidos e atestados desta consulta."
+          />
           <TarefasLigadas origem={c.id} />
         </div>
       </div>
@@ -1066,8 +1072,9 @@ export function PaginaExame() {
       <div className="colunas">
         <div className="pilha">
         <Anexos
-          exame={e}
-          tipo="pedido"
+          dono={{ tipo: "exame", id: e.id }}
+          arquivos={e.anexos}
+          papel="pedido"
           titulo="Pedido do exame"
           vazio="Guarde aqui o pedido do médico, para ter à mão na hora de fazer o exame."
         />
@@ -1112,7 +1119,11 @@ export function PaginaExame() {
             </Vazio>
           )}
         </Painel>
-        <Anexos exame={e} tipo="laudo" titulo="Laudo" vazio="Guarde aqui o laudo completo." />
+        <Anexos
+          dono={{ tipo: "exame", id: e.id }}
+          arquivos={e.anexos}
+          papel="laudo"
+          titulo="Laudo" vazio="Guarde aqui o laudo completo." />
         </div>
         <div className="pilha">
           <Painel titulo="Informações">

@@ -14,10 +14,25 @@ class SaudeConfig(AppConfig):
     name = "saude"
 
     def ready(self):
+        from nucleo import arquivos
         from nucleo.busca import registrar
 
         from .models import Atividade, Consulta, Exame, Peso, Refeicao
 
+        arquivos.registrar(
+            "exame",
+            Exame,
+            pasta="Saúde/Exames",
+            papeis=("pedido", "laudo"),
+            ano=lambda e: (e.data_realizacao or timezone.localdate()).year,
+        )
+        arquivos.registrar(
+            "consulta",
+            Consulta,
+            pasta="Saúde/Consultas",
+            papeis=("documento",),
+            ano=lambda c: timezone.localtime(c.data_hora).year,
+        )
         registrar(
             Refeicao,
             "Refeições",
