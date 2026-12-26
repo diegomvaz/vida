@@ -39,11 +39,11 @@ DONOS: dict[str, Dono] = {}
 def registrar(tipo, modelo, pasta, papeis, ano=lambda objeto: timezone.localdate().year):
     DONOS[tipo] = Dono(modelo, pasta, papeis, ano)
 
-    def esquecer(instance, **_):
-        # Os arquivos já enviados continuam no Drive da pessoa.
-        Arquivo.objects.filter(dono_tipo=tipo, dono_id=instance.pk).delete()
+    def excluir_junto(instance, **_):
+        for arquivo in visiveis().filter(dono_tipo=tipo, dono_id=instance.pk):
+            excluir(arquivo)
 
-    post_delete.connect(esquecer, sender=modelo, weak=False, dispatch_uid=f"arquivos-{tipo}")
+    post_delete.connect(excluir_junto, sender=modelo, weak=False, dispatch_uid=f"arquivos-{tipo}")
 
 
 def tipo_do_arquivo(inicio):

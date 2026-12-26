@@ -285,14 +285,23 @@ class DriveTest(TestCase):
         self.assertFalse(Arquivo.objects.exists())
         self.assertTrue(next(iter(self.google.enviados().values()))["trashed"])
 
-    def test_excluir_o_dono_mantem_o_arquivo_no_drive(self):
+    def test_excluir_o_dono_leva_os_arquivos_para_a_lixeira(self):
         self.conectar()
-        self.enviar()
+        outro = Exame.objects.create(nome="Outro")
+        self.enviar(nome="fica.pdf", dono=outro.pk)
+        self.enviar(nome="vai.pdf")
         rodada()
+        self.enviar(nome="nem-chegou-a-ir.pdf")
+        # Mesmo com o Google fora do ar, a exclusão é lembrada e concluída depois.
         self.client.delete(f"/api/exames/{self.exame.pk}")
+        self.google.fora_do_ar = True
         rodada()
-        self.assertFalse(Arquivo.objects.exists())
-        self.assertFalse(next(iter(self.google.enviados().values()))["trashed"])
+        self.google.fora_do_ar = False
+        Arquivo.objects.update(proxima_tentativa=None)
+        rodada()
+        self.assertEqual([a.nome for a in Arquivo.objects.all()], ["fica.pdf"])
+        lixeira = {c.rsplit("/", 1)[1]: i["trashed"] for c, i in self.google.enviados().items()}
+        self.assertEqual(lixeira, {"fica.pdf": False, "vai.pdf": True})
 
     def test_apagado_no_drive_vira_ausente(self):
         self.conectar()

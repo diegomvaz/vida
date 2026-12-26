@@ -141,6 +141,9 @@ até o Google confirmar o recebimento; sem conexão, ele espera e tenta de novo.
 6. No app, em **Configurações**, clique em **Conectar Google Drive**. O aviso de app não
    verificado é esperado: o app é seu.
 
+Excluir um arquivo, ou o registro a que ele pertence, manda a cópia do Drive para a lixeira, onde dá
+para recuperá-la por 30 dias.
+
 Para um módulo novo aceitar arquivos, registre o modelo com `arquivos.registrar` no `apps.py` dele
 e use o componente `AnexosDe` na tela.
 
