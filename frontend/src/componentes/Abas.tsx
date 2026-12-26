@@ -1,4 +1,5 @@
-import { NavLink, useSearchParams } from "react-router";
+import { useEffect, useRef } from "react";
+import { NavLink, useLocation, useSearchParams } from "react-router";
 
 /** Abas guardadas no endereço, para voltar ao mesmo ponto. */
 export function useAba<T extends string>(abas: Record<T, string>) {
@@ -22,10 +23,24 @@ export function useAba<T extends string>(abas: Record<T, string>) {
   return [aba, barra] as const;
 }
 
-export const AbasSaude = () => (
-  <nav className="abas" aria-label="Saúde">
+export function AbasSaude() {
+  const { pathname } = useLocation();
+  const barra = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // No celular as abas não cabem todas; a atual precisa ficar à vista.
+    const ativa = barra.current!.querySelector<HTMLElement>(".active");
+    if (ativa) barra.current!.scrollLeft = ativa.offsetLeft - barra.current!.offsetLeft;
+  }, [pathname]);
+  return (
+  <nav ref={barra} className="abas" aria-label="Saúde">
     <NavLink to="/saude/atividades">Atividades físicas</NavLink>
     <NavLink to="/saude/alimentacao">Alimentação e peso</NavLink>
-    <NavLink to="/saude/medico">Médico</NavLink>
+    <NavLink
+      to="/saude/medico"
+      className={({ isActive }) => (isActive || ["/saude/exames", "/saude/resultados"].includes(pathname) ? "active" : "")}
+    >
+      Acompanhamento Médico
+    </NavLink>
   </nav>
 );
+}

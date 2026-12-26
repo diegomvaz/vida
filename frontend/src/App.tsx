@@ -19,11 +19,13 @@ import { Estudos, PaginaCurso } from "./telas/Estudos";
 import { Hoje } from "./telas/Hoje";
 import { ListaLocais, PaginaLocal } from "./telas/Locais";
 import {
+  Exames,
   Medico,
   PaginaConsulta,
   PaginaEspecialidade,
   PaginaExame,
   Profissionais,
+  Resultados,
 } from "./telas/Medico";
 import { ListaPessoas, PaginaPessoa } from "./telas/Pessoas";
 import { PaginaMapa, PaginaRecordacao, Recordacoes } from "./telas/Recordacoes";
@@ -164,6 +166,8 @@ function Interno({ usuario }: { usuario: string }) {
             <Route path="/saude/especialidades/:chave" element={<PaginaEspecialidade />} />
             <Route path="/saude/profissionais" element={<Profissionais />} />
             <Route path="/saude/consultas/:id" element={<PaginaConsulta />} />
+            <Route path="/saude/exames" element={<Exames />} />
+            <Route path="/saude/resultados" element={<Resultados />} />
             <Route path="/saude/exames/:id" element={<PaginaExame />} />
             <Route path="/recordacoes" element={<Recordacoes />} />
             <Route path="/recordacoes/:id" element={<PaginaRecordacao />} />

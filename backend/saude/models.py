@@ -163,6 +163,28 @@ class Exame(ModeloBase):
             raise ValidationError({"data_agendada": "Informe para quando o exame foi marcado."})
 
 
+class AnexoExame(ModeloBase):
+    """Pedido médico ou laudo, em foto ou PDF.
+
+    O conteúdo fica no banco: assim entra no backup criptografado e não depende
+    do disco do contêiner, que é apagado a cada publicação.
+    """
+
+    class Tipo(models.TextChoices):
+        PEDIDO = "pedido", "Pedido"
+        LAUDO = "laudo", "Laudo"
+
+    exame = models.ForeignKey(Exame, on_delete=models.CASCADE, related_name="anexos")
+    tipo = models.CharField(max_length=10, choices=Tipo.choices)
+    nome = models.CharField(max_length=200)
+    tipo_mime = models.CharField(max_length=50)
+    tamanho = models.PositiveIntegerField()
+    conteudo = models.BinaryField()
+
+    class Meta:
+        ordering = ["criado_em"]
+
+
 class Resultado(ModeloBase):
     exame = models.ForeignKey(Exame, on_delete=models.CASCADE, related_name="resultados")
     ordem = models.PositiveSmallIntegerField()

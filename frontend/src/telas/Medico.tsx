@@ -7,18 +7,22 @@ import {
   ListTodo,
   Pencil,
   Plus,
+  Search,
   Stethoscope,
   X,
 } from "lucide-react";
 import { useState } from "react";
 import Markdown from "react-markdown";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { AbasSaude } from "../componentes/Abas";
-import { Campo, Carregando, Folha } from "../componentes/base";
+import { atualizarDados } from "../api";
+import { Anexos, CampoPedido, enviarAnexo } from "../componentes/Anexos";
+import { Campo, Carregando, Folha, useAviso } from "../componentes/base";
 import { useEnviar } from "../componentes/enviar";
 import { FormRegistro } from "../componentes/FormRegistro";
 import { Grafico, textoFaixa } from "../componentes/Grafico";
+import { LinhaTempo } from "../componentes/LinhaTempo";
 import { TarefasLigadas } from "../componentes/TarefasLigadas";
 import {
   Avatar,
@@ -34,7 +38,7 @@ import {
   Situacao,
   Vazio,
 } from "../componentes/ui";
-import { dataCurta, dataHora, hora, isoEm, plural, semAcento } from "../formato";
+import { dataCurta, dataHora, hora, isoEm, numero, plural, semAcento } from "../formato";
 import {
   camposConsulta,
   camposDepoisDaConsulta,
@@ -100,7 +104,10 @@ const ItensExames = ({ exames, comEspecialidade }: { exames: Exame[]; comEspecia
         <Link to={`/saude/exames/${e.id}`} className="corpo">
           {e.nome}
           <Partes
-            itens={[quandoExame(e), comEspecialidade && e.especialidades.join(", "), e.local_nome]}
+            itens={[
+              quandoExame(e), comEspecialidade && e.especialidades.join(", "), e.local_nome,
+              e.anexos.some((a) => a.tipo === "pedido") && "pedido anexado",
+            ]}
           />
           {e.resultados.length > 0 && (
             <span className="valores">
@@ -139,6 +146,9 @@ const ItensConsultas = ({ consultas }: { consultas: Consulta[] }) => (
 function AdicionarExame(props: { consulta?: string; especialidade?: string; aoFechar: () => void }) {
   const { consulta, aoFechar } = props;
   const [modo, setModo] = useState<"novo" | "existente">("novo");
+  const [pedido, setPedido] = useState<File | null>(null);
+  const navegar = useNavigate();
+  const avisar = useAviso();
   const { enviar, enviando } = useEnviar();
   const exames = useQuery<Exame[]>({ queryKey: ["exames"], enabled: !!consulta }).data ?? [];
   const outros = consulta ? exames.filter((e) => !e.consultas.includes(consulta)) : [];
@@ -155,9 +165,28 @@ function AdicionarExame(props: { consulta?: string; especialidade?: string; aoFe
       {modo === "novo" ? (
         <FormRegistro<Exame>
           rota="exames"
-          campos={camposExame}
+          campos={[
+            ...camposExame,
+            {
+              nome: "pedido",
+              rotulo: "Pedido do exame",
+              tipo: "livre",
+              render: () => <CampoPedido arquivo={pedido} aoMudar={setPedido} />,
+            },
+          ]}
           inicial={novoExame(consulta ? [consulta] : [], props.especialidade)}
-          aoSalvar={aoFechar}
+          aoSalvar={async (exame) => {
+            aoFechar();
+            if (!pedido) return;
+            try {
+              await enviarAnexo(exame.id, "pedido", pedido);
+              atualizarDados();
+            } catch (erro) {
+              // O exame já está salvo: leva até ele para tentar o anexo de novo.
+              avisar({ texto: `Exame salvo, mas o pedido não foi: ${(erro as Error).message}` });
+              navegar(`/saude/exames/${exame.id}`);
+            }
+          }}
         />
       ) : (
         <Painel>
@@ -262,16 +291,302 @@ function NovaConsulta({ profissional, aoFechar }: { profissional?: string; aoFec
   );
 }
 
+const VISOES = {
+  "/saude/medico": "Por especialidade",
+  "/saude/exames": "Exames",
+  "/saude/resultados": "Resultados",
+};
+
+function Visoes({ atual }: { atual: keyof typeof VISOES }) {
+  const navegar = useNavigate();
+  return (
+    <div>
+      <Segmentado rotulo="Como ver" opcoes={VISOES} valor={atual} aoMudar={(rota) => navegar(rota)} />
+    </div>
+  );
+}
+
+/** Filtro de especialidade, guardado no endereço. */
+function useArea(grupos: Especialidade[]) {
+  const [params, setParams] = useSearchParams();
+  const area = params.get("area") ?? "";
+  const seletor = grupos.length > 1 && (
+    <select
+      aria-label="Especialidade"
+      value={area}
+      onChange={(e) =>
+        setParams(
+          (p) => {
+            if (e.target.value) p.set("area", e.target.value);
+            else p.delete("area");
+            return p;
+          },
+          { replace: true },
+        )
+      }
+    >
+      <option value="">Todas as especialidades</option>
+      {grupos.map((g) => (
+        <option key={g.chave} value={g.chave}>
+          {g.nome}
+        </option>
+      ))}
+    </select>
+  );
+  const pertence = (e: Exame) => !area || e.especialidades.some((n) => chaveDe(n) === area);
+  return { seletor, pertence };
+}
+
+const anoDoExame = (e: Exame) => e.data_realizacao!.slice(0, 4);
+
+/** Todos os exames, de qualquer especialidade ou sem nenhuma. */
+export function Exames() {
+  const [filtro, setFiltro] = useState("");
+  const [criando, setCriando] = useState(false);
+  const { pendente, exames, grupos } = useMedico();
+  const { seletor, pertence } = useArea(grupos);
+  if (pendente) return <Carregando consulta={pendente} />;
+
+  const termo = semAcento(filtro.trim());
+  const visiveis = exames.filter(
+    (e) =>
+      pertence(e) &&
+      semAcento([e.nome, e.local_nome, ...e.resultados.map((r) => r.marcador)].join(" ")).includes(termo),
+  );
+  const abertos = paraFazer(visiveis);
+  const feitos = visiveis.filter((e) => !abertos.includes(e));
+
+  return (
+    <>
+      <Cabecalho titulo="Acompanhamento Médico">
+        <BotaoExportar />
+        <button className="principal" onClick={() => setCriando(true)}>
+          <Plus aria-hidden="true" />
+          Novo exame
+        </button>
+      </Cabecalho>
+      <AbasSaude />
+      <Visoes atual="/saude/exames" />
+      {exames.length === 0 ? (
+        <Vazio icone={FlaskConical} titulo="Nenhum exame cadastrado">
+          <p>Guarde aqui o pedido, o laudo e os valores. Eles viram gráficos em Resultados.</p>
+        </Vazio>
+      ) : (
+        <>
+          <div className="ferramentas">
+            <span className="com-lupa">
+              <Search aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Filtrar exames"
+                placeholder="Exame, marcador ou laboratório"
+                value={filtro}
+                onChange={(e) => setFiltro(e.target.value)}
+              />
+            </span>
+            {seletor}
+          </div>
+          {abertos.length > 0 && (
+            <Painel titulo="Para fazer" total={abertos.length}>
+              <ItensExames exames={abertos} comEspecialidade />
+            </Painel>
+          )}
+          {[...new Set(feitos.map(anoDoExame))].map((ano) => {
+            const doAno = feitos.filter((e) => anoDoExame(e) === ano);
+            return (
+              <Painel key={ano} titulo={`Feitos em ${ano}`} total={doAno.length}>
+                <ItensExames exames={doAno} comEspecialidade />
+              </Painel>
+            );
+          })}
+          {visiveis.length === 0 && (
+            <Vazio icone={FlaskConical} titulo="Nenhum exame com esse filtro" />
+          )}
+        </>
+      )}
+      {criando && <AdicionarExame aoFechar={() => setCriando(false)} />}
+    </>
+  );
+}
+
+const chaveMarcador = (m: Marcador) => `${m.marcador}|${m.unidade}`;
+const SeloFaixa = ({ dentro }: { dentro: boolean | null }) =>
+  dentro === null ? null : (
+    <Selo tom={dentro ? "bom" : "alerta"}>{dentro ? "dentro da faixa" : "fora da faixa"}</Selo>
+  );
+
+/** Um marcador por vez, em destaque; a lista ao lado mostra o último valor de cada um. */
+export function Resultados() {
+  const [params, setParams] = useSearchParams();
+  const { pendente, exames, grupos } = useMedico();
+  const { seletor, pertence } = useArea(grupos);
+  const consulta = useQuery<Marcador[]>({ queryKey: ["marcadores"] });
+  if (pendente) return <Carregando consulta={pendente} />;
+  if (!consulta.data) return <Carregando consulta={consulta} />;
+
+  const visiveis = new Map(exames.filter(pertence).map((e) => [e.id, e]));
+  const marcadores = consulta.data
+    .map((m) => ({ ...m, pontos: m.pontos.filter((p) => visiveis.has(p.exame)) }))
+    .filter((m) => m.pontos.length > 0);
+  const escolhido =
+    marcadores.find((m) => chaveMarcador(m) === params.get("marcador")) ?? marcadores[0];
+  const escolher = (chave: string) =>
+    setParams((p) => (p.set("marcador", chave), p), { replace: true });
+
+  return (
+    <>
+      <Cabecalho titulo="Acompanhamento Médico">
+        <BotaoExportar />
+      </Cabecalho>
+      <AbasSaude />
+      <Visoes atual="/saude/resultados" />
+      {consulta.data.length > 0 && seletor && <div className="ferramentas">{seletor}</div>}
+      {!escolhido ? (
+        <Vazio icone={ChartLine} titulo="Nenhum resultado para mostrar">
+          <p>Os gráficos aparecem quando um exame tem resultados numéricos.</p>
+        </Vazio>
+      ) : (
+        <div className="mestre">
+          <Painel titulo="Marcadores" total={marcadores.length} className="mestre-lista">
+            <ul className="itens">
+              {marcadores.map((m) => {
+                const ultimo = m.pontos.at(-1)!;
+                return (
+                  <li key={chaveMarcador(m)}>
+                    <button
+                      className="corpo"
+                      aria-pressed={m === escolhido}
+                      onClick={() => escolher(chaveMarcador(m))}
+                    >
+                      {m.marcador}
+                      <small>{dataCurta(ultimo.data)}</small>
+                    </button>
+                    <span className="lado passa">
+                      <strong>
+                        {numero(ultimo.valor)} {m.unidade}
+                      </strong>
+                      {ultimo.dentro === false && <Selo tom="alerta">fora</Selo>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Painel>
+          <label className="campo mestre-escolha">
+            <span>Marcador</span>
+            <select value={chaveMarcador(escolhido)} onChange={(e) => escolher(e.target.value)}>
+              {marcadores.map((m) => (
+                <option key={chaveMarcador(m)} value={chaveMarcador(m)}>
+                  {m.marcador} {m.unidade && `(${m.unidade})`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <DetalheMarcador
+            key={`${chaveMarcador(escolhido)}|${escolhido.pontos.length}`}
+            marcador={escolhido}
+            exames={visiveis}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function DetalheMarcador({ marcador: m, exames }: { marcador: Marcador; exames: Map<string, Exame> }) {
+  const [ativo, setAtivo] = useState(m.pontos.length - 1);
+  const p = m.pontos[ativo];
+  const anterior = m.pontos[ativo - 1];
+  const diferenca = anterior ? p.valor - anterior.valor : null;
+  const algumFora = m.pontos.some((q) => q.dentro === false);
+  const algumaFaixa = m.pontos.some((q) => q.minimo !== null || q.maximo !== null);
+  return (
+    <div className="pilha">
+      <Painel>
+        <div className="recheio">
+          <div className="destaque">
+            <div>
+              <h2>{m.marcador}</h2>
+              <small>
+                {[
+                  dataCurta(p.data),
+                  textoFaixa(p.minimo, p.maximo) && `faixa do laudo: ${textoFaixa(p.minimo, p.maximo)}`,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </small>
+            </div>
+            <div className="lado">
+              <strong style={{ color: "var(--tinta)" }}>
+                {numero(p.valor)} <small>{m.unidade}</small>
+              </strong>
+              <span className="linha">
+                {diferenca !== null &&
+                  `${diferenca > 0 ? "+" : diferenca < 0 ? "−" : ""}${numero(Math.abs(diferenca))} desde ${dataCurta(anterior.data)}`}
+                <SeloFaixa dentro={p.dentro} />
+              </span>
+            </div>
+          </div>
+          <LinhaTempo
+            grande
+            pontos={m.pontos.map((q) => ({ ...q, fora: q.dentro === false }))}
+            rotulo={`${m.marcador} ao longo do tempo; os valores estão na tabela abaixo`}
+            ativo={ativo}
+            aoAtivar={setAtivo}
+          />
+          {algumaFaixa && (
+            <small>
+              A coluna clara é a faixa impressa em cada laudo.
+              {algumFora && " Os pontos vazados ficaram fora dela."}
+            </small>
+          )}
+        </div>
+      </Painel>
+      <Painel titulo="Todos os valores" total={m.pontos.length}>
+        <div className="rolagem">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Valor</th>
+                <th>Faixa do laudo</th>
+                <th>Situação</th>
+                <th>Exame</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...m.pontos].reverse().map((q, i) => (
+                <tr key={i}>
+                  <td style={{ whiteSpace: "nowrap" }}>{dataCurta(q.data)}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    <strong>{numero(q.valor)}</strong> {m.unidade}
+                  </td>
+                  <td>{textoFaixa(q.minimo, q.maximo)}</td>
+                  <td>
+                    <SeloFaixa dentro={q.dentro} />
+                  </td>
+                  <td>
+                    <Link to={`/saude/exames/${q.exame}`}>{exames.get(q.exame)?.nome}</Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Painel>
+    </div>
+  );
+}
+
 export function Medico() {
   const [criando, setCriando] = useState<"consulta" | "exame" | null>(null);
   const { pendente, consultas, exames, grupos } = useMedico();
   if (pendente) return <Carregando consulta={pendente} />;
   const proximas = agendadas(consultas);
   const abertos = paraFazer(exames);
-  const soltos = exames.filter((e) => e.especialidades.length === 0);
   return (
     <>
-      <Cabecalho titulo="Médico" sub="Consultas, exames e resultados por especialidade.">
+      <Cabecalho titulo="Acompanhamento Médico">
         <Link to="/saude/profissionais" className="botao">
           <Stethoscope aria-hidden="true" />
           Profissionais
@@ -287,9 +602,10 @@ export function Medico() {
         </button>
       </Cabecalho>
       <AbasSaude />
-      {grupos.length + exames.length === 0 ? (
-        <Vazio icone={Stethoscope} titulo="Nenhuma consulta ou exame">
-          <p>Cadastre uma consulta ou um exame. As especialidades aparecem aqui conforme você usa.</p>
+      <Visoes atual="/saude/medico" />
+      {grupos.length === 0 ? (
+        <Vazio icone={Stethoscope} titulo="Nenhuma especialidade ainda">
+          <p>Elas aparecem conforme você cadastra consultas. Os exames ficam todos em Exames.</p>
         </Vazio>
       ) : (
         <div className="colunas">
@@ -335,11 +651,6 @@ export function Medico() {
                 <ItensExames exames={abertos} comEspecialidade />
               </Painel>
             )}
-            {soltos.length > 0 && (
-              <Painel titulo="Exames avulsos" total={soltos.length}>
-                <ItensExames exames={soltos} />
-              </Painel>
-            )}
           </div>
         </div>
       )}
@@ -373,7 +684,7 @@ export function PaginaEspecialidade() {
       <Cabecalho
         titulo={g.nome}
         sub={`${plural(g.consultas.length, "consulta", "consultas")} e ${plural(g.exames.length, "exame", "exames")}`}
-        voltar={["/saude/medico", "Médico"]}
+        voltar={["/saude/medico", "Acompanhamento Médico"]}
         icone={<Azulejo modulo="saude" icone={Stethoscope} grande />}
       >
         <button onClick={() => setFolha({})}>
@@ -477,7 +788,7 @@ export function Profissionais() {
   const fechar = () => setAberto(null);
   return (
     <>
-      <Cabecalho titulo="Profissionais" voltar={["/saude/medico", "Médico"]}>
+      <Cabecalho titulo="Profissionais" voltar={["/saude/medico", "Acompanhamento Médico"]}>
         <button className="principal" onClick={() => setAberto("novo")}>
           <Plus aria-hidden="true" />
           Novo profissional
@@ -734,7 +1045,7 @@ export function PaginaExame() {
         voltar={
           e.especialidades.length === 1
             ? [rotaDaEspecialidade(e.especialidades[0]), e.especialidades[0] || "Sem especialidade"]
-            : ["/saude/medico", "Médico"]
+            : ["/saude/exames", "Exames"]
         }
         icone={<Azulejo modulo="saude" icone={FlaskConical} grande />}
       >
@@ -753,6 +1064,13 @@ export function PaginaExame() {
         </button>
       </Cabecalho>
       <div className="colunas">
+        <div className="pilha">
+        <Anexos
+          exame={e}
+          tipo="pedido"
+          titulo="Pedido do exame"
+          vazio="Guarde aqui o pedido do médico, para ter à mão na hora de fazer o exame."
+        />
         <Painel titulo="Resultados" total={e.resultados.length}>
           {e.resultados.length ? (
             <div className="rolagem">
@@ -794,6 +1112,8 @@ export function PaginaExame() {
             </Vazio>
           )}
         </Painel>
+        <Anexos exame={e} tipo="laudo" titulo="Laudo" vazio="Guarde aqui o laudo completo." />
+        </div>
         <div className="pilha">
           <Painel titulo="Informações">
             <div className="recheio">
@@ -825,7 +1145,7 @@ export function PaginaExame() {
             campos={camposExame}
             inicial={e}
             aoSalvar={() => setEditando(false)}
-            aoExcluir={() => navegar("/saude/medico", { replace: true })}
+            aoExcluir={() => navegar("/saude/exames", { replace: true })}
           />
         </Folha>
       )}

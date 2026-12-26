@@ -21,7 +21,7 @@ class CabecalhosPrivados:
     def __call__(self, request):
         resposta = self.get_response(request)
         resposta["X-Robots-Tag"] = "noindex, nofollow, noarchive"
-        resposta["Content-Security-Policy"] = POLITICA
+        resposta.headers.setdefault("Content-Security-Policy", POLITICA)
         if request.path.startswith("/api/"):
             resposta["Cache-Control"] = "no-store"
         return resposta

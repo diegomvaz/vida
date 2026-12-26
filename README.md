@@ -1,8 +1,8 @@
 # Vida
 
 Aplicativo privado, de um único usuário, para tarefas, saúde, recordações e estudos.
-Esta versão cobre as cinco etapas da especificação, **exceto fotos e anexos**, que dependem da
-integração com o Google Drive e ainda não existem.
+Esta versão cobre as cinco etapas da especificação, exceto o Google Drive. Por enquanto,
+só os exames aceitam anexos.
 
 ## Arquitetura
 
@@ -28,6 +28,9 @@ proteção CSRF. Não há token guardado no navegador nem CORS.
 | `painel` | Telas Hoje e Agenda |
 
 Cada módulo registra na busca o que pode ser encontrado (`apps.py`), sem que o núcleo o importe.
+
+Pedidos e laudos de exames (foto ou PDF, até 15 MB) ficam no próprio banco. Por isso entram no
+backup criptografado e não dependem do disco do contêiner. Eles só abrem com login.
 
 O mapa usa imagens do OpenStreetMap. Ele recebe a região vista e o domínio do app, mas não os
 nomes dos locais nem outros dados.

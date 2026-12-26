@@ -42,7 +42,7 @@ export function Grafico({ dados }: { dados: Marcador }) {
         </p>
       </figcaption>
       <LinhaTempo
-        pontos={pontos}
+        pontos={pontos.map((q) => ({ ...q, fora: q.dentro === false }))}
         rotulo={`${dados.marcador} ao longo do tempo; os valores estão na tabela`}
         ativo={indice}
         aoAtivar={setAtivo}

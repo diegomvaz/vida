@@ -1,11 +1,14 @@
 from datetime import timedelta
 
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Prefetch, Q, Sum
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from rest_framework import serializers
 from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -13,8 +16,10 @@ from nucleo.api import ModuloViewSet, SerializadorBase, SerializadorComItens, da
 from tarefas.api import GeraTarefa
 from tarefas.servicos import OperacaoInvalida
 
+from .arquivos import TAMANHO_MAXIMO, tipo_do_arquivo
 from .historico import gerar_pdf
 from .models import (
+    AnexoExame,
     Atividade,
     Consulta,
     Exame,
@@ -111,9 +116,30 @@ class SerializadorResultado(SerializadorBase):
         exclude = ["exame", "ordem"]
 
 
+class SerializadorAnexo(serializers.ModelSerializer):
+    class Meta:
+        model = AnexoExame
+        fields = ["id", "tipo", "nome", "tipo_mime", "tamanho", "criado_em"]
+
+
+class DadosAnexo(serializers.Serializer):
+    tipo = serializers.ChoiceField(AnexoExame.Tipo.choices)
+    arquivo = serializers.FileField(max_length=200)
+
+    def validate_arquivo(self, arquivo):
+        if arquivo.size > TAMANHO_MAXIMO:
+            raise serializers.ValidationError("O arquivo passa de 15 MB.")
+        inicio = arquivo.read(16)
+        arquivo.seek(0)
+        if tipo_do_arquivo(inicio) is None:
+            raise serializers.ValidationError("Envie um PDF ou uma foto em JPG, PNG ou WebP.")
+        return arquivo
+
+
 class SerializadorExame(SerializadorComItens):
     itens = "resultados"
     resultados = SerializadorResultado(many=True, required=False)
+    anexos = SerializadorAnexo(many=True, read_only=True)
     # Todas em que o exame aparece: as das consultas ligadas ou, sem consulta, a própria.
     especialidades = serializers.SerializerMethodField()
     local_nome = serializers.CharField(source="local.nome", read_only=True, default=None)
@@ -198,15 +224,50 @@ class Consultas(GeraTarefa, ModuloViewSet):
 
 class Exames(GeraTarefa, ModuloViewSet):
     queryset = Exame.objects.select_related("local").prefetch_related(
-        "resultados", "consultas__profissional"
+        "resultados",
+        "consultas__profissional",
+        # O arquivo em si só é lido quando alguém o abre.
+        Prefetch("anexos", AnexoExame.objects.defer("conteudo")),
     )
     serializer_class = SerializadorExame
     filtros = {"consulta": "consultas"}
+
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser])
+    def anexos(self, request, pk=None):
+        exame = self.get_object()
+        entrada = DadosAnexo(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        arquivo = entrada.validated_data["arquivo"]
+        conteudo = arquivo.read()
+        anexo = AnexoExame.objects.create(
+            exame=exame,
+            tipo=entrada.validated_data["tipo"],
+            nome=arquivo.name,
+            tipo_mime=tipo_do_arquivo(conteudo[:16]),
+            tamanho=len(conteudo),
+            conteudo=conteudo,
+        )
+        return Response(SerializadorAnexo(anexo).data, status=201)
 
     def dados_da_tarefa(self, exame):
         if exame.situacao != Exame.Situacao.PEDIDO:
             raise OperacaoInvalida("Só um exame pedido precisa ser agendado.")
         return f"Agendar exame: {exame.nome}", timezone.localdate()
+
+
+class Anexo(APIView):
+    def get(self, request, pk):
+        anexo = get_object_or_404(AnexoExame, pk=pk)
+        resposta = HttpResponse(bytes(anexo.conteudo), content_type=anexo.tipo_mime)
+        resposta["Content-Disposition"] = content_disposition_header(False, anexo.nome)
+        # A política geral impede o leitor de PDF do navegador. Aqui o tipo já foi
+        # conferido pelo conteúdo e nunca é HTML.
+        resposta["Content-Security-Policy"] = "frame-ancestors 'none'"
+        return resposta
+
+    def delete(self, request, pk):
+        get_object_or_404(AnexoExame.objects.defer("conteudo"), pk=pk).delete()
+        return Response(status=204)
 
 
 class Marcadores(APIView):

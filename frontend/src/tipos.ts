@@ -135,6 +135,14 @@ export type Resultado = {
   dentro_da_faixa?: boolean | null;
 };
 
+export type Anexo = {
+  id: string;
+  tipo: "pedido" | "laudo";
+  nome: string;
+  tipo_mime: string;
+  tamanho: number;
+};
+
 export type Exame = {
   id: string;
   nome: string;
@@ -147,6 +155,7 @@ export type Exame = {
   local_nome: string | null;
   observacao: string;
   resultados: Resultado[];
+  anexos: Anexo[];
 };
 
 export type Ponto = {

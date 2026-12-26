@@ -7,11 +7,13 @@ export type PontoLinha = {
   valor: number;
   minimo?: number | null;
   maximo?: number | null;
+  /** Fora da faixa do laudo: o ponto aparece vazado. */
+  fora?: boolean;
 };
 
-const ALTURA = 190;
 const MARGEM = { topo: 12, direita: 16, base: 26, esquerda: 48 };
 const MUITOS = 30;
+const CABEM_VALORES = 10;
 const tempo = (p: PontoLinha) => new Date(`${p.data}T12:00:00`).getTime();
 
 /** Um valor ao longo do tempo. Se houver mínimo e máximo, a coluna clara mostra a faixa. */
@@ -20,8 +22,12 @@ export function LinhaTempo(props: {
   rotulo: string;
   ativo: number;
   aoAtivar: (indice: number) => void;
+  /** Gráfico alto, com o valor escrito em cada ponto. */
+  grande?: boolean;
 }) {
   const { pontos } = props;
+  const ALTURA = props.grande ? 320 : 190;
+  const comValores = props.grande && pontos.length <= CABEM_VALORES;
   const caixa = useRef<HTMLDivElement>(null);
   const [largura, setLargura] = useState(0);
 
@@ -32,7 +38,8 @@ export function LinhaTempo(props: {
   }, []);
 
   const valores = pontos.flatMap((p) => [p.valor, p.minimo ?? p.valor, p.maximo ?? p.valor]);
-  const folga = (Math.max(...valores) - Math.min(...valores)) * 0.1 || Math.abs(valores[0]) * 0.1 || 1;
+  const folga =
+    (Math.max(...valores) - Math.min(...valores)) * (props.grande ? 0.15 : 0.1) || Math.abs(valores[0]) * 0.1 || 1;
   const menor = Math.min(...valores) - folga;
   const maior = Math.max(...valores) + folga;
   const [t0, t1] = [tempo(pontos[0]), tempo(pontos.at(-1)!)];
@@ -89,9 +96,21 @@ export function LinhaTempo(props: {
           {pontos.map(
             (q, i) =>
               (pontos.length <= MUITOS || i === props.ativo) && (
-                <circle key={i} cx={x(q)} cy={y(q.valor)} r={i === props.ativo ? 6 : 4} />
+                <circle
+                  key={i}
+                  className={q.fora ? "fora" : undefined}
+                  cx={x(q)}
+                  cy={y(q.valor)}
+                  r={i === props.ativo ? 6 : 4}
+                />
               ),
           )}
+          {comValores &&
+            pontos.map((q, i) => (
+              <text key={i} className="valor" x={x(q)} y={y(q.valor) - 13} textAnchor="middle">
+                {q.valor.toLocaleString("pt-BR", { maximumFractionDigits: 6 })}
+              </text>
+            ))}
           <text x={x(pontos[0])} y={ALTURA - 6} textAnchor={t1 === t0 ? "middle" : "start"}>
             {dataCurta(pontos[0].data)}
           </text>

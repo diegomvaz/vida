@@ -23,8 +23,13 @@ export async function api<T>(rota: string, metodo = "GET", dados?: unknown): Pro
     resposta = await fetch(`/api/${rota}`, {
       method: metodo,
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
-      body: dados === undefined ? undefined : JSON.stringify(dados),
+      headers: {
+        "X-CSRFToken": csrf,
+        // Em envio de arquivo, o próprio navegador define o tipo.
+        ...(!(dados instanceof FormData) && { "Content-Type": "application/json" }),
+      },
+      body:
+        dados === undefined || dados instanceof FormData ? dados : JSON.stringify(dados),
     });
   } catch {
     throw new ErroApi(0, "Sem conexão com o servidor. Tente de novo.");

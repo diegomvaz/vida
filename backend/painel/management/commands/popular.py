@@ -6,6 +6,7 @@ Todo registro criado aqui tem um id com o prefixo `fa15e000`. É assim que
 
 import random
 from datetime import datetime, time, timedelta
+from io import BytesIO
 from uuid import UUID, uuid4
 
 from django.conf import settings
@@ -13,6 +14,8 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen.canvas import Canvas
 
 from estudos.models import (
     Avaliacao,
@@ -25,7 +28,7 @@ from estudos.models import (
 )
 from nucleo.models import Local, Pessoa
 from recordacoes.models import Recordacao
-from saude.models import Atividade, Consulta, Exame, Peso, Profissional, Refeicao
+from saude.models import AnexoExame, Atividade, Consulta, Exame, Peso, Profissional, Refeicao
 from tarefas.models import Execucao, Tarefa
 from tarefas.repeticao import proxima_do_calendario
 
@@ -35,6 +38,18 @@ FAIXA = (
 )
 # Na ordem em que podem ser apagados: consultas protegem profissionais.
 MODELOS = [Tarefa, Exame, Consulta, Profissional, Refeicao, Peso, Atividade, Recordacao, Curso, Pessoa, Local]
+
+
+def pdf_simples(titulo, texto):
+    saida = BytesIO()
+    pagina = Canvas(saida, pagesize=A4)
+    pagina.setTitle(titulo)
+    pagina.setFont("Helvetica-Bold", 16)
+    pagina.drawString(72, 760, titulo)
+    pagina.setFont("Helvetica", 12)
+    pagina.drawString(72, 730, texto)
+    pagina.save()
+    return saida.getvalue()
 
 
 def limpar():
@@ -289,6 +304,11 @@ class Command(BaseCommand):
         for origem, dias, total, hdl in zip(cardios, (-540, -185), (212, 187), (41, 48)):
             exame(origem, "Perfil lipídico", dias, [("Colesterol total", total, "mg/dL", None, 190), ("HDL", hdl, "mg/dL", 40, None)], local=lab)
         ergometrico = exame(cardios[-1], "Teste ergométrico", None)
+        pedido = pdf_simples("Pedido de exame (exemplo)", "Solicito teste ergométrico. Documento fictício.")
+        AnexoExame.objects.create(
+            exame=ergometrico, tipo="pedido", nome="pedido-exemplo.pdf",
+            tipo_mime="application/pdf", tamanho=len(pedido), conteudo=pedido,
+        )
         exame(cardios[-1], "Eletrocardiograma", None, situacao="agendado", data_agendada=self.momento(3, 8), local=lab)
         self.ligada("Agendar exame: Teste ergométrico", 1, ergometrico)
         consulta(
