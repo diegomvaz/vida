@@ -33,7 +33,7 @@ export function Carregando({ consulta }: { consulta: Consulta }) {
 }
 
 // Tocar nisto muda o que está na janela sem passar por um campo de texto.
-const ESCOLHAS = ".opcao, .ficha, canvas";
+const ESCOLHAS = ".opcao, .ficha, [role=option], canvas";
 
 /** Um clique no fundo tem o próprio dialog como alvo, mas cai fora do retângulo dele. */
 function noFundo(e: MouseEvent<HTMLDialogElement>) {

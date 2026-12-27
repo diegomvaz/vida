@@ -217,7 +217,7 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     tipo: "longo",
     mostrar: (d) => OBRAS.includes(d.tipo) && !!d.resumo,
   },
-  { nome: "parte_de", rotulo: "Faz parte de", tipo: "ref", rota: "recordacoes", exceto: id },
+  { nome: "parte_de", rotulo: "Faz parte de", tipo: "ref", rota: "recordacoes", busca: true, exceto: id },
   { nome: "ocultar_no_painel", rotulo: "Não mostrar na tela Hoje", tipo: "caixa" },
 ];
 

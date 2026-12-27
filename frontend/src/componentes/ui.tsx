@@ -179,7 +179,7 @@ export function Avatar(props: {
       aria-hidden="true"
     >
       {imagem && imagem !== falhou ? (
-        <img src={imagem} alt="" onError={() => setFalhou(imagem)} />
+        <img src={imagem} alt="" loading="lazy" onError={() => setFalhou(imagem)} />
       ) : (
         iniciais.toUpperCase()
       )}

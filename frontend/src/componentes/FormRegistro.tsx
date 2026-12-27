@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { MapPin } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -7,8 +8,11 @@ import { type Dono, enviarVarios } from "../envio";
 import { CampoArquivos } from "./Anexos";
 import { CampoFoto } from "./FotoPerfil";
 import { BotaoExcluir, Campo, Erro, useAviso } from "./base";
-import { dataCurta, mesmoNome } from "../formato";
-import { Etiquetas } from "./Etiquetas";
+import { dataAproximada, dataCurta, listar, mesmoNome, VINCULOS } from "../formato";
+import { iconeDoTipo, nomeTipo } from "../modulos/recordacoes-tipos";
+import type { Precisao } from "../tipos";
+import { type Opcao, Selecao } from "./Selecao";
+import { Avatar } from "./ui";
 
 // Os formulários são descritos por dados e servem a todos os módulos.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -31,7 +35,7 @@ export type CampoDef = Comum &
     | { tipo: "numero"; min?: number; max?: number; passo?: number | "any" }
     | { tipo: "data" | "datahora" | "caixa" | "escala" }
     | { tipo: "opcoes"; opcoes: Record<string, string> }
-    | { tipo: "ref" | "refs"; rota: string; criar?: boolean; emLista?: boolean; exceto?: string; criarCom?: Dados | ((dados: Dados) => Dados) }
+    | { tipo: "ref" | "refs"; rota: string; criar?: boolean; emLista?: boolean; busca?: boolean; exceto?: string; criarCom?: Dados | ((dados: Dados) => Dados) }
     // Os arquivos vão depois de salvar, quando o registro já existe.
     | { tipo: "arquivos"; dono: Dono["tipo"]; papel: string; legenda?: (dados: Dados) => string; semPdf?: boolean }
     /** Uma foto só, que o registro informa pelo id do arquivo. */
@@ -49,6 +53,12 @@ type Item = {
   data_hora?: string;
   bairro?: string;
   cidade?: string;
+  categoria?: string;
+  apelido?: string;
+  vinculo?: string;
+  tipo?: string;
+  inicio?: string;
+  inicio_precisao?: Precisao;
 };
 /** Ajuda a distinguir locais de nome parecido na lista de sugestões. */
 const detalheDe = (i: Item) => [i.bairro, i.cidade].filter(Boolean).join(", ") || undefined;
@@ -246,6 +256,8 @@ function Entrada({ campo: c, dados, mudar }: { campo: CampoDef; dados: Dados; mu
     case "ref":
       return c.criar ? (
         <UmComCriacao campo={c} valor={valor ?? null} aoMudar={definir} />
+      ) : c.busca ? (
+        <UmComBusca campo={c} valor={valor ?? null} aoMudar={definir} />
       ) : (
         <UmDaLista campo={c} valor={valor ?? null} aoMudar={definir} />
       );
@@ -455,23 +467,97 @@ function UmComCriacao({ campo, valor, aoMudar }: PropsRef<Referencia | null>) {
   );
 }
 
+/** Como cada cadastro aparece na lista: com o que ajuda a reconhecer. */
+function opcaoDe(rota: string, i: Item): Opcao {
+  const opcao = { id: i.id, nome: rotuloDe(i) };
+  if (rota === "pessoas")
+    return {
+      ...opcao,
+      apelido: i.apelido,
+      detalhe: VINCULOS[i.vinculo ?? ""],
+      figura: <Avatar nome={opcao.nome} pessoa={i.id} />,
+    };
+  if (rota === "locais")
+    return {
+      ...opcao,
+      detalhe: [i.categoria, detalheDe(i)].filter(Boolean).join(" · "),
+      figura: <MapPin aria-hidden="true" />,
+    };
+  if (rota === "recordacoes") {
+    const Icone = iconeDoTipo(i.tipo!);
+    return {
+      ...opcao,
+      detalhe: `${nomeTipo(i.tipo!)} · ${dataAproximada(i.inicio!, i.inicio_precisao!)}`,
+      figura: <Icone aria-hidden="true" />,
+    };
+  }
+  return { ...opcao, detalhe: detalheDe(i) };
+}
+
+function UmComBusca({ campo, valor, aoMudar }: PropsRef<string | null>) {
+  const opcoes = useItens(campo).map((i) => opcaoDe(campo.rota, i));
+  if (!opcoes.length) return null;
+  const atual = opcoes.find((o) => o.id === valor);
+  return (
+    <Selecao
+      rotulo={campo.rotulo}
+      opcoes={[{ id: "", nome: "Nenhuma" }, ...opcoes]}
+      escolhidas={[valor ?? ""]}
+      resumo={
+        atual ? (
+          <>
+            {atual.figura}
+            <span>{atual.nome}</span>
+            {/* Só o tipo: com a data, o nome não caberia no celular. */}
+            <small>{atual.detalhe?.split(" · ")[0]}</small>
+          </>
+        ) : (
+          "Nenhuma"
+        )
+      }
+      aoEscolher={(id) => aoMudar(id || null)}
+    />
+  );
+}
+
 export function VariosComCriacao({ campo, valor, aoMudar }: PropsRef<Referencia[]>) {
   const itens = useItens(campo);
   const nomeDe = (r: Referencia) =>
     typeof r === "object" ? r.novo : rotuloDe(itens.find((i) => i.id === r) ?? { id: "" });
   return (
-    <Etiquetas
+    <Selecao
+      varios
       rotulo={campo.rotulo}
-      exemplo="Digite um nome e tecle Enter"
-      valores={valor.map(nomeDe)}
-      sugestoes={itens.map((i) => ({ nome: rotuloDe(i), detalhe: detalheDe(i) }))}
-      aoAcrescentar={(nomes) =>
-        aoMudar([
-          ...valor,
-          ...nomes.map((nome) => itens.find((i) => mesmoNome(rotuloDe(i), nome))?.id ?? { novo: nome }),
-        ])
+      opcoes={itens.map((i) => opcaoDe(campo.rota, i))}
+      escolhidas={valor.filter((r) => typeof r === "string")}
+      resumo={valor.length ? "Escolher mais" : "Escolher"}
+      aoEscolher={(id) =>
+        aoMudar(valor.includes(id) ? valor.filter((r) => r !== id) : [...valor, id])
       }
-      aoRemover={(i) => aoMudar(valor.filter((_, j) => j !== i))}
-    />
+      aoCriar={(novo) => {
+        if (!valor.some((r) => mesmoNome(nomeDe(r), novo))) aoMudar([...valor, { novo }]);
+      }}
+    >
+      {valor.length > 0 && (
+        <span className="linha">
+          {valor.map((r, i) => (
+            <button
+              key={typeof r === "object" ? `novo ${r.novo}` : r}
+              type="button"
+              className="ficha"
+              aria-label={`Remover ${nomeDe(r)}`}
+              onClick={() => aoMudar(valor.filter((_, j) => j !== i))}
+            >
+              {nomeDe(r)} ×
+            </button>
+          ))}
+        </span>
+      )}
+      {valor.some((r) => typeof r === "object") && (
+        <small>
+          {`Ao salvar, também entra no cadastro: ${listar(valor.flatMap((r) => (typeof r === "object" ? r.novo : [])))}.`}
+        </small>
+      )}
+    </Selecao>
   );
 }
