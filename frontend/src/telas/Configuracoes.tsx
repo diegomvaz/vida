@@ -250,7 +250,7 @@ function CriarChave({ substituir, aoFechar }: { substituir: boolean; aoFechar: (
   });
   const chave = criar.data?.chave_privada;
   return (
-    <Folha titulo="Chave de backup" aoFechar={aoFechar}>
+    <Folha titulo="Chave de backup" aoFechar={aoFechar} firme={!!chave}>
       {!chave ? (
         <>
           <p>

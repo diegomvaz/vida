@@ -489,7 +489,10 @@ tr:last-child td { border-bottom: 0; }
 @keyframes entra { from { translate: 0 0.75rem; scale: 0.98; opacity: 0; } }
 dialog::backdrop { background: rgb(10 18 14 / 0.4); }
 .folha > header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 0.75rem 0.8rem 1.25rem; background: var(--papel); border-bottom: 1px solid var(--linha); }
-.folha > header h2 { font-size: 1.0625rem; }
+.folha > header { flex-wrap: wrap; }
+.folha > header .descartar { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-right: 0.5rem; }
+.descartar span { flex: 1; font-size: 0.9rem; font-weight: 520; }
+.folha > header h2 { flex: 1; min-width: 0; font-size: 1.0625rem; }
 .folha-corpo { padding: 1.25rem; display: grid; gap: 1.25rem; }
 form { display: grid; gap: 1rem; }
 .campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 0.75rem; }

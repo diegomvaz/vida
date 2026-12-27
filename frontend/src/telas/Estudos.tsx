@@ -199,7 +199,7 @@ export function Estudos() {
         </Folha>
       )}
       {typeof folha === "number" && (
-        <Folha titulo="Salvar sessão de estudo" aoFechar={() => setFolha(null)}>
+        <Folha titulo="Salvar sessão de estudo" aoFechar={() => setFolha(null)} firme>
           <FormRegistro
             rota="sessoes"
             campos={camposSessao()}

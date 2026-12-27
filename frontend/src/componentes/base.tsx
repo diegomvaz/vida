@@ -1,6 +1,7 @@
 import { Trash2, X } from "lucide-react";
 import {
   createContext,
+  type MouseEvent,
   type ReactNode,
   useCallback,
   useContext,
@@ -31,9 +32,28 @@ export function Carregando({ consulta }: { consulta: Consulta }) {
   );
 }
 
-/** Janela no centro da tela; no celular, sobe de baixo. */
-export function Folha(props: { titulo: string; aoFechar: () => void; children: ReactNode }) {
+// Tocar nisto muda o que está na janela sem passar por um campo de texto.
+const ESCOLHAS = ".opcao, .ficha, canvas";
+
+/** Um clique no fundo tem o próprio dialog como alvo, mas cai fora do retângulo dele. */
+function noFundo(e: MouseEvent<HTMLDialogElement>) {
+  if (e.target !== e.currentTarget) return false;
+  const r = e.currentTarget.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+}
+
+/** Janela no centro da tela; no celular, sobe de baixo. Tocar fora dela também fecha. */
+export function Folha(props: {
+  titulo: string;
+  aoFechar: () => void;
+  children: ReactNode;
+  /** Só fecha de propósito: para o que não dá para ver ou medir de novo. */
+  firme?: boolean;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
+  const mexeu = useRef(false);
+  const comecouFora = useRef(false);
+  const [perguntando, setPerguntando] = useState(false);
   useEffect(() => {
     const dialogo = ref.current!;
     if (!dialogo.open) dialogo.showModal();
@@ -48,10 +68,30 @@ export function Folha(props: { titulo: string; aoFechar: () => void; children: R
       aria-label={props.titulo}
       // O React repassa também o fechamento de uma janela aberta a partir desta.
       onClose={(e) => e.target === e.currentTarget && props.aoFechar()}
+      onInput={() => (mexeu.current = true)}
+      // Selecionar um texto e soltar o botão do lado de fora não é tocar fora.
+      onPointerDown={(e) => (comecouFora.current = noFundo(e))}
+      onClick={(e) => {
+        if ((e.target as Element).closest(ESCOLHAS)) mexeu.current = true;
+        if (props.firme || !comecouFora.current || !noFundo(e)) return;
+        if (mexeu.current) setPerguntando(true);
+        else ref.current?.close();
+      }}
     >
       <header>
         <h2>{props.titulo}</h2>
         <BotaoIcone icone={X} rotulo="Fechar" onClick={() => ref.current?.close()} />
+        {perguntando && (
+          <div className="descartar" role="alert">
+            <span>Fechar sem salvar?</span>
+            <button type="button" className="perigo" onClick={() => ref.current?.close()}>
+              Descartar
+            </button>
+            <button type="button" autoFocus onClick={() => setPerguntando(false)}>
+              Continuar
+            </button>
+          </div>
+        )}
       </header>
       <div className="folha-corpo">{props.children}</div>
     </dialog>
