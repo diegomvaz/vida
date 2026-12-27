@@ -21,7 +21,7 @@ import {
   Selo,
   Vazio,
 } from "../componentes/ui";
-import { dinheiro, plural } from "../formato";
+import { dinheiro, MESES, plural } from "../formato";
 import {
   camposRecordacao,
   novaRecordacao,
@@ -58,6 +58,22 @@ function guardarVista(vista: Vista) {
   } catch {
     // Sem armazenamento, a escolha vale até recarregar.
   }
+}
+
+/** Na ordem recebida, da mais nova para a mais antiga; o que só tem o ano fica no fim. */
+function porMes(recordacoes: Recordacao[]) {
+  const meses = new Map<string, Recordacao[]>();
+  const semMes: Recordacao[] = [];
+  for (const r of recordacoes) {
+    if (r.inicio_precisao === "ano") {
+      semMes.push(r);
+      continue;
+    }
+    const mes = MESES[Number(r.inicio.slice(5, 7)) - 1];
+    meses.set(mes, [...(meses.get(mes) ?? []), r]);
+  }
+  if (semMes.length) meses.set("sem mês definido", semMes);
+  return [...meses];
 }
 
 export function Recordacoes() {
@@ -105,13 +121,22 @@ export function Recordacoes() {
       {[...new Set(visiveis.map(ano))].map((a) => (
         <section key={a} className="ano">
           <h2>{a}</h2>
-          {vista === "galeria" ? (
-            <GaleriaRecordacoes recordacoes={visiveis.filter((r) => ano(r) === a)} />
-          ) : (
-            <Painel>
-              <ListaRecordacoes recordacoes={visiveis.filter((r) => ano(r) === a)} />
-            </Painel>
-          )}
+          <div className="meses">
+            {porMes(visiveis.filter((r) => ano(r) === a)).map(([mes, doMes]) => (
+              <section key={mes}>
+                <h3 className="maiuscula">
+                  {mes} <span>{doMes.length}</span>
+                </h3>
+                {vista === "galeria" ? (
+                  <GaleriaRecordacoes recordacoes={doMes} />
+                ) : (
+                  <Painel>
+                    <ListaRecordacoes recordacoes={doMes} />
+                  </Painel>
+                )}
+              </section>
+            ))}
+          </div>
         </section>
       ))}
       {criando && (

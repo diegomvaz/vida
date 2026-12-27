@@ -466,6 +466,10 @@ tr:last-child td { border-bottom: 0; }
 
 /* ---------- Recordações e mapa ---------- */
 .ano { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.meses { display: grid; gap: 1.75rem; min-width: 0; }
+.meses > section { display: grid; gap: 0.7rem; min-width: 0; }
+.meses h3 { padding-top: 1rem; font-size: 0.9375rem; font-weight: 580; color: var(--tinta-2); }
+.meses h3 span { margin-left: 0.25rem; font-weight: 450; color: var(--tinta-3); font-variant-numeric: tabular-nums; }
 .ano > h2 { position: sticky; top: 1.25rem; padding-top: 0.7rem; font-size: 1.375rem; font-weight: 620; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .trecho { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 0.875rem; font-weight: 420; color: var(--tinta-2); max-width: 62ch; }
 .mapa { height: 17rem; border: 1px solid var(--linha); border-radius: var(--raio); isolation: isolate; background: var(--relevo); }
@@ -565,6 +569,7 @@ form { display: grid; gap: 1rem; }
   .itens > li, .recheio, .rapida { padding-inline: 0.85rem; }
   .ano { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .ano > h2 { position: static; padding-top: 0; }
+  .meses h3 { padding-top: 0; }
   .mes > button { min-height: 3.3rem; align-items: center; padding: 0.3rem 0; border: 0; }
   .mes > button:not(:nth-child(7n)) { border-right: 0; }
   .mes b { align-self: center; }
