@@ -9,6 +9,7 @@ import {
   Music,
   Paperclip,
   Play,
+  Plus,
   Upload,
   X,
 } from "lucide-react";
@@ -87,11 +88,16 @@ export function EscolherArquivo(props: {
   varios?: boolean;
   soFotos?: boolean;
   semPdf?: boolean;
+  /** Discreto, para o cabeçalho de um painel. */
+  noCabecalho?: boolean;
   aoEscolher: (arquivos: File[]) => void;
 }) {
   return (
-    <label className={`botao escolher${props.ocupado ? " ocupado" : ""}`}>
-      <Upload aria-hidden="true" />
+    <label
+      className={`botao escolher${props.ocupado ? " ocupado" : ""}${props.noCabecalho ? " discreto" : ""}`}
+      title={props.noCabecalho ? `Adicionar ${oQueCabe(props.semPdf)}` : undefined}
+    >
+      {!props.noCabecalho ? <Upload aria-hidden="true" /> : !props.ocupado && <Plus aria-hidden="true" />}
       {props.rotulo}
       <input
         type="file"
@@ -147,7 +153,20 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
     enviar({ rota: `arquivos/${a.id}`, metodo: "DELETE", aviso: "Arquivo excluído." });
 
   return (
-    <Painel titulo={props.titulo} total={arquivos.length}>
+    <Painel
+      titulo={props.titulo}
+      total={arquivos.length}
+      acao={
+        <EscolherArquivo
+          varios
+          noCabecalho
+          semPdf={props.semPdf}
+          ocupado={envio.isPending}
+          rotulo={andamento || "Adicionar"}
+          aoEscolher={envio.mutate}
+        />
+      }
+    >
       {midias.length > 0 && (
         <ul className="galeria">
           {midias.map((a, i) => (
@@ -184,21 +203,7 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
           ))}
         </ul>
       )}
-      <div className="recheio">
-        {arquivos.length === 0 && <p className="apoio">{props.vazio}</p>}
-        <div className="linha">
-          <EscolherArquivo
-            varios
-            semPdf={props.semPdf}
-            ocupado={envio.isPending}
-            rotulo={
-              andamento ||
-              (arquivos.length ? "Adicionar mais" : `Adicionar ${oQueCabe(props.semPdf)}`)
-            }
-            aoEscolher={envio.mutate}
-          />
-        </div>
-      </div>
+      {arquivos.length === 0 && <div className="recheio apoio">{props.vazio}</div>}
       {visto !== null && midias.length > 0 && (
         <Visor
           midias={midias}
