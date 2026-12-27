@@ -6,6 +6,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-route
 import { api, consultas } from "./api";
 import { AvisoProvedor, Carregando } from "./componentes/base";
 import { PaginaBusca, Paleta } from "./componentes/Busca";
+import { EntrarNaDemonstracao, FaixaDemonstracao } from "./componentes/Demonstracao";
 import { Protecao } from "./componentes/Protecao";
 import { Registrar } from "./componentes/Registrar";
 import { Azulejo, BotaoIcone, Cabecalho, Marca, moduloDaRota, Painel, Vazio } from "./componentes/ui";
@@ -33,8 +34,7 @@ import { ListaPessoas, PaginaPessoa } from "./telas/Pessoas";
 import { PaginaMapa, PaginaRecordacao, Recordacoes } from "./telas/Recordacoes";
 import { Tarefas } from "./telas/Tarefas";
 import { aplicarTema, lerTema, type Tema } from "./tema";
-
-type DadosSessao = { autenticado: boolean; usuario: string | null };
+import type { DadosSessao } from "./tipos";
 
 export function App() {
   const sessao = useQuery<DadosSessao>({ queryKey: ["sessao"], staleTime: Infinity });
@@ -48,13 +48,13 @@ export function App() {
     );
   if (!sessao.data.autenticado)
     return pathname === "/entrar" ? (
-      <Entrar />
+      sessao.data.demonstracao ? <EntrarNaDemonstracao /> : <Entrar />
     ) : (
       <Navigate to="/entrar" replace state={{ de: pathname }} />
     );
   return (
     <AvisoProvedor>
-      <Interno usuario={sessao.data.usuario ?? ""} />
+      <Interno usuario={sessao.data.usuario ?? ""} demonstracao={sessao.data.demonstracao} />
     </AvisoProvedor>
   );
 }
@@ -85,7 +85,7 @@ function BotaoTema({ comTexto }: { comTexto?: boolean }) {
   );
 }
 
-function Interno({ usuario }: { usuario: string }) {
+function Interno({ usuario, demonstracao }: { usuario: string; demonstracao: boolean }) {
   const [registrando, setRegistrando] = useState(false);
   const [buscando, setBuscando] = useState(false);
   const { state, pathname } = useLocation();
@@ -156,6 +156,7 @@ function Interno({ usuario }: { usuario: string }) {
       </aside>
 
       <div className="conteudo">
+        {demonstracao && <FaixaDemonstracao />}
         <main className="pagina">
           <Protecao key={pathname}>
           <Routes>

@@ -3,6 +3,7 @@ from rest_framework.routers import SimpleRouter
 
 from .api import Locais, Pessoas
 from .busca import Busca
+from .demonstracao import EntrarNaDemonstracao
 from .enderecos import DadosPublicos, Enderecos
 from . import api_envios as envios
 from . import api_sistema as sistema
@@ -15,6 +16,7 @@ rotas.register("locais", Locais)
 urlpatterns = [
     path("sessao", SituacaoSessao.as_view()),
     path("entrar", Entrar.as_view()),
+    path("demonstracao", EntrarNaDemonstracao.as_view()),
     path("sair", Sair.as_view()),
     path("busca", Busca.as_view()),
     path("enderecos", Enderecos.as_view()),

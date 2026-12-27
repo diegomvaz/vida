@@ -333,3 +333,5 @@ export type DadosHoje = {
   neste_dia: Recordacao[];
   aniversarios: { pessoa: string; nome: string; data: string; idade: number | null }[];
 };
+
+export type DadosSessao = { autenticado: boolean; usuario: string | null; demonstracao: boolean };

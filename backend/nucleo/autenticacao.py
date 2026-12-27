@@ -130,5 +130,9 @@ class SituacaoSessao(APIView):
         get_token(request._request)
         autenticado = request.user.is_authenticated
         return Response(
-            {"autenticado": autenticado, "usuario": request.user.username if autenticado else None}
+            {
+                "autenticado": autenticado,
+                "usuario": request.user.username if autenticado else None,
+                "demonstracao": settings.DEMO,
+            }
         )

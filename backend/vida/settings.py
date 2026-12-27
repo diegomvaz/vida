@@ -17,6 +17,9 @@ def ligado(nome, padrao=False):
 
 DEBUG = ligado("DEBUG")
 
+# Demonstração pública, com dados fictícios (veja `nucleo/demonstracao.py`).
+DEMO = ligado("DEMO")
+
 SECRET_KEY = os.environ.get("SECRET_KEY", "")
 if not SECRET_KEY:
     if not DEBUG:
@@ -55,6 +58,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "nucleo.middleware.CabecalhosPrivados",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "nucleo.demonstracao.Demonstracao",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -71,15 +75,25 @@ TEMPLATES = [
     }
 ]
 
-if not DEBUG and not os.environ.get("DATABASE_URL"):
-    raise ImproperlyConfigured("Defina a variável de ambiente DATABASE_URL.")
-DATABASES = {
-    "default": dj_database_url.config(
-        default=f"sqlite:///{(BASE_DIR / 'dev.sqlite3').as_posix()}",
-        conn_max_age=60,
-        conn_health_checks=True,
-    )
-}
+PASTA_DEMO = Path(os.environ.get("PASTA_DEMO", Path(tempfile.gettempdir()) / "vida-demo"))
+if DEMO:
+    # Qualquer pessoa entra na demonstração: ela não pode nem saber do banco de verdade.
+    if os.environ.get("DATABASE_URL"):
+        raise ImproperlyConfigured("Com DEMO ligado, não defina DATABASE_URL.")
+    PASTA_DEMO.mkdir(parents=True, exist_ok=True)
+    DATABASES = {
+        "default": {"ENGINE": "django.db.backends.sqlite3", "NAME": PASTA_DEMO / "base.sqlite3"}
+    }
+else:
+    if not DEBUG and not os.environ.get("DATABASE_URL"):
+        raise ImproperlyConfigured("Defina a variável de ambiente DATABASE_URL.")
+    DATABASES = {
+        "default": dj_database_url.config(
+            default=f"sqlite:///{(BASE_DIR / 'dev.sqlite3').as_posix()}",
+            conn_max_age=60,
+            conn_health_checks=True,
+        )
+    }
 # Arquivos grandes esperam aqui até chegarem ao Drive. O app e as rotinas dividem a pasta.
 PASTA_ENVIOS = os.environ.get("PASTA_ENVIOS", BASE_DIR / "envios")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

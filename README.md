@@ -68,7 +68,7 @@ Com `DEBUG=true`, o usuário `admin` com senha `admin` entra com o código fixo 
 testes. No servidor, `DEBUG` fica desligado e esse atalho não existe.
 
 Para ver o app cheio, `python manage.py popular` cria dados fictícios em todos os módulos, e
-`python manage.py popular --limpar` remove só eles. O comando se recusa a rodar sem `DEBUG`.
+`python manage.py popular --limpar` remove só eles. O comando se recusa a rodar sem `DEBUG` ou `DEMO`.
 
 Sem `DATABASE_URL`, os dados ficam em `backend/dev.sqlite3`. Para usar Postgres, rode
 `docker compose up -d` e descomente a linha em `.env`.
@@ -129,6 +129,41 @@ backup, descritos abaixo. `down` preserva os dados, mas **`down -v` apaga o banc
    seguida: o segundo fator é cadastrado no primeiro acesso.
 
 Se perder o autenticador e os códigos de reserva: `python manage.py redefinir_2fa USUARIO`.
+
+## Demonstração pública
+
+Com `DEMO=true`, o app vira uma demonstração: a pessoa clica em **Entrar na demonstração**, sem senha,
+e recebe uma cópia só dela de um banco com dados fictícios. O que ela mudar ninguém mais vê, e some
+em cerca de 24 horas. Não há Postgres nem volume.
+
+**Publique separado do seu app**, em outro domínio e com outra `SECRET_KEY`. Com `DEMO` ligado, o
+app se recusa a subir se houver `DATABASE_URL`, para nunca tocar nos seus dados.
+
+No Coolify, crie uma aplicação com build por `Dockerfile`, porta `8000`, domínio com HTTPS e as
+variáveis `DEMO=true`, `DOMINIO` e `SECRET_KEY`. Não crie banco nem `rotinas`.
+
+Em um VPS com Docker, sem Coolify:
+
+```sh
+export DOMINIO=demo.exemplo.com SECRET_KEY=$(openssl rand -hex 32)
+docker compose -f compose.demo.yaml up -d --build
+```
+
+O app responde em `127.0.0.1:8010`. O proxy precisa ter HTTPS e enviar `X-Forwarded-Proto` e
+`X-Forwarded-For`; o Caddy já faz isso com `demo.exemplo.com { reverse_proxy 127.0.0.1:8010 }`.
+Uma `SECRET_KEY` nova a cada `up` só faz os visitantes entrarem de novo.
+
+Envio de arquivos, Google Drive e backup ficam desligados. As buscas de endereços e de obras
+funcionam, com limite por visitante. Os dados estão em `popular.py`, com datas relativas a hoje, e as
+ilustrações, em `backend/painel/cenas.py`.
+
+Para testar no computador, no PowerShell, dentro de `backend` (o front, com `npm run dev`, é o mesmo):
+
+```powershell
+$env:DEMO = "true"
+.venv\Scripts\python manage.py migrate
+.venv\Scripts\python manage.py runserver
+```
 
 ## Google Drive
 

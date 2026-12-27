@@ -6,6 +6,7 @@ import { useSearchParams } from "react-router";
 import { api, atualizarDados } from "../api";
 import { contarArquivos, tamanhoLegivel } from "../componentes/Anexos";
 import { Carregando, Erro, Folha, useAviso } from "../componentes/base";
+import { useDemonstracao } from "../componentes/Demonstracao";
 import { useEnviar } from "../componentes/enviar";
 import { Cabecalho, Fatos, Painel, Selo } from "../componentes/ui";
 import { dataHora } from "../formato";
@@ -35,6 +36,7 @@ export function Configuracoes() {
         ? 5000
         : false,
   });
+  const demonstracao = useDemonstracao();
   const retorno = params.get("google");
   const [problema, setProblema] = useState<string | null>(null);
   useEffect(() => {
@@ -46,6 +48,21 @@ export function Configuracoes() {
     setParams({}, { replace: true });
   }, [retorno, avisar, setParams]);
 
+  if (demonstracao)
+    return (
+      <>
+        <Cabecalho titulo="Configurações" />
+        <Painel titulo="Google Drive e backup">
+          <div className="recheio">
+            <p>
+              No app de verdade, é aqui que você conecta o seu Google Drive. Fotos e documentos vão para
+              uma pasta sua, e uma cópia criptografada dos dados é feita toda madrugada.
+            </p>
+            <p className="apoio">Na demonstração, isso e o envio de arquivos ficam desligados.</p>
+          </div>
+        </Painel>
+      </>
+    );
   if (!consulta.data) return <Carregando consulta={consulta} />;
   return (
     <>

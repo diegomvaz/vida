@@ -1,0 +1,15 @@
+# Demonstração pública, com dados fictícios. Não usa nem conhece o banco do app de verdade.
+name: vida-demo
+
+services:
+  app:
+    build: .
+    environment:
+      DEMO: "true"
+      SECRET_KEY: ${SECRET_KEY:?Defina SECRET_KEY}
+      DOMINIO: ${DOMINIO:?Defina DOMINIO, sem https://}
+    ports:
+      # Só o proxy do servidor, que cuida do HTTPS, chega aqui.
+      - "127.0.0.1:8010:8000"
+    mem_limit: 768m
+    restart: unless-stopped

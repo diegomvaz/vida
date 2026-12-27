@@ -37,7 +37,8 @@ export async function api<T>(rota: string, metodo = "GET", dados?: unknown): Pro
   if (resposta.status === 204) return undefined as T;
   const corpo = await resposta.json().catch(() => null);
   if (!resposta.ok) {
-    if (resposta.status === 401) consultas.setQueryData(["sessao"], { autenticado: false });
+    if (resposta.status === 401)
+      consultas.setQueryData(["sessao"], (antes?: object) => ({ ...antes, autenticado: false }));
     // O 503 é nosso, com explicação: um serviço externo, como o Google, está fora do ar.
     const padrao = "Algo deu errado no servidor. Tente de novo.";
     throw new ErroApi(resposta.status, ((resposta.status < 500 || resposta.status === 503) && mensagemDe(corpo)) || padrao);
