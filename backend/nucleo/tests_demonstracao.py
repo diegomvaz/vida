@@ -87,9 +87,28 @@ class DemonstracaoTest(TestCase):
             self.visitante()
         self.assertFalse(vencida.exists() or copia.exists())
         self.assertEqual(cliente.get("/api/tarefas").status_code, 401)
-        while not demonstracao.excedeu("127.0.0.1", demonstracao.ENTRADAS):
-            pass
-        self.assertEqual(APIClient().post("/api/demonstracao").status_code, 429)
+
+    def test_limite_de_entradas_e_de_pedidos(self):
+        cliente = self.visitante()
+        with patch.object(demonstracao, "ENTRADAS", (1, 60)):
+            self.assertEqual(APIClient().post("/api/demonstracao").status_code, 429)
+            outro_ip = {"HTTP_X_FORWARDED_FOR": "10.0.0.9"}
+            self.assertEqual(APIClient().post("/api/demonstracao", **outro_ip).status_code, 200)
+        for limite in ("POR_VISITANTE", "POR_ENDERECO"):
+            demonstracao._usos.clear()
+            with patch.object(demonstracao, limite, (2, 60)):
+                respostas = [cliente.get("/api/tarefas").status_code for _ in range(3)]
+            self.assertEqual(respostas, [200, 200, 429], limite)
+
+    def test_a_limpeza_poupa_quem_esta_navegando(self):
+        ativo, parado = self.visitante(), self.visitante()
+        for copia in self.pasta.glob("copia-*"):
+            os.utime(copia, (time.time() - 3600,) * 2)
+        self.assertEqual(ativo.get("/api/sessao").status_code, 200)
+        with patch.object(demonstracao, "MAXIMO_DE_COPIAS", 2):
+            self.visitante()
+        self.assertEqual(ativo.get("/api/tarefas").status_code, 200)
+        self.assertEqual(parado.get("/api/tarefas").status_code, 401)
 
     def test_gera_uma_chave_so_para_todos_os_processos(self):
         ambiente = {**os.environ, "DEMO": "true", "DEBUG": "false", "SECRET_KEY": "",

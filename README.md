@@ -153,7 +153,9 @@ O app responde em `127.0.0.1:8010`. O proxy precisa ter HTTPS e enviar `X-Forwar
 `X-Forwarded-For`; o Caddy já faz isso com `demo.exemplo.com { reverse_proxy 127.0.0.1:8010 }`.
 
 Envio de arquivos, Google Drive e backup ficam desligados. As buscas de endereços e de obras
-funcionam, com limite por visitante. Os dados estão em `popular.py`, com datas relativas a hoje, e as
+funcionam, com limite por visitante. Cabem 50 visitantes por vez: depois disso, sai a cópia parada há mais tempo.
+Há limite de pedidos por visitante e por IP. No Coolify, limite também a CPU e a memória da aplicação
+(1 CPU e 768 MB, por exemplo). Os dados estão em `popular.py`, com datas relativas a hoje, e as
 ilustrações, em `backend/painel/cenas.py`.
 
 Para testar no computador, no PowerShell, dentro de `backend` (o front, com `npm run dev`, é o mesmo):

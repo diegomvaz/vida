@@ -5,6 +5,7 @@ SQLite com dados fictícios. Ele pode mexer em tudo: ninguém mais vê, e a cóp
 apagada depois. O banco de verdade nunca participa (veja `settings.py`).
 """
 
+import os
 import re
 import shutil
 import time
@@ -34,12 +35,15 @@ from .models import Usuario
 COOKIE = "demonstracao"
 CODIGO = re.compile(r"[0-9a-f]{32}")
 VALIDADE = 60 * 60 * 24
-MAXIMO_DE_COPIAS = 200
+MAXIMO_DE_COPIAS = 50
 TAMANHO_DA_COPIA = 12 * 1024 * 1024
 TAMANHO_DO_PEDIDO = 256 * 1024
 LEITURA = {"GET", "HEAD", "OPTIONS"}
-# Quantos pedidos, em quantos segundos.
-ENTRADAS = (60, 600)
+# Quantos pedidos, em quantos segundos. A conta é por processo; a demonstração usa um só.
+ENTRADAS = (10, 600)
+# Uma tela cheia de fotos faz dezenas de pedidos, e uma empresa inteira pode ter um IP só.
+POR_VISITANTE = (600, 60)
+POR_ENDERECO = (1200, 60)
 BUSCAS_EXTERNAS = (120, 60)
 
 _construcao = Lock()
@@ -105,7 +109,7 @@ def _modelo():
 
 
 def _limpar():
-    """Tira o que venceu e, se houver visitantes demais, as cópias mais antigas."""
+    """Tira o que venceu e, se houver visitantes demais, as cópias paradas há mais tempo."""
     momentos = {}
     for padrao in ("copia-*", "modelo-*", "parcial-*"):
         for caminho in _pasta().glob(padrao):
@@ -146,6 +150,11 @@ class Demonstracao:
         if copia and not copia.exists():
             copia = None
 
+        endereco = endereco_do_cliente(request)
+        if excedeu(f"endereco {endereco}", POR_ENDERECO) or (
+            copia and excedeu(f"visitante {codigo}", POR_VISITANTE)
+        ):
+            return recusar("Muitos pedidos seguidos. Aguarde um minuto.", 429)
         if rota == "demonstracao" and request.method == "POST":
             return self.entrar(request, copia)
         if recusa := self.conferir(request, rota, copia):
@@ -154,6 +163,10 @@ class Demonstracao:
             # Uma sessão de cópia que já venceu não pode ser procurada em outro banco.
             request.COOKIES.pop(settings.SESSION_COOKIE_NAME, None)
             return self.get_response(request)
+        try:
+            os.utime(copia)  # Marca o uso, para a limpeza poupar quem está navegando.
+        except OSError:
+            pass
         with banco(copia):
             return self.get_response(request)
 
@@ -161,7 +174,7 @@ class Demonstracao:
         if rota == "entrar" or rota.startswith(("google/", "backup/")):
             return recusar("Isto não está disponível na demonstração.")
         if rota.startswith(("enderecos", "obras")):
-            if copia and excedeu(copia.name, BUSCAS_EXTERNAS):
+            if copia and excedeu(f"buscas {copia.name}", BUSCAS_EXTERNAS):
                 return recusar("Muitas buscas seguidas. Aguarde um minuto.", 429)
         if request.method in LEITURA or request.method == "DELETE":
             return None
@@ -174,7 +187,7 @@ class Demonstracao:
         return None
 
     def entrar(self, request, anterior):
-        if excedeu(endereco_do_cliente(request), ENTRADAS):
+        if excedeu(f"entradas {endereco_do_cliente(request)}", ENTRADAS):
             return recusar("Muitas entradas seguidas. Aguarde alguns minutos.", 429)
         request.COOKIES.pop(settings.SESSION_COOKIE_NAME, None)
         _limpar()
