@@ -13,7 +13,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { atualizarDados } from "../api";
 import { type Dono, enviarVarios } from "../envio";
@@ -226,6 +226,75 @@ export function AnexosDe(props: PropsAnexos) {
   return data ? <Anexos {...props} arquivos={data} /> : null;
 }
 
+/** Uma foto ou vídeo do visor. Só a atual busca o original; antes dele, aparece a miniatura. */
+function Quadro({ arquivo, atual }: { arquivo: Arquivo; atual: boolean }) {
+  const video = ehVideo(arquivo);
+  const [carregou, setCarregou] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+  const [semMiniatura, setSemMiniatura] = useState(false);
+  // Ao voltar para ela, tenta de novo.
+  useEffect(() => {
+    if (!atual) setFalhou(false);
+  }, [atual]);
+  if (falhou)
+    return (
+      <p className="vazio">
+        {video
+          ? "Este vídeo não abriu aqui. O formato pode não ser aceito por este navegador, a conexão pode ter caído ou ele foi apagado no Google Drive. Tente baixar, no alto da tela."
+          : "Não foi possível abrir esta foto. Ela pode ter sido apagada no Google Drive, ou a conexão caiu."}
+      </p>
+    );
+  const miniatura = `/api/arquivos/${arquivo.id}/miniatura`;
+  if (video && atual)
+    return (
+      <video
+        src={conteudo(arquivo)}
+        poster={miniatura}
+        aria-label={arquivo.nome}
+        controls
+        autoPlay
+        playsInline
+        onError={() => setFalhou(true)}
+      />
+    );
+  return (
+    <>
+      {!carregou && !semMiniatura && (
+        <img src={miniatura} alt="" onError={() => setSemMiniatura(true)} />
+      )}
+      {video ? (
+        <SinalDeVideo />
+      ) : (
+        (atual || carregou) && (
+          <img
+            src={conteudo(arquivo)}
+            alt={arquivo.nome}
+            onLoad={() => setCarregou(true)}
+            onError={() => setFalhou(true)}
+          />
+        )
+      )}
+    </>
+  );
+}
+
+/** Com a tela ampliada pelos dedos, arrastar serve para andar pela foto. */
+function useTelaAmpliada() {
+  const [ampliada, setAmpliada] = useState(false);
+  useEffect(() => {
+    const tela = window.visualViewport;
+    if (!tela) return;
+    const medir = () => setAmpliada(tela.scale > 1.01);
+    medir();
+    tela.addEventListener("resize", medir);
+    return () => tela.removeEventListener("resize", medir);
+  }, []);
+  return ampliada;
+}
+
+// A barra de tempo do vídeo também se arrasta; ali o gesto é dela.
+const ALTURA_DOS_CONTROLES = 90;
+
 function Visor(props: {
   midias: Arquivo[];
   indice: number;
@@ -237,11 +306,63 @@ function Visor(props: {
   const ref = useRef<HTMLDialogElement>(null);
   const atual = midias[indice];
   const video = ehVideo(atual);
-  const [falhou, setFalhou] = useState<string | null>(null);
+  // Quantos passos já deu, sem voltar ao zero: é o lugar de cada quadro na faixa.
+  const [passos, setPassos] = useState(0);
+  const [arrasto, setArrasto] = useState(0);
+  const [deslizando, setDeslizando] = useState(false);
+  const gesto = useRef<{ id: number; x: number; y: number; hora: number; valendo: boolean } | null>(null);
+  const ampliada = useTelaAmpliada();
+  const varias = midias.length > 1;
   useEffect(() => {
     if (!ref.current!.open) ref.current!.showModal();
   }, []);
-  const ir = (passo: number) => props.aoMudar((indice + passo + midias.length) % midias.length);
+  const em = (passo: number) => (indice + passo + midias.length) % midias.length;
+  const ir = (passo: number, deslizar = false) => {
+    if (!varias) return;
+    setDeslizando(deslizar);
+    setPassos(passos + passo);
+    props.aoMudar(em(passo));
+  };
+
+  const aoTocar = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "touch" || !varias || ampliada) return;
+    // Um segundo dedo é para ampliar.
+    if (!e.isPrimary) return soltar();
+    const alvo = e.target as Element;
+    if (
+      alvo instanceof HTMLVideoElement &&
+      e.clientY > alvo.getBoundingClientRect().bottom - ALTURA_DOS_CONTROLES
+    )
+      return;
+    gesto.current = { id: e.pointerId, x: e.clientX, y: e.clientY, hora: e.timeStamp, valendo: false };
+  };
+  const aoArrastar = (e: PointerEvent<HTMLDivElement>) => {
+    const g = gesto.current;
+    if (g?.id !== e.pointerId) return;
+    const dx = e.clientX - g.x;
+    if (!g.valendo) {
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(e.clientY - g.y)) return;
+      g.valendo = true;
+      // A miniatura tocada pode sair da tela no meio do gesto.
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDeslizando(false);
+    }
+    setArrasto(dx);
+  };
+  const soltar = () => {
+    if (gesto.current?.valendo) setDeslizando(true);
+    gesto.current = null;
+    setArrasto(0);
+  };
+  const aoSoltar = (e: PointerEvent<HTMLDivElement>) => {
+    const g = gesto.current;
+    if (g?.id !== e.pointerId) return;
+    const dx = e.clientX - g.x;
+    const rapido = Math.abs(dx) > 30 && Math.abs(dx) / (e.timeStamp - g.hora) > 0.4;
+    soltar();
+    if (g.valendo && (rapido || Math.abs(dx) > e.currentTarget.clientWidth / 4))
+      ir(dx < 0 ? 1 : -1, true);
+  };
   return (
     <dialog
       ref={ref}
@@ -278,26 +399,32 @@ function Visor(props: {
         <BotaoExcluir key={atual.id} aoConfirmar={() => props.aoExcluir(atual)} />
         <BotaoIcone icone={X} rotulo="Fechar" onClick={() => ref.current?.close()} />
       </header>
-      {falhou === atual.id ? (
-        <p className="vazio">
-          {video
-            ? "Este vídeo não abriu aqui. O formato pode não ser aceito por este navegador, a conexão pode ter caído ou ele foi apagado no Google Drive. Tente baixar, no alto da tela."
-            : "Não foi possível abrir esta foto. Ela pode ter sido apagada no Google Drive, ou a conexão caiu."}
-        </p>
-      ) : video ? (
-        <video
-          key={atual.id}
-          src={conteudo(atual)}
-          poster={`/api/arquivos/${atual.id}/miniatura`}
-          aria-label={atual.nome}
-          controls
-          autoPlay
-          playsInline
-          onError={() => setFalhou(atual.id)}
-        />
-      ) : (
-        <img key={atual.id} src={conteudo(atual)} alt={atual.nome} onError={() => setFalhou(atual.id)} />
-      )}
+      <div
+        className="palco"
+        style={{ touchAction: ampliada ? "auto" : "pan-y pinch-zoom" }}
+        onPointerDown={aoTocar}
+        onPointerMove={aoArrastar}
+        onPointerUp={aoSoltar}
+        onPointerCancel={soltar}
+      >
+        <div
+          className={`faixa${deslizando ? " deslizando" : ""}`}
+          style={{ transform: `translateX(calc(${-passos * 100}% + ${arrasto}px))` }}
+        >
+          {(varias ? [-1, 0, 1] : [0]).map((lado) => {
+            const arquivo = midias[em(lado)];
+            return (
+              <div
+                key={`${passos + lado} ${arquivo.id}`}
+                className="quadro"
+                style={{ left: `${(passos + lado) * 100}%` }}
+              >
+                <Quadro arquivo={arquivo} atual={lado === 0} />
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </dialog>
   );
 }

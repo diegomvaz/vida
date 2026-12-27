@@ -357,7 +357,9 @@ tr:last-child td { border-bottom: 0; }
 .destaque h2 { font-size: 1.25rem; }
 .destaque strong { font-size: 2rem; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .destaque strong small { font-size: 1rem; font-weight: 450; letter-spacing: 0; }
-.escolher { cursor: pointer; }
+.escolher { position: relative; cursor: pointer; }
+/* Preso ao botão: solto, o campo invisível passa da borda da tela no celular. */
+.escolher .oculto { left: 0; bottom: 0; width: 1px; min-width: 0; padding: 0; }
 .escolher:focus-within { outline: 2px solid var(--marca); outline-offset: 2px; }
 .escolher.ocupado { opacity: 0.6; }
 .miniatura { flex: none; width: 2.75rem; height: 2.75rem; object-fit: cover; border-radius: 9px; border: 1px solid var(--linha); }
@@ -386,7 +388,11 @@ tr:last-child td { border-bottom: 0; }
 .visor header > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
 .visor header :is(button, .botao) { background: none; border-color: transparent; color: inherit; box-shadow: none; }
 .visor header :is(button, .botao):hover { background: rgb(255 255 255 / 0.12); }
-.visor :is(img, video) { width: 100%; height: 100%; object-fit: contain; }
+.visor .palco { position: relative; overflow: hidden; }
+.visor .faixa { position: absolute; inset: 0; }
+.visor .faixa.deslizando { transition: transform 0.25s ease-out; }
+.visor .quadro { position: absolute; top: 0; width: 100%; height: 100%; }
+.visor .quadro :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .itens > .com-audio { flex-wrap: wrap; padding-bottom: 0.8rem; }
 .com-audio audio { flex: 1 0 100%; width: 100%; height: 2.6rem; }
 .campo-link { flex-wrap: nowrap; }
