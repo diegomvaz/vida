@@ -125,6 +125,22 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     chaves: ["inicio", "inicio_precisao"],
     render: (d, mudar) => <DataAproximada rotulo="Quando" nome="inicio" dados={d} mudar={mudar} />,
   },
+  {
+    nome: "fim",
+    rotulo: "Até quando",
+    tipo: "livre",
+    chaves: ["fim", "fim_precisao"],
+    mostrar: (d) => !soMidia(d.tipo),
+    render: (d, mudar) => (
+      <DataAproximada
+        rotulo={d.tipo === "moradia" ? "Até quando (em branco, ainda moro)" : "Até quando (opcional)"}
+        nome="fim"
+        dados={d}
+        mudar={mudar}
+        opcional
+      />
+    ),
+  },
   { nome: "pessoas", rotulo: "Com quem", tipo: "refs", rota: "pessoas", criar: true },
   {
     nome: "lugar",
@@ -194,22 +210,6 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     tipo: "livre",
     mostrar: (d) => Object.keys(detalhesDoTipo(d.tipo)).length > 0,
     render: (d, mudar) => <DetalhesRecordacao dados={d} mudar={mudar} />,
-  },
-  {
-    nome: "fim",
-    rotulo: "Até quando",
-    tipo: "livre",
-    chaves: ["fim", "fim_precisao"],
-    mostrar: (d) => !soMidia(d.tipo),
-    render: (d, mudar) => (
-      <DataAproximada
-        rotulo={d.tipo === "moradia" ? "Até quando (em branco, ainda moro)" : "Até quando (opcional)"}
-        nome="fim"
-        dados={d}
-        mudar={mudar}
-        opcional
-      />
-    ),
   },
   {
     nome: "resumo",
