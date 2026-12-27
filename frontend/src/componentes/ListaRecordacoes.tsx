@@ -88,6 +88,7 @@ export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] 
               <small>
                 {nomeTipo(r.tipo)}, {r.tipo === "moradia" ? periodoDe(r) : dataAproximada(r.inicio, r.inicio_precisao)}
               </small>
+              <Avatares pessoas={r.pessoas} comNome />
             </span>
           </Link>
         );

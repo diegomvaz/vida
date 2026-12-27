@@ -187,15 +187,19 @@ export function Avatar(props: {
   );
 }
 
-export function Avatares({ pessoas }: { pessoas: string[] }) {
+/** Com `comNome`, uma pessoa sozinha aparece também pelo nome; mais de uma não caberia. */
+export function Avatares({ pessoas, comNome }: { pessoas: string[]; comNome?: boolean }) {
   const { pessoas: todas } = useNomes();
   const presentes = todas.filter((p) => pessoas.includes(p.id));
   if (!presentes.length) return null;
+  const nomes = `Com ${presentes.map((p) => p.nome).join(", ")}`;
   return (
-    <span className="avatares" aria-label={`Com ${presentes.map((p) => p.nome).join(", ")}`}>
+    <span className="avatares" role="img" aria-label={nomes} title={nomes}>
       {presentes.slice(0, 4).map((p) => (
         <Avatar key={p.id} nome={p.nome} pessoa={p.id} />
       ))}
+      {comNome && presentes.length === 1 && <small>{presentes[0].nome}</small>}
+      {presentes.length > 4 && <small>+{presentes.length - 4}</small>}
     </span>
   );
 }

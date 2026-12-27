@@ -202,7 +202,8 @@ kbd { margin-left: auto; padding: 0.1rem 0.35rem; border: 1px solid var(--linha)
 .recorte canvas { display: block; width: 100%; height: 100%; }
 .recorte::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 20rem rgb(10 18 14 / 0.55), inset 0 0 0 2px rgb(255 255 255 / 0.85); pointer-events: none; }
 .campo input[type="range"] { padding: 0; border: 0; box-shadow: none; background: none; accent-color: var(--marca); }
-.avatares { display: flex; }
+.avatares { display: flex; align-items: center; }
+.avatares small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 0.4rem; font-variant-numeric: tabular-nums; }
 .avatares .avatar { width: 1.75rem; height: 1.75rem; font-size: 0.625rem; box-shadow: 0 0 0 2px var(--papel); }
 .avatares .avatar + .avatar { margin-left: -0.3rem; }
 .selo { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem; border-radius: 6px; font-size: 0.75rem; font-weight: 540; line-height: 1.5; white-space: nowrap; color: var(--tinta-2); background: var(--relevo); }
@@ -462,6 +463,7 @@ tr:last-child td { border-bottom: 0; }
 .album .capa .selo { position: absolute; z-index: 1; left: 0.5rem; top: 0.5rem; }
 .album .varias svg { width: 0.8rem; height: 0.8rem; }
 .album b { font-weight: 580; line-height: 1.3; overflow-wrap: anywhere; }
+.album .avatares { min-width: 0; margin-top: 0.35rem; padding-left: 2px; }
 .album a > span:last-child { display: grid; gap: 0.1rem; padding-inline: 0.15rem; }
 
 /* ---------- Recordações e mapa ---------- */
