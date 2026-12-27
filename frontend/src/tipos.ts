@@ -220,6 +220,7 @@ export type Recordacao = {
   resumo: string;
   fonte: string;
   detalhes: Record<string, string | string[]>;
+  links: string[];
   arquivos: Arquivo[];
   parte_de: string | null;
   parte_de_titulo: string | null;

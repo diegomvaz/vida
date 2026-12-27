@@ -1,10 +1,12 @@
-"""Ilustrações das recordações de exemplo, desenhadas na hora.
+"""Ilustrações e um som para as recordações de exemplo, criados na hora.
 
 São desenhos, e não fotos de banco de imagens, para não depender da licença de ninguém.
 """
 
 import math
 import random
+import struct
+import wave
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -16,6 +18,29 @@ L, A = 1200, 800
 # Desenha maior e reduz no fim, para as bordas saírem lisas.
 E = 2
 FONTE = Path(reportlab.__file__).parent / "fonts" / "VeraBd.ttf"
+
+
+TAXA = 11025
+
+
+@lru_cache(maxsize=None)
+def dedilhado(notas=(45, 52, 57, 60, 64, 60, 57, 52, 43, 50, 55, 59, 62, 59, 55, 50), passo=0.42):
+    """Um violão simulado, em WAV: cada corda é um ruído que se repete e vai amaciando."""
+    sorteio = random.Random(5)
+    som = [0.0] * int(TAXA * (len(notas) * passo + 2))
+    for i, nota in enumerate(notas):
+        corda = [sorteio.uniform(-1, 1) for _ in range(int(TAXA / (440 * 2 ** ((nota - 69) / 12))))]
+        inicio = int(i * passo * TAXA)
+        for j in range(min(TAXA * 2, len(som) - inicio)):
+            k = j % len(corda)
+            som[inicio + j] += corda[k]
+            corda[k] = 0.498 * (corda[k] + corda[(k + 1) % len(corda)])
+    maior = max(map(abs, som))
+    saida = BytesIO()
+    with wave.open(saida, "wb") as arquivo:
+        arquivo.setparams((1, 2, TAXA, 0, "NONE", ""))
+        arquivo.writeframes(b"".join(struct.pack("<h", int(v / maior * 26000)) for v in som))
+    return saida.getvalue()
 
 
 def _degrade(largura, altura, cima, baixo):

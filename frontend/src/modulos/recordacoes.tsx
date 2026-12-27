@@ -3,8 +3,10 @@ import { BuscaObra, type TipoObra } from "../componentes/BuscaObra";
 import type { CampoDef, Dados, Referencia } from "../componentes/FormRegistro";
 import { Campo } from "../componentes/base";
 import { DetalhesRecordacao } from "../componentes/DetalhesRecordacao";
+import { CampoLinks } from "../componentes/Links";
 import { dataAproximada, isoEm, MESES } from "../formato";
 import type { Precisao, Recordacao } from "../tipos";
+import { completarLink } from "./embeds";
 import {
   anexosDo,
   buscaLugar,
@@ -31,6 +33,7 @@ export const novaRecordacao = (parte_de: string | null = null) => ({
   fonte: "",
   capa_url: "",
   detalhes: {},
+  links: [],
   parte_de,
   ocultar_no_painel: false,
 });
@@ -55,6 +58,7 @@ export function prepararRecordacao(dados: Dados): Dados {
     }),
     // O resumo é da obra; ao trocar para outro tipo, ele não faz mais sentido.
     ...(!OBRAS.includes(dados.tipo) && { resumo: "", fonte: "", capa_url: "" }),
+    links: [...new Set(((dados.links ?? []) as string[]).map(completarLink))].filter(Boolean),
     detalhes: Object.fromEntries(
       Object.entries(dados.detalhes ?? {})
         .filter(([k, v]) => k in permitidos && (v as string | string[]).length > 0)
@@ -178,6 +182,12 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
   { nome: "relato", rotulo: "Como foi (aceita Markdown)", tipo: "longo", linhas: 4, mostrar: (d) => !soMidia(d.tipo) },
   { nome: "relato", rotulo: "Descrição (opcional)", tipo: "longo", linhas: 2, mostrar: (d) => soMidia(d.tipo) },
   { ...ARQUIVOS, mostrar: (d) => !soMidia(d.tipo) },
+  {
+    nome: "links",
+    rotulo: "Links",
+    tipo: "livre",
+    render: (d, mudar) => <CampoLinks links={d.links ?? []} aoMudar={(links) => mudar({ links })} />,
+  },
   {
     nome: "detalhes",
     rotulo: "Detalhes",

@@ -28,9 +28,13 @@ proteção CSRF. Não há token guardado no navegador nem CORS.
 
 Cada módulo registra na busca o que pode ser encontrado (`apps.py`), sem que o núcleo o importe.
 
-Exames, consultas, recordações e tarefas aceitam fotos, vídeos e PDFs, que só abrem com login. Não há
+Exames, consultas, recordações e tarefas aceitam fotos, vídeos, áudios e PDFs, que só abrem com login. Não há
 limite de tamanho: arquivos grandes vão em partes de 8 MB e continuam de onde pararam se a conexão cair.
 Cada pessoa pode ter uma foto de perfil; o corte é feito no navegador e só ele é enviado.
+
+Recordações também guardam links. YouTube, Vimeo, Spotify, SoundCloud e Apple tocam dentro do app; os
+outros abrem em nova aba. A miniatura e o título do YouTube são buscados pelo servidor, e o player só carrega quando você toca nele. Aí o site recebe o domínio do app e
+o seu IP, como em qualquer visita, mas não o endereço da página nem o conteúdo da recordação.
 
 As buscas públicas partem do servidor e levam só o texto digitado nelas: endereços vêm do
 [Photon](https://photon.komoot.io) e do [ViaCEP](https://viacep.com.br); telefone, site e horário dos lugares,

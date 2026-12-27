@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileText,
   Film,
+  Music,
   Paperclip,
   Play,
   Upload,
@@ -25,13 +26,15 @@ import { BotaoIcone, Painel, Partes, Selo } from "./ui";
 export const FOTOS = "image/jpeg,image/png,image/webp";
 // Alguns navegadores não reconhecem todo vídeo pelo tipo, só pela extensão.
 const MIDIAS = `${FOTOS},video/*,.mov,.mkv,.avi`;
-const ACEITOS = `application/pdf,${MIDIAS}`;
-const oQueCabe = (semPdf?: boolean) => (semPdf ? "fotos ou vídeos" : "fotos, vídeos ou PDF");
+const AUDIOS = "audio/*,.mp3,.m4a,.wav,.ogg,.opus,.flac,.aac";
+const ACEITOS = `application/pdf,${MIDIAS},${AUDIOS}`;
+const oQueCabe = (semPdf?: boolean) => (semPdf ? "fotos ou vídeos" : "fotos, vídeos, áudios ou PDF");
 
 export const ehFoto = (a: Arquivo) => a.tipo_mime.startsWith("image/");
 export const ehVideo = (a: Arquivo) => a.tipo_mime.startsWith("video/");
+const ehAudio = (a: Arquivo) => a.tipo_mime.startsWith("audio/");
 const ehMidia = (a: Arquivo) => ehFoto(a) || ehVideo(a);
-const nomeDoTipo = (a: Arquivo) => (ehFoto(a) ? "Foto" : ehVideo(a) ? "Vídeo" : "PDF");
+const nomeDoTipo = (a: Arquivo) => (ehFoto(a) ? "Foto" : ehVideo(a) ? "Vídeo" : ehAudio(a) ? "Áudio" : "PDF");
 /** O que representa o registro nas listas: uma foto ou, sem nenhuma, um vídeo. */
 export const capaDe = (arquivos: Arquivo[]) => arquivos.find(ehFoto) ?? arquivos.find(ehVideo);
 export const midiasDe = (arquivos: Arquivo[]) => arquivos.filter(ehMidia);
@@ -160,12 +163,12 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
       {lista.length > 0 && (
         <ul className="itens">
           {lista.map((a) => (
-            <li key={a.id}>
+            <li key={a.id} className={ehAudio(a) ? "com-audio" : undefined}>
               {ehMidia(a) ? (
                 <Miniatura arquivo={a} className="miniatura passa" />
               ) : (
                 <span className="azulejo passa">
-                  <FileText aria-hidden="true" />
+                  {ehAudio(a) ? <Music aria-hidden="true" /> : <FileText aria-hidden="true" />}
                 </span>
               )}
               <a className="corpo" href={conteudo(a)} target="_blank" rel="noreferrer">
@@ -174,6 +177,9 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
               </a>
               {a.situacao === "ausente" && <Selo tom="alerta">apagado no Drive</Selo>}
               <BotaoExcluir aoConfirmar={() => excluir(a)} />
+              {ehAudio(a) && (
+                <audio controls preload="none" src={conteudo(a)} aria-label={a.nome} />
+              )}
             </li>
           ))}
         </ul>

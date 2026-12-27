@@ -173,7 +173,7 @@ class Demonstracao:
     def conferir(self, request, rota, copia):
         if rota == "entrar" or rota.startswith(("google/", "backup/")):
             return recusar("Isto não está disponível na demonstração.")
-        if rota.startswith(("enderecos", "obras")):
+        if rota.startswith(("enderecos", "obras", "links")):
             if copia and excedeu(f"buscas {copia.name}", BUSCAS_EXTERNAS):
                 return recusar("Muitas buscas seguidas. Aguarde um minuto.", 429)
         if request.method in LEITURA or request.method == "DELETE":

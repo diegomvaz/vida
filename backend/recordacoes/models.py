@@ -2,6 +2,7 @@ import calendar
 import re
 
 from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db import models
 
 from nucleo.models import Local, ModeloBase, Pessoa
@@ -15,9 +16,13 @@ DETALHES = {
     "livro": ("autoria", "ano", "genero"),
     "restaurante": ("pedido", "ocasiao"),
     "compra": ("valor", "loja", "marca"),
+    "comemorativa": ("comemoracao",),
+    "musica": ("artistas", "ano"),
+    "podcast": ("podcast", "convidados"),
 }
 # Guardados como lista de tags; os outros são um texto só.
-TAGS = ("artistas", "autoria", "elenco", "genero", "pedido", "ocasiao")
+TAGS = ("artistas", "autoria", "elenco", "genero", "pedido", "ocasiao", "convidados")
+MAXIMO_DE_LINKS = 10
 VALOR = re.compile(r"^\d{1,9}(\.\d{1,2})?$")
 
 
@@ -31,6 +36,20 @@ def detalhe_valido(campo, valor):
     if not isinstance(valor, str) or len(valor) > 200:
         return False
     return campo != "valor" or bool(VALOR.match(valor))
+
+
+def conferir_links(links):
+    """Só http e https: um `javascript:` viraria código ao ser tocado."""
+    if not isinstance(links, list) or len(links) > MAXIMO_DE_LINKS:
+        raise ValidationError({"links": f"Guarde até {MAXIMO_DE_LINKS} links."})
+    conferir = URLValidator(schemes=["http", "https"])
+    for link in links:
+        try:
+            if not isinstance(link, str) or len(link) > 500:
+                raise ValidationError("")
+            conferir(link)
+        except ValidationError:
+            raise ValidationError({"links": "Um dos links não é um endereço válido."}) from None
 
 
 # Duram meses ou anos; não fazem sentido no destaque de cada um dos dias.
@@ -79,6 +98,8 @@ class Recordacao(ModeloBase):
     resumo = models.TextField(blank=True)
     fonte = models.URLField(max_length=500, blank=True)
     detalhes = models.JSONField(default=dict, blank=True)
+    # Vídeos, músicas e episódios de outros sites, na ordem escolhida.
+    links = models.JSONField(default=list, blank=True)
     # Em branco quando a pessoa prefere não classificar.
     classificacao = models.CharField(max_length=5, choices=Classificacao.choices, blank=True)
     parte_de = models.ForeignKey(
@@ -104,6 +125,7 @@ class Recordacao(ModeloBase):
             raise ValidationError({"detalhes": "Há um detalhe que não pertence a este tipo."})
         if not all(detalhe_valido(campo, valor) for campo, valor in self.detalhes.items()):
             raise ValidationError({"detalhes": "Um dos detalhes está em um formato inválido."})
+        conferir_links(self.links)
         acima = self.parte_de
         while acima is not None:
             if acima.pk == self.pk:

@@ -5,13 +5,16 @@ import {
   BookOpen,
   CalendarHeart,
   Clapperboard,
+  Disc3,
   Footprints,
   Frame,
   House,
   Images,
   type LucideIcon,
   Music,
+  PartyPopper,
   Plane,
+  Podcast,
   ShoppingBag,
   Tv,
   Users,
@@ -38,6 +41,13 @@ export const TIPOS: Record<string, Tipo> = {
     nome: "Evento",
     grupo: "Eventos",
     icone: CalendarHeart,
+  },
+  comemorativa: {
+    nome: "Data comemorativa",
+    grupo: "Datas comemorativas",
+    icone: PartyPopper,
+    pergunta: "Título (ex.: Natal na casa da vó)",
+    detalhes: { comemoracao: "Data comemorativa" },
   },
   show: {
     nome: "Show",
@@ -90,6 +100,20 @@ export const TIPOS: Record<string, Tipo> = {
     pergunta: "Livro",
     detalhes: { autoria: "Autoria", ano: "Ano de lançamento", genero: "Gênero" },
   },
+  musica: {
+    nome: "Álbum/Música",
+    grupo: "Álbuns e músicas",
+    icone: Disc3,
+    pergunta: "Álbum ou música",
+    detalhes: { artistas: "Artistas", ano: "Ano de lançamento" },
+  },
+  podcast: {
+    nome: "Podcast",
+    grupo: "Podcasts",
+    icone: Podcast,
+    pergunta: "Episódio",
+    detalhes: { podcast: "Podcast", convidados: "Convidados" },
+  },
   compra: {
     nome: "Compra",
     grupo: "Compras",
@@ -129,10 +153,18 @@ export const CLASSIFICACOES: Record<string, { nome: string; tom: Tom }> = {
 };
 
 /** Aceitam vários valores; os outros detalhes são um texto só. */
-const TAGS = ["artistas", "autoria", "elenco", "genero", "pedido", "ocasiao"];
+const TAGS = ["artistas", "autoria", "elenco", "genero", "pedido", "ocasiao", "convidados"];
 export const ehTag = (campo: string) => TAGS.includes(campo);
 export const valoresDe = (detalhe?: string | string[]) =>
   Array.isArray(detalhe) ? detalhe : detalhe ? [detalhe] : [];
+
+/** Opções prontas de um campo; dá para escrever outra. */
+export const SUGESTOES: Record<string, string[]> = {
+  comemoracao: [
+    "Natal", "Ano-Novo", "Carnaval", "Páscoa", "Dia das Mães", "Dia dos Pais", "Dia dos Namorados",
+    "Festa Junina", "Dia das Crianças", "Aniversário",
+  ],
+};
 
 /** O que já foi usado neste campo, em qualquer tipo, sem repetir por causa de maiúsculas. */
 export function valoresUsados(recordacoes: Recordacao[], campo: string) {
@@ -159,10 +191,10 @@ export const rotaFiltrada = (tipo: string, campo: string, valor: string) =>
 
 /** Aqui as fotos e os vídeos são o assunto; o resto do formulário fica curto. */
 export const soMidia = (tipo: string) => tipo === "midia";
-export const anexosDo = (tipo: string) => TIPOS[tipo]?.anexos ?? "Fotos, vídeos e documentos";
+export const anexosDo = (tipo: string) => TIPOS[tipo]?.anexos ?? "Fotos, vídeos, áudios e documentos";
 
 export const OBRAS = ["filme", "serie", "livro"];
 /** Nestes, o lugar não é o assunto. */
-export const semLugar = (tipo: string) => tipo === "livro" || tipo === "compra";
+export const semLugar = (tipo: string) => ["livro", "compra", "musica", "podcast"].includes(tipo);
 /** Filmes e séries usam os locais já cadastrados (casa, cinema), sem procurar no mapa. */
 export const buscaLugar = (tipo: string) => !semLugar(tipo) && !soMidia(tipo) && !OBRAS.includes(tipo);

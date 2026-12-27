@@ -71,6 +71,20 @@ def tipo_do_arquivo(inicio):
         return "image/webp"
     if inicio[:4] == b"RIFF" and inicio[8:12] == b"AVI ":
         return "video/x-msvideo"
+    if inicio[:4] == b"RIFF" and inicio[8:12] == b"WAVE":
+        return "audio/wav"
+    if inicio.startswith(b"fLaC"):
+        return "audio/flac"
+    if inicio.startswith(b"OggS"):
+        return "video/ogg" if b"theora" in inicio else "audio/ogg"
+    if inicio.startswith(b"ID3"):
+        return "audio/mpeg"
+    if len(inicio) > 1 and inicio[0] == 0xFF:
+        # Sem etiqueta no começo, o arquivo já abre com um quadro de som.
+        if inicio[1] in (0xF1, 0xF9):
+            return "audio/aac"
+        if inicio[1] in (0xFB, 0xFA, 0xF3, 0xF2, 0xE3, 0xE2):
+            return "audio/mpeg"
     if inicio.startswith(b"\x1a\x45\xdf\xa3"):
         return "video/webm" if b"webm" in inicio else "video/x-matroska"
     if inicio[4:8] == b"ftyp":
@@ -79,8 +93,10 @@ def tipo_do_arquivo(inicio):
             return "video/quicktime"
         if marca[:3] in (b"3gp", b"3g2"):
             return "video/3gpp"
-        # A mesma estrutura guarda fotos HEIC e AVIF e músicas, que não são aceitas.
-        if marca[:3] in (b"M4A", b"M4B", b"hei", b"hev", b"mif", b"msf", b"avi"):
+        if marca[:3] in (b"M4A", b"M4B"):
+            return "audio/mp4"
+        # A mesma estrutura guarda fotos HEIC e AVIF, que não são aceitas.
+        if marca[:3] in (b"hei", b"hev", b"mif", b"msf", b"avi"):
             return None
         return "video/mp4"
     if inicio[4:8] in (b"moov", b"mdat", b"wide", b"free", b"skip"):

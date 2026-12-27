@@ -2,13 +2,15 @@ from importlib import import_module
 from io import BytesIO
 from unittest.mock import patch
 
+import requests
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from PIL import Image
 from rest_framework.test import APIClient
 
 from nucleo.models import Arquivo, Local, Pessoa, Usuario
 
-from . import obras
+from . import links, obras
 
 
 class RecordacoesTest(TestCase):
@@ -52,14 +54,68 @@ class RecordacoesTest(TestCase):
         for tipo, detalhes in (
             ("show", {"artistas": ["Gil", "Gal"]}), ("restaurante", {"pedido": ["moqueca"], "ocasiao": []}),
             ("compra", {"valor": "1150.50", "loja": "X"}), ("serie", {"temporada": "1ª", "genero": ["drama"]}),
+            ("comemorativa", {"comemoracao": "Natal"}), ("musica", {"artistas": ["Elis"], "ano": "1974"}),
+            ("podcast", {"podcast": "Conversa", "convidados": ["Ana", "Bia"]}),
         ):
             self.assertEqual(self.criar(tipo=tipo, detalhes=detalhes)["detalhes"], detalhes)
         for tipo, detalhes in (
             ("viagem", {"motivo": "férias"}), ("evento", {"organizador": "x"}), ("moradia", {"imovel": "casa"}),
             ("serie", {"autoria": ["Ana"]}), ("show", {"artistas": "Gil"}), ("show", {"artistas": [" "]}), ("show", {"artistas": [3]}),
-            ("compra", {"valor": "R$ 10"}), ("compra", {"loja": ["X"]}), ("show", ["artistas"]),
+            ("compra", {"valor": "R$ 10"}), ("compra", {"loja": ["X"]}), ("podcast", {"convidados": "Ana"}), ("show", ["artistas"]),
         ):
             self.criar(400, tipo=tipo, detalhes=detalhes)
+
+    def test_links(self):
+        links = ["https://youtu.be/abc", "http://exemplo.com/a?b=1"]
+        r = self.criar(links=links)
+        self.assertEqual((r["links"], self.criar()["links"]), (links, []))
+        for ruins in (["javascript:alert(1)"], ["youtu.be/abc"], [3], "https://a.com", ["https://a.com"] * 11,
+                      ["https://a.com/" + "x" * 500], None):
+            self.criar(400, links=ruins)
+
+    def test_miniatura_do_youtube(self):
+        links.miniatura.cache_clear()
+        self.addCleanup(links.miniatura.cache_clear)
+        pedidos = []
+
+        def baixar(url, origem):
+            pedidos.append(url)
+            return b"foto" if "hqdefault" in url and funciona else None
+
+        with patch("recordacoes.links.baixar_imagem", side_effect=baixar):
+            funciona = False
+            self.assertEqual(self.client.get("/api/links/youtube/E1tOV7y94DY").status_code, 404)
+            funciona = True  # A falha não fica guardada; o acerto, sim.
+            for _ in range(2):
+                self.assertEqual(self.client.get("/api/links/youtube/E1tOV7y94DY").content, b"foto")
+        self.assertEqual(len(pedidos), 4)
+        self.assertEqual(pedidos[0], "https://i.ytimg.com/vi/E1tOV7y94DY/maxresdefault.jpg")
+        for ruim in ("a.b.c.d.e", "abc", "..%2F..%2Fx"):
+            self.assertEqual(self.client.get(f"/api/links/youtube/{ruim}").status_code, 404, ruim)
+        self.assertEqual(APIClient().get("/api/links/youtube/E1tOV7y94DY").status_code, 401)
+
+    def test_titulo_do_youtube(self):
+        links.titulo.cache_clear()
+        self.addCleanup(links.titulo.cache_clear)
+        rota = "/api/links/youtube/E1tOV7y94DY/titulo"
+        with patch("recordacoes.links.requests.get") as pedir:
+            pedir.side_effect = requests.ConnectionError
+            self.assertEqual(self.client.get(rota).data, {"titulo": ""})
+            pedir.side_effect = None
+            pedir.return_value.json.return_value = {"title": "Águas de Março"}
+            for _ in range(2):
+                self.assertEqual(self.client.get(rota).data, {"titulo": "Águas de Março"})
+            self.assertEqual(pedir.call_count, 2)
+        self.assertEqual(APIClient().get(rota).status_code, 401)
+
+    def test_audio_em_anexo_toca_em_trechos(self):
+        r = self.criar(tipo="musica")
+        musica = SimpleUploadedFile("faixa.mp3", b"ID3\x04" + bytes(200))
+        dados = {"dono_tipo": "recordacao", "dono_id": r["id"], "papel": "arquivo", "arquivo": musica}
+        a = self.client.post("/api/arquivos", dados, format="multipart")
+        self.assertEqual((a.status_code, a.data["tipo_mime"]), (201, "audio/mpeg"))
+        trecho = self.client.get(f"/api/arquivos/{a.data['id']}/conteudo", HTTP_RANGE="bytes=0-2")
+        self.assertEqual((trecho.status_code, b"".join(trecho.streaming_content)), (206, b"ID3"))
 
     def test_classificacao_opcional(self):
         r = self.criar()

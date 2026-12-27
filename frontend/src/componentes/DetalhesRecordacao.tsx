@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 
 import { mesmoNome } from "../formato";
-import { detalhesDoTipo, ehTag, valoresDe, valoresUsados } from "../modulos/recordacoes-tipos";
+import { detalhesDoTipo, ehTag, SUGESTOES, valoresDe, valoresUsados } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
 import { Campo } from "./base";
 import { Etiquetas } from "./Etiquetas";
@@ -14,7 +14,11 @@ export function DetalhesRecordacao({ dados, mudar }: { dados: Dados; mudar: Muda
   return (
     <div className="dupla">
       {Object.entries(detalhesDoTipo(dados.tipo)).map(([campo, rotulo]) => {
-        const usados = valoresUsados(todas, campo);
+        const prontas = SUGESTOES[campo] ?? [];
+        const usados = [
+          ...prontas,
+          ...valoresUsados(todas, campo).filter((v) => !prontas.some((p) => mesmoNome(p, v))),
+        ];
         // Parte do que está no formulário na hora: outro campo pode ter mudado no mesmo instante.
         const definir = (novo: (atual: string[]) => string | string[]) =>
           mudar((d) => ({ detalhes: { ...d.detalhes, [campo]: novo(valoresDe(d.detalhes?.[campo])) } }));

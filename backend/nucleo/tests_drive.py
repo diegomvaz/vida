@@ -477,12 +477,15 @@ class DriveTest(TestCase):
         ident = self.comecar(b"<html><script>")
         self.assertEqual(self.parte(ident, 0, b"<html><script>").status_code, 400)
 
-    def test_tipos_de_video(self):
+    def test_tipos_de_video_e_audio(self):
         for inicio, tipo in (
             (b"\0\0\0\x20ftypisom", "video/mp4"), (b"\0\0\0\x14ftypqt  ", "video/quicktime"),
             (b"\x1a\x45\xdf\xa3....webm", "video/webm"), (b"\x1a\x45\xdf\xa3..matroska", "video/x-matroska"),
             (b"RIFF1234AVI LIST", "video/x-msvideo"), (b"\0\0\0\x18ftyp3gp5", "video/3gpp"),
-            (b"\0\0\0\x18ftypheic", None), (b"\0\0\0\x18ftypM4A ", None), (b"RIFF1234WAVE", None),
+            (b"\0\0\0\x18ftypheic", None), (b"", None), (b"\xff\xfe<\0h\0t\0", None),
+            (b"\0\0\0\x18ftypM4A ", "audio/mp4"), (b"RIFF1234WAVE", "audio/wav"), (b"ID3\x04\0", "audio/mpeg"),
+            (b"\xff\xfb\x90\x64", "audio/mpeg"), (b"\xff\xf1\x50\x80", "audio/aac"), (b"fLaC\0", "audio/flac"),
+            (b"OggS\0\x02..OpusHead", "audio/ogg"), (b"\xff\xd8\xff\xe0", "image/jpeg"),
         ):
             self.assertEqual(arquivos.tipo_do_arquivo(inicio), tipo, inicio)
 

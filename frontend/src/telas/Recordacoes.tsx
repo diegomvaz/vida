@@ -9,6 +9,7 @@ import { Carregando, Folha } from "../componentes/base";
 import { FiltrosRecordacoes, useFiltrosRecordacoes } from "../componentes/FiltrosRecordacoes";
 import { FormRegistro } from "../componentes/FormRegistro";
 import { GaleriaRecordacoes, ListaRecordacoes, SeloClassificacao } from "../componentes/ListaRecordacoes";
+import { PainelLinks } from "../componentes/Links";
 import { useNomes } from "../componentes/nomes";
 import {
   Avatar,
@@ -181,10 +182,11 @@ export function PaginaRecordacao() {
             arquivos={r.arquivos}
             papel="arquivo"
             titulo={anexosDo(r.tipo)}
-            vazio="Guarde fotos, vídeos, ingressos ou qualquer documento desta lembrança."
+            vazio="Guarde fotos, vídeos, áudios, ingressos ou qualquer documento desta lembrança."
             galeria
             semPdf={soMidia(r.tipo)}
           />
+          <PainelLinks links={r.links} />
           {(r.relato || !soMidia(r.tipo)) && (
             <Painel titulo={TIPOS[r.tipo]?.relato ?? "Como foi"}>
               <div className="recheio markdown">

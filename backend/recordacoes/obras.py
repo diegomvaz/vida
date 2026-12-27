@@ -242,15 +242,15 @@ def detalhes(item, tipo):
     }
 
 
-def imagem_permitida(url):
-    """Só a Wikimedia: o servidor nunca busca um endereço qualquer vindo de fora."""
+def imagem_permitida(url, origem=IMAGENS):
+    """Só de um lugar conhecido: o servidor nunca busca um endereço qualquer vindo de fora."""
     partes = urlsplit(url)
-    return partes.scheme == "https" and partes.netloc == IMAGENS
+    return partes.scheme == "https" and partes.netloc == origem
 
 
-def baixar_imagem(url):
-    """Devolve os bytes de uma foto da Wikimedia, ou None."""
-    if not imagem_permitida(url):
+def baixar_imagem(url, origem=IMAGENS):
+    """Devolve os bytes de uma foto da Wikimedia, ou de outra origem fixa, ou None."""
+    if not imagem_permitida(url, origem):
         return None
     try:
         with requests.get(

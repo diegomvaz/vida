@@ -36,7 +36,7 @@ def conferir_tipo(dono_tipo, papel, inicio):
         raise serializers.ValidationError({"arquivo": "Envie uma foto em JPG, PNG ou WebP."})
     if tipo is None:
         raise serializers.ValidationError(
-            {"arquivo": "Envie um PDF, uma foto em JPG, PNG ou WebP, ou um vídeo."}
+            {"arquivo": "Envie um PDF, uma foto em JPG, PNG ou WebP, um vídeo ou um áudio."}
         )
 
 
