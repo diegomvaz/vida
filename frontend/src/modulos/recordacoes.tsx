@@ -4,6 +4,7 @@ import type { CampoDef, Dados, Referencia } from "../componentes/FormRegistro";
 import { Campo } from "../componentes/base";
 import { DetalhesRecordacao } from "../componentes/DetalhesRecordacao";
 import { CampoLinks } from "../componentes/Links";
+import { Selecao } from "../componentes/Selecao";
 import { dataAproximada, isoEm, MESES } from "../formato";
 import type { Precisao, Recordacao } from "../tipos";
 import { completarLink } from "./embeds";
@@ -12,6 +13,8 @@ import {
   buscaLugar,
   CLASSIFICACOES,
   detalhesDoTipo,
+  iconeDoTipo,
+  nomeTipo,
   OBRAS,
   semLugar,
   soMidia,
@@ -81,18 +84,28 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     nome: "tipo",
     rotulo: "Grupo",
     tipo: "livre",
-    render: (d, mudar) => (
-      <Campo rotulo="Grupo">
-        <select value={d.tipo} onChange={(e) => mudar({ tipo: e.target.value })}>
-          {!(d.tipo in TIPOS) && <option value={d.tipo}>{d.tipo}</option>}
-          {Object.entries(TIPOS).map(([valor, t]) => (
-            <option key={valor} value={valor}>
-              {t.nome}
-            </option>
-          ))}
-        </select>
-      </Campo>
-    ),
+    render: (d, mudar) => {
+      const Icone = iconeDoTipo(d.tipo);
+      // Tipos criados à mão em versões antigas também entram na lista.
+      const tipos = [...(d.tipo in TIPOS ? [] : [d.tipo]), ...Object.keys(TIPOS)];
+      return (
+        <Selecao
+          rotulo="Grupo"
+          opcoes={tipos.map((tipo) => {
+            const Figura = iconeDoTipo(tipo);
+            return { id: tipo, nome: nomeTipo(tipo), figura: <Figura aria-hidden="true" /> };
+          })}
+          escolhidas={[d.tipo]}
+          resumo={
+            <>
+              <Icone aria-hidden="true" />
+              <span>{nomeTipo(d.tipo)}</span>
+            </>
+          }
+          aoEscolher={(tipo) => mudar({ tipo })}
+        />
+      );
+    },
   },
   { ...ARQUIVOS, semPdf: true, mostrar: (d) => soMidia(d.tipo) },
   {

@@ -89,7 +89,7 @@ input:not([type="checkbox"]):focus, select:focus, textarea:focus {
 }
 ::placeholder { color: var(--tinta-3); opacity: 1; }
 textarea { resize: vertical; line-height: 1.5; }
-select, .selecao > button {
+select, .selecao > .fechada {
   appearance: none; padding-right: 2rem; cursor: pointer; text-overflow: ellipsis;
   background-image: linear-gradient(45deg, transparent 50%, var(--tinta-3) 50%), linear-gradient(-45deg, transparent 50%, var(--tinta-3) 50%);
   background-size: 5px 5px; background-position: right 1.05rem center, right 0.8rem center; background-repeat: no-repeat;
@@ -444,13 +444,15 @@ tr:last-child td { border-bottom: 0; }
 .sugestoes li > svg { margin-top: 0.15rem; color: var(--tinta-3); }
 .sugestoes li > span { display: grid; min-width: 0; }
 .sugestoes li[aria-selected="true"], .sugestoes li:hover { background: var(--relevo); }
-.selecao { position: relative; min-width: 0; }
-.selecao > button { width: 100%; justify-content: flex-start; padding-left: 0.7rem; border-color: var(--linha-forte); box-shadow: none; font-size: 0.9375rem; font-weight: 400; text-align: left; }
-.selecao > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.selecao > button > small { flex: none; margin-left: auto; }
+.selecao { position: relative; min-width: 0; scroll-margin-top: 6.5rem; }
+.selecao > .fechada { width: 100%; justify-content: flex-start; padding-left: 0.7rem; border-color: var(--linha-forte); box-shadow: none; font-size: 0.9375rem; font-weight: 400; text-align: left; }
+.selecao > .fechada > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selecao > .fechada > small { flex: none; margin-left: auto; }
 .selecao .sugestoes { display: flex; flex-direction: column; overflow: hidden; padding: 0; scroll-margin-block: 5rem; }
-.selecao .com-lupa { flex: none; max-width: none; border-bottom: 1px solid var(--linha); }
-.selecao .com-lupa input:not([type="checkbox"]) { border: 0; box-shadow: none; background: none; }
+.selecao .com-lupa { display: block; max-width: none; }
+.selecao .com-lupa input:not([type="checkbox"]) { padding-right: 2.75rem; border-color: var(--marca); }
+.selecao .com-lupa > button { position: absolute; inset: 0 0 0 auto; width: 2.6rem; min-height: 0; padding: 0; justify-content: center; }
+.selecao .com-lupa > button svg { position: static; translate: none; }
 .selecao ul { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.3rem; }
 .selecao li { align-items: center; }
 .selecao li > svg { flex: none; margin-top: 0; }
