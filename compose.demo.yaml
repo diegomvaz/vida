@@ -6,7 +6,6 @@ services:
     build: .
     environment:
       DEMO: "true"
-      SECRET_KEY: ${SECRET_KEY:?Defina SECRET_KEY}
       DOMINIO: ${DOMINIO:?Defina DOMINIO, sem https://}
     ports:
       # Só o proxy do servidor, que cuida do HTTPS, chega aqui.

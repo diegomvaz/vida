@@ -136,22 +136,21 @@ Com `DEMO=true`, o app vira uma demonstração: a pessoa clica em **Entrar na de
 e recebe uma cópia só dela de um banco com dados fictícios. O que ela mudar ninguém mais vê, e some
 em cerca de 24 horas. Não há Postgres nem volume.
 
-**Publique separado do seu app**, em outro domínio e com outra `SECRET_KEY`. Com `DEMO` ligado, o
+**Publique separado do seu app**, em outro domínio. Com `DEMO` ligado, o
 app se recusa a subir se houver `DATABASE_URL`, para nunca tocar nos seus dados.
 
 No Coolify, crie uma aplicação com build por `Dockerfile`, porta `8000`, domínio com HTTPS e as
-variáveis `DEMO=true`, `DOMINIO` e `SECRET_KEY`. Não crie banco nem `rotinas`.
+variáveis `DEMO=true` e `DOMINIO`. Não crie banco nem `rotinas`. A `SECRET_KEY` é gerada sozinha.
 
 Em um VPS com Docker, sem Coolify:
 
 ```sh
-export DOMINIO=demo.exemplo.com SECRET_KEY=$(openssl rand -hex 32)
+export DOMINIO=demo.exemplo.com
 docker compose -f compose.demo.yaml up -d --build
 ```
 
 O app responde em `127.0.0.1:8010`. O proxy precisa ter HTTPS e enviar `X-Forwarded-Proto` e
 `X-Forwarded-For`; o Caddy já faz isso com `demo.exemplo.com { reverse_proxy 127.0.0.1:8010 }`.
-Uma `SECRET_KEY` nova a cada `up` só faz os visitantes entrarem de novo.
 
 Envio de arquivos, Google Drive e backup ficam desligados. As buscas de endereços e de obras
 funcionam, com limite por visitante. Os dados estão em `popular.py`, com datas relativas a hoje, e as

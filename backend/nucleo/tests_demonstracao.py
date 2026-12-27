@@ -91,6 +91,16 @@ class DemonstracaoTest(TestCase):
             pass
         self.assertEqual(APIClient().post("/api/demonstracao").status_code, 429)
 
+    def test_gera_uma_chave_so_para_todos_os_processos(self):
+        ambiente = {**os.environ, "DEMO": "true", "DEBUG": "false", "SECRET_KEY": "",
+                    "DATABASE_URL": "", "PASTA_DEMO": str(self.pasta)}
+        codigo = "from vida.settings import SECRET_KEY; print(SECRET_KEY)"
+        chaves = [subprocess.run([sys.executable, "-c", codigo], cwd=settings.BASE_DIR,
+                                 env=ambiente, capture_output=True, check=True).stdout.strip()
+                  for _ in range(2)]
+        self.assertGreater(len(chaves[0]), 50)
+        self.assertEqual(*chaves)
+
     def test_nao_aceita_o_banco_de_verdade(self):
         ambiente = {**os.environ, "DEMO": "true", "SECRET_KEY": "x", "PASTA_DEMO": str(self.pasta),
                     "DATABASE_URL": "postgres://vida@localhost/vida"}

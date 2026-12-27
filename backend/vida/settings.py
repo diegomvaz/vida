@@ -1,4 +1,5 @@
 import os
+import secrets
 import sys
 import tempfile
 from pathlib import Path
@@ -19,8 +20,24 @@ DEBUG = ligado("DEBUG")
 
 # Demonstração pública, com dados fictícios (veja `nucleo/demonstracao.py`).
 DEMO = ligado("DEMO")
+PASTA_DEMO = Path(os.environ.get("PASTA_DEMO", Path(tempfile.gettempdir()) / "vida-demo"))
+
+
+def chave_da_demo():
+    """Criada no primeiro uso e guardada em arquivo, porque todos os processos precisam da mesma."""
+    PASTA_DEMO.mkdir(parents=True, exist_ok=True)
+    arquivo = PASTA_DEMO / "chave"
+    try:
+        with open(arquivo, "x", opener=lambda nome, modo: os.open(nome, modo, 0o600)) as novo:
+            novo.write(secrets.token_urlsafe(50))
+    except FileExistsError:
+        pass
+    return arquivo.read_text()
+
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "")
+if DEMO and not SECRET_KEY:
+    SECRET_KEY = chave_da_demo()
 if not SECRET_KEY:
     if not DEBUG:
         raise ImproperlyConfigured("Defina a variável de ambiente SECRET_KEY.")
@@ -75,7 +92,6 @@ TEMPLATES = [
     }
 ]
 
-PASTA_DEMO = Path(os.environ.get("PASTA_DEMO", Path(tempfile.gettempdir()) / "vida-demo"))
 if DEMO:
     # Qualquer pessoa entra na demonstração: ela não pode nem saber do banco de verdade.
     if os.environ.get("DATABASE_URL"):
