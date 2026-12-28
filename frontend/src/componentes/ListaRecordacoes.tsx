@@ -69,6 +69,8 @@ export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] 
         const capa = capaDe(r.arquivos);
         const midias = midiasDe(r.arquivos).length;
         const cartaz = OBRAS.includes(r.tipo);
+        // No podcast, a imagem é a capa do episódio, e não um vídeo a que se assiste.
+        const comPlay = r.tipo !== "podcast";
         return (
           <Link key={r.id} to={`/recordacoes/${r.id}`}>
             <span className={`capa${cartaz ? " cartaz" : ""}`}>
@@ -76,8 +78,8 @@ export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] 
               <SeloClassificacao r={r} />
               {capa && ehFoto(capa) && cartaz && <Miniatura arquivo={capa} className="fundo" />}
               {capa && <Miniatura arquivo={capa} />}
-              {capa && ehVideo(capa) && <SinalDeVideo />}
-              {!capa && <CapaDeLink links={r.links} comFundo={cartaz} />}
+              {capa && ehVideo(capa) && comPlay && <SinalDeVideo />}
+              {!capa && <CapaDeLink links={r.links} comFundo={cartaz} comPlay={comPlay} />}
               {midias > 1 && (
                 <span className="varias">
                   <Images aria-hidden="true" />

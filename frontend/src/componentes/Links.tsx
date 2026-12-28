@@ -51,7 +51,8 @@ export function CampoLinks({ links, aoMudar }: { links: string[]; aoMudar: (link
 const ehVideo = (embed: Embed) => embed.forma === "video" || embed.forma === "vertical";
 
 /** A imagem do primeiro link que tiver uma. Se ela não vier, não mostra nada. */
-export function CapaDeLink({ links, comFundo }: { links: string[]; comFundo?: boolean }) {
+export function CapaDeLink(props: { links: string[]; comFundo?: boolean; comPlay?: boolean }) {
+  const { links, comFundo, comPlay } = props;
   const [falhas, setFalhas] = useState<string[]>([]);
   const embed = links.map(embedDe).find((e) => e?.miniatura && !falhas.includes(e.miniatura));
   const capa = embed?.miniatura;
@@ -66,7 +67,7 @@ export function CapaDeLink({ links, comFundo }: { links: string[]; comFundo?: bo
         loading="lazy"
         onError={() => setFalhas((antes) => [...antes, capa])}
       />
-      {ehVideo(embed) && <SinalDeVideo />}
+      {comPlay && ehVideo(embed) && <SinalDeVideo />}
     </>
   );
 }
