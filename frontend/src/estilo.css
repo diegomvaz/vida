@@ -494,12 +494,21 @@ tr:last-child td { border-bottom: 0; }
 .album a > span:last-child { display: grid; gap: 0.1rem; padding-inline: 0.15rem; }
 
 /* ---------- Recordações e mapa ---------- */
-.ano { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.ano { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .meses { display: grid; gap: 1.75rem; min-width: 0; }
 .meses > section { display: grid; gap: 0.7rem; min-width: 0; }
-.meses h3 { padding-top: 1rem; font-size: 0.9375rem; font-weight: 580; color: var(--tinta-2); }
-.meses h3 span { margin-left: 0.25rem; font-weight: 450; color: var(--tinta-3); font-variant-numeric: tabular-nums; }
-.ano > h2 { position: sticky; top: 1.25rem; padding-top: 0.7rem; font-size: 1.375rem; font-weight: 620; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.meses h3 { font-size: 0.9375rem; font-weight: 580; color: var(--tinta-2); }
+.meses h3 .maiuscula { display: inline-block; }
+.meses h3 b { display: none; }
+.meses h3 > :last-child { margin-left: 0.25rem; font-weight: 450; color: var(--tinta-3); font-variant-numeric: tabular-nums; }
+.ano > h2 { font-size: 1.375rem; line-height: 1.8rem; font-weight: 620; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+/* O mês fica na coluna do ano, embaixo dele; ao trocar, o antigo sai por trás do ano. */
+@media (min-width: 860px) {
+  .ano > h2 { position: sticky; top: 0; z-index: 1; margin-top: -1.25rem; padding-top: 1.25rem; background: var(--papel); }
+  .meses > section { grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1.25rem; margin-left: -7.75rem; }
+  .meses h3 { position: sticky; top: 3.25rem; align-self: start; }
+  .meses > section:first-child h3 { margin-top: 2rem; }
+}
 .trecho { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 0.875rem; font-weight: 420; color: var(--tinta-2); max-width: 62ch; }
 .mapa { height: 17rem; border: 1px solid var(--linha); border-radius: var(--raio); isolation: isolate; background: var(--relevo); }
 .mapa.alto { height: min(70vh, 40rem); }
@@ -597,8 +606,15 @@ form { display: grid; gap: 1rem; }
   .campos > .larga { grid-column: 1 / -1; }
   .itens > li, .recheio, .rapida { padding-inline: 0.85rem; }
   .ano { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
-  .ano > h2 { position: static; padding-top: 0; }
-  .meses h3 { padding-top: 0; }
+  /* O ano vai junto do mês, na linha que acompanha a rolagem; o título fica só para leitores de tela. */
+  .ano > h2 { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .meses h3 { position: sticky; top: 0; z-index: 3; margin-inline: -1rem; padding: 0.6rem 1rem; background: var(--papel); }
+  .meses h3 b { display: inline; margin-right: 0.3rem; font-size: 1.1875rem; font-weight: 620; letter-spacing: -0.03em; color: var(--tinta); font-variant-numeric: tabular-nums; }
+  /* O espaço entre os meses fica dentro de cada um, para a linha do alto nunca sumir. */
+  .meses { gap: 0; }
+  .meses > section { display: flow-root; }
+  .meses > section > :last-child { margin: 0.3rem 0 1.25rem; }
+  .ano + .ano { margin-top: -1.25rem; }
   .mes > button { min-height: 3.3rem; align-items: center; padding: 0.3rem 0; border: 0; }
   .mes > button:not(:nth-child(7n)) { border-right: 0; }
   .mes b { align-self: center; }

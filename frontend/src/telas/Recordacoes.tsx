@@ -124,8 +124,10 @@ export function Recordacoes() {
           <div className="meses">
             {porMes(visiveis.filter((r) => ano(r) === a)).map(([mes, doMes]) => (
               <section key={mes}>
-                <h3 className="maiuscula">
-                  {mes} <span>{doMes.length}</span>
+                <h3>
+                  {/* No celular, esta linha fica presa no alto e precisa dizer também o ano. */}
+                  <b aria-hidden="true">{a}</b>
+                  <span className="maiuscula">{mes}</span> <span>{doMes.length}</span>
                 </h3>
                 {vista === "galeria" ? (
                   <GaleriaRecordacoes recordacoes={doMes} />
