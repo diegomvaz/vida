@@ -55,10 +55,13 @@ export function tamanhoLegivel(bytes: number) {
   return `${Math.max(1, valor).toLocaleString("pt-BR", { maximumFractionDigits: casas })} ${UNIDADES[i]}`;
 }
 
-/** Anota na imagem se ela é quase quadrada: na galeria, essas preenchem o quadro sem perda visível. */
+/** A partir desta proporção, a imagem é tratada como horizontal. */
+export const DEITADA = 1.15;
+
+/** Anota na imagem o formato dela. As quase quadradas preenchem o quadro da galeria sem perda visível. */
 export function anotarFormato({ currentTarget: img }: { currentTarget: HTMLImageElement }) {
   const proporcao = img.naturalWidth / img.naturalHeight;
-  img.dataset.quadrada = String(proporcao > 0.87 && proporcao < 1.15);
+  img.dataset.formato = proporcao >= DEITADA ? "deitada" : proporcao > 0.87 ? "quadrada" : "em-pe";
 }
 
 /** A miniatura fica no app, então abre rápido mesmo com o original no Drive. */

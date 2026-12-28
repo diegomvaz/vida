@@ -77,6 +77,11 @@ def ultimo_dia(data, precisao):
 
 
 class Recordacao(ModeloBase):
+    class FormatoCapa(models.TextChoices):
+        INTEIRA = "inteira", "Inteira"
+        CORTADA = "cortada", "Cortada"
+        LARGA = "larga", "Larga"
+
     class Classificacao(models.TextChoices):
         RUIM = "ruim", "Ruim"
         MEDIO = "medio", "Médio"
@@ -104,8 +109,8 @@ class Recordacao(ModeloBase):
     classificacao = models.CharField(max_length=5, choices=Classificacao.choices, blank=True)
     # O arquivo escolhido como capa. Sem escolha, ou se ele for excluído, vale a primeira foto.
     capa = models.UUIDField(null=True, blank=True)
-    # Na galeria, a imagem aparece inteira; esta escolha a corta para preencher o quadro.
-    capa_cortada = models.BooleanField(default=False)
+    # Na galeria, a imagem aparece inteira, cortada para preencher o quadro ou num quadro de duas colunas.
+    capa_formato = models.CharField(max_length=10, choices=FormatoCapa.choices, default=FormatoCapa.INTEIRA)
     parte_de = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="partes"
     )

@@ -223,7 +223,7 @@ export function DataBloco(props: { iso: string; precisao?: Precisao; modulo?: Mo
 
 export function Segmentado<T extends string>(props: {
   rotulo: string;
-  opcoes: Record<T, string>;
+  opcoes: Partial<Record<T, string>>;
   valor: T;
   aoMudar: (valor: T) => void;
 }) {

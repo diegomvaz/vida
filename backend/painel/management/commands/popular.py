@@ -367,10 +367,11 @@ class Command(BaseCommand):
     def recordacoes(self):
         p, l = self.p, self.l
 
-        def r(titulo, tipo, inicio, precisao="dia", pessoas=(), locais=(), fotos=(), **campos):
+        def r(titulo, tipo, inicio, precisao="dia", pessoas=(), locais=(), fotos=(), capa_formato="cortada", **campos):
             # As cenas são desenhos com o assunto no centro: cortadas, preenchem melhor a galeria.
+            # Algumas paisagens usam o quadro largo, para mostrar que ele existe.
             nova = novo(
-                Recordacao, titulo=titulo, tipo=tipo, inicio=inicio, inicio_precisao=precisao, capa_cortada=True, **campos
+                Recordacao, titulo=titulo, tipo=tipo, inicio=inicio, inicio_precisao=precisao, capa_formato=capa_formato, **campos
             )
             nova.pessoas.set(p[n] for n in pessoas)
             nova.locais.set(l[n] for n in locais)
@@ -391,18 +392,18 @@ class Command(BaseCommand):
             "Duas semanas em Portugal", "viagem", em(1, 5, 3), pessoas=("Marina", "Rafael"), locais=("lisboa", "porto"),
             fim=em(1, 5, 17), classificacao="bom",
             relato="Lisboa a pé, muito pastel de nata e um trem até o Porto.\n\nA melhor parte foi **se perder em Alfama** sem pressa nenhuma.",
-            fotos=(("ribeira", cenas.casario(*tarde, "#3f7590")), ("alfama", cenas.casario("#8ec5e0", "#f6e6c8")), ("cascais", cenas.praia(*dia_claro, sol="#ffffff"))),
+            capa_formato="larga", fotos=(("ribeira", cenas.casario(*tarde, "#3f7590")), ("alfama", cenas.casario("#8ec5e0", "#f6e6c8")), ("cascais", cenas.praia(*dia_claro, sol="#ffffff"))),
         )
         r("Noite de fado em Alfama", "show", em(1, 5, 6), pessoas=("Marina", "Rafael"), locais=("lisboa",), parte_de=portugal, classificacao="bom", relato="Casa minúscula, sem microfone. Todo mundo em silêncio.", fotos=(("fado", cenas.palco("#ffb45e", "#d2553f")),))
         r("Tarde na Livraria Lello", "passeio", em(1, 5, 12), pessoas=("Marina",), locais=("porto",), parte_de=portugal, relato="Fila de quarenta minutos. A escada vale cada um deles.")
         bahia = r(
             "Bahia com a família", "viagem", em(3, 7, 8), pessoas=("Helena", "Antônio", "Teresa", "Beatriz"), locais=("pelo", "chapada"), fim=em(3, 7, 20), classificacao="bom",
             relato="Primeira viagem da vó de avião. Ela pediu a janela e não falou até pousar.",
-            fotos=(("pelourinho", cenas.casario("#5fa8d3", "#e9f3ee")), ("chapada", cenas.montanhas("#f3c58b", "#f8e6c6"))),
+            capa_formato="larga", fotos=(("pelourinho", cenas.casario("#5fa8d3", "#e9f3ee")), ("chapada", cenas.montanhas("#f3c58b", "#f8e6c6"))),
         )
         r("Trilha da Fumacinha", "passeio", em(3, 7, 15), pessoas=("Beatriz",), locais=("chapada",), parte_de=bahia, classificacao="bom", relato="Nove horas de caminhada. A Bia cantou nas nove.", fotos=(("trilha", cenas.montanhas("#a9d3e4", "#eef5ee", ("#a3b89a", "#76966f", "#48704f", "#264a37"))),))
-        r("Fim de semana em Inhotim", "viagem", em(2, 10, 12), pessoas=("Marina",), locais=("inhotim",), fim=em(2, 10, 14), classificacao="bom", relato="Um dia só não dá. Dois também não.", fotos=(("jardim", cenas.montanhas("#bfe0e8", "#f1f6e8", ("#9dbf8f", "#6fa06c", "#3f7a55", "#1f4a38"))),))
-        paraty = r("Paraty a dois", "viagem", self.dia(-82), pessoas=("Camila",), locais=("paraty",), fim=self.dia(-79), classificacao="bom", relato="Choveu nos dois primeiros dias. Jogamos baralho, comemos bem e ninguém reclamou.", fotos=(("centro-historico", cenas.casario("#c9d6dc", "#eef0ea")), ("barco", cenas.praia("#8fc1d4", "#f1e2c0", mar="#2b7a78"))))
+        r("Fim de semana em Inhotim", "viagem", em(2, 10, 12), pessoas=("Marina",), locais=("inhotim",), fim=em(2, 10, 14), classificacao="bom", relato="Um dia só não dá. Dois também não.", capa_formato="larga", fotos=(("jardim", cenas.montanhas("#bfe0e8", "#f1f6e8", ("#9dbf8f", "#6fa06c", "#3f7a55", "#1f4a38"))),))
+        paraty = r("Paraty a dois", "viagem", self.dia(-82), pessoas=("Camila",), locais=("paraty",), fim=self.dia(-79), classificacao="bom", relato="Choveu nos dois primeiros dias. Jogamos baralho, comemos bem e ninguém reclamou.", capa_formato="larga", fotos=(("centro-historico", cenas.casario("#c9d6dc", "#eef0ea")), ("barco", cenas.praia("#8fc1d4", "#f1e2c0", mar="#2b7a78"))))
         r("Passeio de escuna", "passeio", self.dia(-80), pessoas=("Camila",), locais=("paraty",), parte_de=paraty, relato="A Camila mergulhou primeiro. Eu demorei uns quinze minutos para criar coragem.")
 
         # Shows, exposições e passeios
@@ -410,8 +411,8 @@ class Command(BaseCommand):
         r("Roda de samba do Trio Candeeiro", "show", self.dia(-54), pessoas=("Camila", "Júlia"), locais=("bar",), detalhes={"artistas": ["Trio Candeeiro"]}, classificacao="bom", relato="A Júlia ensinou a Camila a sambar. Eu fiquei com as bolsas.", fotos=(("roda", cenas.palco("#f0b27a", "#7fd1ae")),))
         r("Primeiro show que fui sozinho", "show", em(17, 1, 1), "ano", relato="Não lembro o dia, só que voltei de ônibus às 3 da manhã.")
         r("Tarde no MASP", "exposicao", em(1, 9, 21), pessoas=("Júlia",), locais=("masp",), classificacao="medio", relato="Lotado demais, mas os cavaletes de vidro continuam lindos.")
-        r("Manhã na Pinacoteca", "exposicao", self.dia(-19), pessoas=("Beatriz",), locais=("pina",), classificacao="bom", relato="A Bia quis ver cada escultura duas vezes.", fotos=(("pinacoteca", cenas.galeria_de_arte()),))
-        r("Primeiros 10 km sem parar", "evento", self.dia(-12), pessoas=("Bruno",), locais=("parque",), classificacao="bom", relato="**58 minutos.** O Bruno puxou o ritmo e fingiu que não estava cansado.", fotos=(("parque", cenas.montanhas("#a9d3e4", "#f6efd8", ("#b5cba0", "#86ab7c", "#548a5f", "#2c5a41"))),))
+        r("Manhã na Pinacoteca", "exposicao", self.dia(-19), pessoas=("Beatriz",), locais=("pina",), classificacao="bom", relato="A Bia quis ver cada escultura duas vezes.", capa_formato="larga", fotos=(("pinacoteca", cenas.galeria_de_arte()),))
+        r("Primeiros 10 km sem parar", "evento", self.dia(-12), pessoas=("Bruno",), locais=("parque",), classificacao="bom", relato="**58 minutos.** O Bruno puxou o ritmo e fingiu que não estava cansado.", capa_formato="larga", fotos=(("parque", cenas.montanhas("#a9d3e4", "#f6efd8", ("#b5cba0", "#86ab7c", "#548a5f", "#2c5a41"))),))
         r("Piquenique no Ibirapuera", "encontro", self.dia(-61), pessoas=("Marina", "Rafael", "Camila"), locais=("parque",), relato="Dia em que a Camila conheceu a turma toda.")
 
         # Encontros e família
@@ -451,7 +452,7 @@ class Command(BaseCommand):
         # Datas comemorativas, músicas e podcasts
         r("Natal na casa da vó", "comemorativa", em(1, 12, 25), pessoas=("Helena", "Antônio", "Teresa", "Beatriz"), classificacao="bom", detalhes={"comemoracao": "Natal"}, relato="Amigo secreto com limite de trinta reais. Ninguém respeitou o limite.", fotos=(("ceia", cenas.mesa("#8a2f2b", "#fbf7ef", "#4f8a4b")),))
         r("Páscoa em família", "comemorativa", em(1, 4, 20), detalhes={"comemoracao": "Páscoa"}, pessoas=("Beatriz",), relato="A Bia escondeu os ovos tão bem que um só apareceu em junho.")
-        r("Réveillon em Copacabana", "comemorativa", em(2, 12, 31), pessoas=("Marina", "Rafael"), locais=("praia",), classificacao="medio", detalhes={"comemoracao": "Ano-Novo"}, relato="Lindo até a hora de voltar para casa.", fotos=(("orla", cenas.praia("#1b2350", "#7b4a7a", mar="#1a2747", areia="#8d7a6b", sol="#f4e7c0")),))
+        r("Réveillon em Copacabana", "comemorativa", em(2, 12, 31), pessoas=("Marina", "Rafael"), locais=("praia",), classificacao="medio", detalhes={"comemoracao": "Ano-Novo"}, relato="Lindo até a hora de voltar para casa.", capa_formato="larga", fotos=(("orla", cenas.praia("#1b2350", "#7b4a7a", mar="#1a2747", areia="#8d7a6b", sol="#f4e7c0")),))
         r("Elis & Tom", "musica", self.dia(-44), pessoas=("Camila",), classificacao="bom", detalhes={"artistas": ["Elis Regina", "Tom Jobim"], "ano": "1974", "genero": ["bossa nova"]}, links=["https://www.youtube.com/watch?v=E1tOV7y94DY"], relato="Domingo de chuva, o disco inteiro duas vezes. Os dois rindo no fim de *Águas de Março* é a melhor parte.")
         ensaio = r("Minha primeira música no violão", "musica", self.dia(-15), classificacao="medio", detalhes={"artistas": ["Eu mesmo"], "ano": str(self.dia(-15).year)}, relato="Ainda tropeço na troca de acordes, mas já dá para reconhecer.", fotos=(("violao", cenas.objeto("violao", "#cfe0d6", "#a8672f")),))
         arquivos.guardar("recordacao", ensaio, "arquivo", "ensaio.wav", cenas.dedilhado())
@@ -461,7 +462,7 @@ class Command(BaseCommand):
         # Onde morei e fotos soltas
         r("República da faculdade", "moradia", em(9, 2, 1), "ano", pessoas=("Rafael",), fim=em(6, 12, 1), fim_precisao="ano", relato="Quatro pessoas, um banheiro e uma planilha de louça que ninguém seguia.")
         r("Apartamento da Vila Mariana", "moradia", mudanca, relato="O primeiro lugar só meu.", fotos=(("sala", cenas.sala("#dfe6df", "#3f6d7a")),))
-        r("Fim de tarde na praia", "midia", self.dia(-27), pessoas=("Marina",), locais=("praia",), fotos=(("praia-1", cenas.praia(*tarde)), ("praia-2", cenas.praia("#b0567a", "#f7d08a", mar="#4b3f6b", areia="#d9b08c")), ("praia-3", cenas.praia(*dia_claro, sol="#ffffff"))))
+        r("Fim de tarde na praia", "midia", self.dia(-27), pessoas=("Marina",), locais=("praia",), capa_formato="larga", fotos=(("praia-1", cenas.praia(*tarde)), ("praia-2", cenas.praia("#b0567a", "#f7d08a", mar="#4b3f6b", areia="#d9b08c")), ("praia-3", cenas.praia(*dia_claro, sol="#ffffff"))))
         r("Serra no feriado", "midia", self.dia(-108), pessoas=("Camila",), fotos=(("amanhecer", cenas.montanhas("#e9a6a6", "#f8e6c6", ("#a58fa8", "#74658c", "#4a4670", "#272a4a"))), ("neblina", cenas.montanhas("#dfe7ea", "#f7f7f2"))))
 
     def estudos(self):

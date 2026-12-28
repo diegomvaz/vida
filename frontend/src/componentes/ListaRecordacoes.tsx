@@ -1,5 +1,5 @@
 import { Images } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { consultas } from "../api";
@@ -8,7 +8,7 @@ import { embedDe } from "../modulos/embeds";
 import { periodoDe } from "../modulos/recordacoes";
 import { CLASSIFICACOES, iconeDoTipo, nomeTipo, valoresDe } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
-import { capaDe, ehVideo, midiasDe, Miniatura, SinalDeVideo } from "./Anexos";
+import { capaDe, DEITADA, ehVideo, midiasDe, Miniatura, SinalDeVideo } from "./Anexos";
 import { useEnviar } from "./enviar";
 import { CapaDeLink } from "./Links";
 import { useNomes } from "./nomes";
@@ -75,7 +75,7 @@ function CapaRecordacao({ r, children }: { r: Recordacao; children?: ReactNode }
   // No podcast, a imagem é a capa do episódio, e não um vídeo a que se assiste.
   const comPlay = r.tipo !== "podcast";
   return (
-    <span className={`capa${r.capa_cortada ? " cortada" : ""}`}>
+    <span className={`capa ${r.capa_formato}`}>
       <Icone aria-hidden="true" />
       {capa && <Miniatura arquivo={capa} className="fundo" />}
       {capa && <Miniatura arquivo={capa} />}
@@ -86,12 +86,13 @@ function CapaRecordacao({ r, children }: { r: Recordacao; children?: ReactNode }
   );
 }
 
-const CORTES = { inteira: "Inteira", cortada: "Cortada" };
+const FORMATOS = { inteira: "Inteira", cortada: "Cortada" };
+const COM_LARGA = { ...FORMATOS, larga: "Larga" };
 
 /** Muda na hora como a recordação aparece na galeria; se a gravação falhar, a releitura desfaz. */
 export function useAjustarCapa(id?: string) {
   const { enviar } = useEnviar();
-  return (dados: Partial<Pick<Recordacao, "capa" | "capa_cortada">>) => {
+  return (dados: Partial<Pick<Recordacao, "capa" | "capa_formato">>) => {
     consultas.setQueryData<Recordacao>(["recordacoes", id], (r) => r && { ...r, ...dados });
     enviar({ rota: `recordacoes/${id}`, metodo: "PATCH", dados });
   };
@@ -100,16 +101,24 @@ export function useAjustarCapa(id?: string) {
 /** Como a imagem desta recordação aparece na galeria, com uma prévia; grava ao tocar. */
 export function PainelCapa({ r }: { r: Recordacao }) {
   const ajustar = useAjustarCapa(r.id);
+  const [deitada, setDeitada] = useState(false);
   if (!temImagem(r)) return null;
   return (
     <Painel titulo="Imagem na galeria">
-      <div className="recheio album previa">
+      <div
+        className="recheio album previa"
+        // O formato só se conhece com a imagem carregada; vale também ao trocar a capa.
+        onLoadCapture={(e) => {
+          const img = e.target;
+          if (img instanceof HTMLImageElement) setDeitada(img.naturalWidth / img.naturalHeight >= DEITADA);
+        }}
+      >
         <CapaRecordacao r={r} />
         <Segmentado
           rotulo="Imagem na galeria"
-          opcoes={CORTES}
-          valor={r.capa_cortada ? "cortada" : "inteira"}
-          aoMudar={(corte) => ajustar({ capa_cortada: corte === "cortada" })}
+          opcoes={deitada || r.capa_formato === "larga" ? COM_LARGA : FORMATOS}
+          valor={r.capa_formato}
+          aoMudar={(capa_formato) => ajustar({ capa_formato })}
         />
       </div>
     </Painel>

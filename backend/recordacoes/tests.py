@@ -73,11 +73,13 @@ class RecordacoesTest(TestCase):
                       ["https://a.com/" + "x" * 500], None):
             self.criar(400, links=ruins)
 
-    def test_imagem_da_galeria_inteira_ou_cortada(self):
+    def test_formato_da_imagem_na_galeria(self):
         r = self.criar()
-        self.assertIs(r["capa_cortada"], False)
-        self.client.patch(f"/api/recordacoes/{r['id']}", {"capa_cortada": True}, format="json")
-        self.assertIs(self.client.get(f"/api/recordacoes/{r['id']}").data["capa_cortada"], True)
+        rota = f"/api/recordacoes/{r['id']}"
+        self.assertEqual(r["capa_formato"], "inteira")
+        self.client.patch(rota, {"capa_formato": "larga"}, format="json")
+        self.assertEqual(self.client.get(rota).data["capa_formato"], "larga")
+        self.assertEqual(self.client.patch(rota, {"capa_formato": "enorme"}, format="json").status_code, 400)
 
     def test_escolha_da_capa(self):
         r, outra = self.criar(), self.criar()
