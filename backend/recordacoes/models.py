@@ -17,7 +17,7 @@ DETALHES = {
     "restaurante": ("pedido", "ocasiao"),
     "compra": ("valor", "loja", "marca"),
     "comemorativa": ("comemoracao",),
-    "musica": ("artistas", "ano"),
+    "musica": ("artistas", "ano", "genero"),
     "podcast": ("podcast", "convidados"),
 }
 # Guardados como lista de tags; os outros são um texto só.

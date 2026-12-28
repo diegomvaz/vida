@@ -105,7 +105,7 @@ export const TIPOS: Record<string, Tipo> = {
     grupo: "Álbuns e músicas",
     icone: Disc3,
     pergunta: "Álbum ou música",
-    detalhes: { artistas: "Artistas", ano: "Ano de lançamento" },
+    detalhes: { artistas: "Artistas", ano: "Ano de lançamento", genero: "Gênero" },
   },
   podcast: {
     nome: "Podcast",
@@ -194,6 +194,8 @@ export const soMidia = (tipo: string) => tipo === "midia";
 export const anexosDo = (tipo: string) => TIPOS[tipo]?.anexos ?? "Fotos, vídeos, áudios e documentos";
 
 export const OBRAS = ["filme", "serie", "livro"];
+/** Têm busca que preenche o formulário e traz a capa. */
+export const temBusca = (tipo: string) => tipo === "musica" || OBRAS.includes(tipo);
 /** Nestes, o lugar não é o assunto. */
 export const semLugar = (tipo: string) => ["livro", "compra", "musica", "podcast"].includes(tipo);
 /** Filmes e séries usam os locais já cadastrados (casa, cinema), sem procurar no mapa. */

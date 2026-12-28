@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 
 from nucleo.models import Arquivo, Local, Pessoa, Usuario
 
-from . import links, obras
+from . import links, musicas, obras
 
 
 class RecordacoesTest(TestCase):
@@ -270,11 +270,12 @@ class ObrasTest(TestCase):
             self.assertEqual(self.criar().status_code, 201)
         self.assertFalse(Arquivo.objects.exists())
 
-    def test_servidor_so_busca_imagens_da_wikimedia(self):
+    def test_servidor_so_busca_imagens_de_lugares_conhecidos(self):
         with patch("recordacoes.obras.requests.get", side_effect=AssertionError("não devia pedir")):
             for url in ("http://127.0.0.1:8000/x.jpg", "http://upload.wikimedia.org/x.jpg",
                         "https://upload.wikimedia.org.mal.com/x", "https://upload.wikimedia.org@10.0.0.1/x",
-                        "https://upload.wikimedia.org:8000/x", "file:///etc/passwd"):
+                        "https://upload.wikimedia.org:8000/x", "file:///etc/passwd",
+                        "https://is1-sslxmzstatic.com/x", "https://is1-ssl.mzstatic.com.mal.com/x"):
                 self.assertEqual(self.criar(capa_url=url).status_code, 400, url)
                 self.assertEqual(self.client.get("/api/obras/imagem", {"url": url}).status_code, 404, url)
 
@@ -283,3 +284,74 @@ class ObrasTest(TestCase):
                                ("restaurante", {"pedido": ["moqueca"]})):
             self.assertEqual(self.criar(tipo=tipo, detalhes=detalhes, capa_url="").status_code, 201, tipo)
         self.assertEqual(self.criar(tipo="compra", detalhes={"autoria": "x"}, capa_url="").status_code, 400)
+
+    def test_capas_da_apple_e_da_wikimedia_sao_aceitas(self):
+        with patch("recordacoes.obras.baixar_imagem", return_value=None):
+            for url in ("https://is1-ssl.mzstatic.com/a/600x600bb.jpg", "https://thumb.wikimedia.org/a.jpg"):
+                self.assertEqual(self.criar(capa_url=url).status_code, 201, url)
+
+
+class MusicasTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(Usuario.objects.create_user("diego", password="x"))
+        for funcao in (musicas.procurar, musicas.detalhes, links.do_spotify, links.capa_spotify):
+            funcao.cache_clear()
+            self.addCleanup(funcao.cache_clear)
+
+    def test_busca_de_albuns_e_musicas(self):
+        def item(especie, nome, artista, genero="Bossa nova"):
+            chave = "collection" if especie == "collection" else "track"
+            return {"wrapperType": especie, f"{chave}Name": nome, "artistName": artista, "primaryGenreName": genero,
+                    f"{chave}ViewUrl": "https://music.apple.com/x?uo=4", "releaseDate": "1974-06-17T07:00:00Z",
+                    "artworkUrl100": "https://is1-ssl.mzstatic.com/a/100x100bb.jpg"}
+        resposta = {"results": [item("track", "Só Tinha de Ser", "Elis"), item("track", "Elis & Tom", "Outro", "MPB"),
+                                item("track", "Elis & Tom", "OUTRO"), item("collection", "Elis & Tom (Deluxe) - EP", "Elis & Tom")]}
+        with patch("recordacoes.musicas._pedir", return_value=resposta):
+            r = self.client.post("/api/obras/musicas", {"q": "elis tom"})
+        self.assertEqual([(i["especie"], i["titulo"]) for i in r.data],
+                         [("album", "Elis & Tom (Deluxe)"), ("faixa", "Elis & Tom"), ("faixa", "Só Tinha de Ser")])
+        self.assertEqual([r.data[0][c] for c in ("ano", "genero", "fonte", "imagem")],
+                         ["1974", "bossa nova", "https://music.apple.com/x", "https://is1-ssl.mzstatic.com/a/600x600bb.jpg"])
+        self.assertEqual(r.data[1]["genero"], "MPB")
+        self.assertEqual(self.client.post("/api/obras/musicas", {"q": "x"}).status_code, 400)
+        self.assertEqual(APIClient().post("/api/obras/musicas", {}).status_code, 401)
+
+    def test_artigo_do_disco_certo(self):
+        def pagina(i, titulo, descricao):
+            return {"index": i, "title": titulo, "description": descricao, "extract": "Texto.",
+                    "canonicalurl": f"https://pt.wikipedia.org/{i}"}
+
+        paginas = {"query": {"pages": [
+            pagina(1, "Elis & Tom", "filme sobre Elis"), pagina(2, "Elis & Tom (álbum)", "álbum de Fulano"),
+            pagina(3, "Elis & Tom (disco)", "álbum de Elis Regina e Tom Jobim")]}}
+        dados = {"titulo": "Elis & Tom (Remastered)", "artista": "Elis Regina & Antônio Carlos Jobim", "especie": "album"}
+        with patch("recordacoes.musicas._pedir", return_value=paginas):
+            r = self.client.post("/api/obras/musicas/detalhes", dados)
+            outro = self.client.post("/api/obras/musicas/detalhes", {**dados, "artista": "Ninguém"})
+        self.assertEqual(r.data, {"resumo": "Texto.", "fonte": "https://pt.wikipedia.org/3"})
+        self.assertEqual(outro.data["resumo"], "")
+
+    def test_artistas_separados_so_quando_sao_pessoas_diferentes(self):
+        for nome, partes in (("Elis Regina & Antônio Carlos Jobim", 2), ("Chitãozinho & Xororó", 1), ("Elis Regina", 1),
+                             ("Bob Marley & The Wailers", 1), ("Earth, Wind & Fire", 1), ("", 0)):
+            self.assertEqual(len(musicas._artistas(nome)), partes, nome)
+
+    def test_link_do_spotify(self):
+        rota = "/api/links/spotify/album/4aawyAB9vmqN3uQ7FjRGTy"
+        foto = b"\xff\xd8\xff\xe0" + b"0" * 20
+        with patch("recordacoes.links.requests.get") as pedir, patch("recordacoes.links.baixar_imagem", return_value=foto) as baixar:
+            pedir.return_value.json.return_value = {
+                "title": "Global Warming", "thumbnail_url": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02ff"}
+            self.assertEqual(self.client.get(f"{rota}/titulo").data, {"titulo": "Global Warming"})
+            self.assertEqual(self.client.get(rota).content, foto)
+            self.assertEqual(baixar.call_args.args[0], "https://image-cdn-ak.spotifycdn.com/image/ab67616d0000b273ff")
+            self.assertEqual(pedir.call_count, 1)
+        # Uma imagem de outro lugar nunca é buscada.
+        links.do_spotify.cache_clear(), links.capa_spotify.cache_clear()
+        with patch("recordacoes.links.requests.get") as pedir:
+            pedir.return_value.json.return_value = {"title": "X", "thumbnail_url": "https://10.0.0.1/x.jpg"}
+            self.assertEqual(self.client.get(rota).status_code, 404)
+            self.assertEqual(pedir.call_count, 1)
+        self.assertEqual(self.client.get("/api/links/spotify/user/4aawyAB9vmqN3uQ7FjRGTy").status_code, 404)
+        self.assertEqual(APIClient().get(rota).status_code, 401)

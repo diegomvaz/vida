@@ -19,7 +19,8 @@ from nucleo import arquivos
 WIKIPEDIA = "https://pt.wikipedia.org/w/api.php"
 WIKIDATA = "https://www.wikidata.org/w/api.php"
 CABECALHOS = {"User-Agent": "vida-app/1.0 (uso pessoal)"}
-IMAGENS = "upload.wikimedia.org"
+# De onde podem vir as capas: Wikimedia e, para álbuns e músicas, o catálogo da Apple.
+IMAGENS = r"(upload|thumb)\.wikimedia\.org|is\d{1,2}-ssl\.mzstatic\.com"
 ATORES = 6
 IMAGEM_MAXIMA = 10 * 1024 * 1024
 registro = logging.getLogger(__name__)
@@ -245,11 +246,11 @@ def detalhes(item, tipo):
 def imagem_permitida(url, origem=IMAGENS):
     """Só de um lugar conhecido: o servidor nunca busca um endereço qualquer vindo de fora."""
     partes = urlsplit(url)
-    return partes.scheme == "https" and partes.netloc == origem
+    return partes.scheme == "https" and re.fullmatch(origem, partes.netloc) is not None
 
 
 def baixar_imagem(url, origem=IMAGENS):
-    """Devolve os bytes de uma foto da Wikimedia, ou de outra origem fixa, ou None."""
+    """Devolve os bytes de uma foto de um dos servidores aceitos, ou None."""
     if not imagem_permitida(url, origem):
         return None
     try:
@@ -310,7 +311,7 @@ class DetalhesObra(APIView):
 
 
 class ImagemObra(APIView):
-    """Mostra a capa nas sugestões sem o navegador falar direto com a Wikimedia."""
+    """Mostra a capa nas sugestões sem o navegador falar direto com o outro site."""
 
     def get(self, request):
         conteudo = baixar_imagem(request.query_params.get("url", ""))

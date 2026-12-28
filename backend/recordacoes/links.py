@@ -1,6 +1,6 @@
-"""Miniaturas e títulos dos vídeos guardados como link.
+"""Imagens e títulos do YouTube e do Spotify guardados como link.
 
-Quem busca é o servidor: abrir a recordação não avisa o YouTube, só tocar o vídeo avisa.
+Quem busca é o servidor: abrir a recordação não avisa esses sites, só tocar avisa.
 """
 
 from functools import lru_cache
@@ -12,10 +12,14 @@ from PIL import Image
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from nucleo.arquivos import tipo_do_arquivo
+
 from .obras import CABECALHOS, baixar_imagem
 
-MINIATURAS = "i.ytimg.com"
+MINIATURAS = r"i\.ytimg\.com"
+CAPAS_SPOTIFY = r"i\.scdn\.co|[\w-]+\.spotifycdn\.com"
 OEMBED = "https://www.youtube.com/oembed"
+OEMBED_SPOTIFY = "https://open.spotify.com/oembed"
 
 
 class SemMiniatura(Exception):
@@ -53,7 +57,7 @@ def sem_faixas(conteudo):
 def miniatura(video):
     # A grande não existe para todo vídeo; a outra, sim.
     for tamanho in ("maxresdefault", "hqdefault"):
-        conteudo = baixar_imagem(f"https://{MINIATURAS}/vi/{video}/{tamanho}.jpg", MINIATURAS)
+        conteudo = baixar_imagem(f"https://i.ytimg.com/vi/{video}/{tamanho}.jpg", MINIATURAS)
         if conteudo:
             return sem_faixas(conteudo)
     raise SemMiniatura
@@ -87,3 +91,49 @@ class MiniaturaVideo(APIView):
             return HttpResponse(miniatura(video), content_type="image/jpeg")
         except SemMiniatura:
             return Response({"detail": "Miniatura indisponível."}, status=404)
+
+
+@lru_cache(maxsize=512)
+def do_spotify(tipo, ident):
+    """Só o nome e a capa: artista, ano e gênero o Spotify não informa sem cadastro."""
+    try:
+        resposta = requests.get(
+            OEMBED_SPOTIFY,
+            params={"url": f"https://open.spotify.com/{tipo}/{ident}"},
+            headers=CABECALHOS,
+            timeout=(3, 6),
+        )
+        resposta.raise_for_status()
+        dados = resposta.json()
+        return str(dados["title"])[:200], str(dados.get("thumbnail_url") or "")
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        raise SemTitulo from None
+
+
+@lru_cache(maxsize=256)
+def capa_spotify(tipo, ident):
+    _, capa = do_spotify(tipo, ident)
+    # O endereço informado é o de 300 px; o de 640 px muda só este trecho.
+    grande = capa.replace("ab67616d00001e02", "ab67616d0000b273")
+    for url in dict.fromkeys((grande, capa)):
+        conteudo = baixar_imagem(url, CAPAS_SPOTIFY)
+        if conteudo:
+            return conteudo
+    raise SemMiniatura
+
+
+class TituloSpotify(APIView):
+    def get(self, request, tipo, ident):
+        try:
+            return Response({"titulo": do_spotify(tipo, ident)[0]})
+        except SemTitulo:
+            return Response({"titulo": ""})
+
+
+class CapaSpotify(APIView):
+    def get(self, request, tipo, ident):
+        try:
+            conteudo = capa_spotify(tipo, ident)
+        except (SemTitulo, SemMiniatura):
+            return Response({"detail": "Capa indisponível."}, status=404)
+        return HttpResponse(conteudo, content_type=tipo_do_arquivo(conteudo[:16]))

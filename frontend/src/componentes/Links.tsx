@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Link2, Play, Plus, X } from "lucide-react";
 import { useState } from "react";
 
-import { completarLink, embedDe, siteDe } from "../modulos/embeds";
+import { completarLink, type Embed, embedDe, siteDe } from "../modulos/embeds";
 import { SinalDeVideo } from "./Anexos";
 import { BotaoIcone, Painel } from "./ui";
 
@@ -48,12 +48,13 @@ export function CampoLinks({ links, aoMudar }: { links: string[]; aoMudar: (link
   );
 }
 
+const ehVideo = (embed: Embed) => embed.forma === "video" || embed.forma === "vertical";
+
 /** A imagem do primeiro link que tiver uma. Se ela não vier, não mostra nada. */
 export function CapaDeLink({ links, comFundo }: { links: string[]; comFundo?: boolean }) {
   const [falhas, setFalhas] = useState<string[]>([]);
-  const capa = links
-    .map((link) => embedDe(link)?.miniatura)
-    .find((endereco) => endereco && !falhas.includes(endereco));
+  const embed = links.map(embedDe).find((e) => e?.miniatura && !falhas.includes(e.miniatura));
+  const capa = embed?.miniatura;
   if (!capa) return null;
   return (
     <>
@@ -65,7 +66,7 @@ export function CapaDeLink({ links, comFundo }: { links: string[]; comFundo?: bo
         loading="lazy"
         onError={() => setFalhas((antes) => [...antes, capa])}
       />
-      <SinalDeVideo />
+      {ehVideo(embed) && <SinalDeVideo />}
     </>
   );
 }
@@ -96,11 +97,11 @@ function UmLink({ link }: { link: string }) {
           />
         ) : (
           <button
-            className={`player ${embed.forma} ${capa ? "com-capa" : "fechado"}`}
+            className={`player ${embed.forma} ${capa && ehVideo(embed) ? "com-capa" : "fechado"}`}
             aria-label={titulo ? `Tocar “${titulo}” do ${embed.site}` : `Tocar do ${embed.site}`}
             onClick={() => setAberto(true)}
           >
-            {capa ? (
+            {capa && ehVideo(embed) ? (
               <>
                 <img src={capa} alt="" loading="lazy" onError={() => setSemCapa(true)} />
                 {titulo && <span className="titulo-video">{titulo}</span>}
@@ -108,8 +109,9 @@ function UmLink({ link }: { link: string }) {
               </>
             ) : (
               <>
+                {capa && <img src={capa} alt="" loading="lazy" onError={() => setSemCapa(true)} />}
                 <Play aria-hidden="true" />
-                {titulo || `Tocar do ${embed.site}`}
+                <span>{titulo || `Tocar do ${embed.site}`}</span>
               </>
             )}
           </button>

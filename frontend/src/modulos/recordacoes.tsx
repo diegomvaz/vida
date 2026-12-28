@@ -1,4 +1,5 @@
 import { BuscaEndereco, completarLugar, dadosDoEndereco } from "../componentes/BuscaEndereco";
+import { BuscaMusica } from "../componentes/BuscaMusica";
 import { BuscaObra, type TipoObra } from "../componentes/BuscaObra";
 import type { CampoDef, Dados, Referencia } from "../componentes/FormRegistro";
 import { Campo } from "../componentes/base";
@@ -15,9 +16,9 @@ import {
   detalhesDoTipo,
   iconeDoTipo,
   nomeTipo,
-  OBRAS,
   semLugar,
   soMidia,
+  temBusca,
   TIPOS,
 } from "./recordacoes-tipos";
 
@@ -60,7 +61,7 @@ export function prepararRecordacao(dados: Dados): Dados {
       fim: null,
     }),
     // O resumo é da obra; ao trocar para outro tipo, ele não faz mais sentido.
-    ...(!OBRAS.includes(dados.tipo) && { resumo: "", fonte: "", capa_url: "" }),
+    ...(!temBusca(dados.tipo) && { resumo: "", fonte: "", capa_url: "" }),
     links: [...new Set(((dados.links ?? []) as string[]).map(completarLink))].filter(Boolean),
     detalhes: Object.fromEntries(
       Object.entries(dados.detalhes ?? {})
@@ -113,8 +114,13 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     rotulo: "Buscar",
     tipo: "livre",
     chaves: ["fonte", "capa_url"],
-    mostrar: (d) => OBRAS.includes(d.tipo),
-    render: (d, mudar) => <BuscaObra tipo={d.tipo as TipoObra} mudar={mudar} />,
+    mostrar: (d) => temBusca(d.tipo),
+    render: (d, mudar) =>
+      d.tipo === "musica" ? (
+        <BuscaMusica mudar={mudar} />
+      ) : (
+        <BuscaObra tipo={d.tipo as TipoObra} mudar={mudar} />
+      ),
   },
   {
     nome: "titulo",
@@ -228,7 +234,7 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     nome: "resumo",
     rotulo: "Sobre a obra (da Wikipédia)",
     tipo: "longo",
-    mostrar: (d) => OBRAS.includes(d.tipo) && !!d.resumo,
+    mostrar: (d) => temBusca(d.tipo) && !!d.resumo,
   },
   { nome: "parte_de", rotulo: "Faz parte de", tipo: "ref", rota: "recordacoes", busca: true, exceto: id },
   { nome: "ocultar_no_painel", rotulo: "Não mostrar na tela Hoje", tipo: "caixa" },

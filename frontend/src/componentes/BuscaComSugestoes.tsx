@@ -4,7 +4,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState 
 
 import { Campo } from "./base";
 
-export type Sugestao = { titulo: string; detalhe: string; icone: LucideIcon; imagem?: string };
+export type Sugestao = { titulo: string; detalhe: string; icone: LucideIcon; imagem?: string; quadrada?: boolean };
 
 /** Campo que consulta um serviço enquanto a pessoa digita e oferece as respostas. */
 export function BuscaComSugestoes<T>(props: {
@@ -105,7 +105,7 @@ export function BuscaComSugestoes<T>(props: {
             {data?.length === 0 && <p>{props.vazio}</p>}
             <ul id={idLista} role="listbox" aria-label="Sugestões">
               {opcoes.map((item, i) => {
-                const { titulo, detalhe, icone: Icone, imagem } = props.mostrar(item);
+                const { titulo, detalhe, icone: Icone, imagem, quadrada } = props.mostrar(item);
                 return (
                   <li
                     key={i}
@@ -116,7 +116,7 @@ export function BuscaComSugestoes<T>(props: {
                     onMouseDown={(ev) => ev.preventDefault()}
                     onClick={() => escolher(item)}
                   >
-                    {imagem ? <img src={imagem} alt="" /> : <Icone aria-hidden="true" />}
+                    {imagem ? <img src={imagem} alt="" className={quadrada ? "quadrada" : undefined} /> : <Icone aria-hidden="true" />}
                     <span>
                       {titulo}
                       <small>{detalhe}</small>

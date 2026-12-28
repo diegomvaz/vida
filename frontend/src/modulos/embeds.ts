@@ -3,6 +3,7 @@ export type Embed = {
   site: string;
   src: string;
   forma: "video" | "vertical" | "faixa" | "lista";
+  /** Passa pelo nosso servidor: vê-la não avisa o outro site. */
   miniatura?: string;
 };
 
@@ -29,7 +30,6 @@ function doYoutube(url: URL, partes: string[]): Embed | null {
       site: "YouTube",
       src: `${base}/${id}?${extras}`,
       forma: partes[0] === "shorts" ? "vertical" : "video",
-      // Passa pelo nosso servidor: ver a miniatura não avisa o YouTube.
       miniatura: `/api/links/youtube/${id}`,
     };
   if (partes[0] === "playlist" && extras.has("list"))
@@ -63,7 +63,12 @@ export function embedDe(link: string): Embed | null {
     if (!["track", "album", "playlist", "artist", "episode", "show"].includes(tipo) || !ID.test(id ?? ""))
       return null;
     const forma = ["album", "playlist", "artist"].includes(tipo) ? "lista" : "faixa";
-    return { site: "Spotify", src: `https://open.spotify.com/embed/${tipo}/${id}`, forma };
+    return {
+      site: "Spotify",
+      src: `https://open.spotify.com/embed/${tipo}/${id}`,
+      forma,
+      miniatura: `/api/links/spotify/${tipo}/${id}`,
+    };
   }
   if (site === "soundcloud.com" && partes.length >= 2) {
     const endereco = encodeURIComponent(`https://soundcloud.com${url.pathname}`);

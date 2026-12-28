@@ -414,6 +414,9 @@ tr:last-child td { border-bottom: 0; }
 .titulo-video { position: absolute; inset: 0 0 auto; padding: 0.8rem 1rem 2.2rem; color: #fff; background: linear-gradient(rgb(0 0 0 / 0.78), transparent); font-size: 0.9375rem; font-weight: 560; line-height: 1.35; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .player.com-capa:hover .tocar { background: rgb(0 0 0 / 0.8); }
 .player.faixa.fechado, .player.lista.fechado { height: 6rem; }
+/* A capa de um disco fica inteira, ao lado do nome. */
+.player.fechado:has(img) { justify-content: flex-start; gap: 0.75rem; padding: 0 1rem 0 0; overflow: hidden; text-align: left; }
+.player.fechado img { flex: none; height: 100%; aspect-ratio: 1; object-fit: cover; }
 .chave-backup { display: block; padding: 0.9rem 1rem; border-radius: var(--raio-p); background: var(--relevo); font: 0.875rem/1.6 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
 .passos { display: grid; gap: 0.5rem; margin: 0; padding-left: 1.2rem; }
 
@@ -462,6 +465,7 @@ tr:last-child td { border-bottom: 0; }
 .selecao ul:empty { display: none; }
 .sugestoes > p { padding: 0.6rem; font-size: 0.875rem; color: var(--tinta-3); }
 
+.sugestoes li > img.quadrada { height: 2.4rem; }
 .sugestoes li > img { flex: none; width: 2.4rem; height: 3.4rem; object-fit: cover; border-radius: 5px; background: var(--relevo); }
 
 /* ---------- Filtros e galeria ---------- */

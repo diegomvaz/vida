@@ -20,7 +20,7 @@ class SerializadorRecordacao(SerializadorBase):
 
     def validate_capa_url(self, url):
         if url and not imagem_permitida(url):
-            raise serializers.ValidationError("A capa precisa vir da Wikipédia.")
+            raise serializers.ValidationError("A capa precisa vir da busca.")
         return url
 
     def create(self, dados):
