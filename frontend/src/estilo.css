@@ -383,11 +383,16 @@ tr:last-child td { border-bottom: 0; }
 .tocar { position: absolute; inset: 0; z-index: 1; margin: auto; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; color: #fff; background: rgb(0 0 0 / 0.55); pointer-events: none; }
 .tocar svg { width: 1.15rem; height: 1.15rem; margin-left: 0.15rem; fill: currentColor; }
 .visor { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(6 10 8 / 0.95); color: #f2f5f3; }
-.visor[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.visor[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .visor header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.6rem 0.9rem; }
 .visor header > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+.visor footer { display: flex; justify-content: center; padding: 0.6rem 0.9rem calc(0.6rem + var(--base)); }
 .visor header :is(button, .botao) { background: none; border-color: transparent; color: inherit; box-shadow: none; }
 .visor header :is(button, .botao):hover { background: rgb(255 255 255 / 0.12); }
+.visor .marcar-capa button { border-color: rgb(255 255 255 / 0.3); background: none; color: inherit; box-shadow: none; }
+.visor .marcar-capa button svg { opacity: 0.35; }
+.visor .marcar-capa button[aria-pressed="true"] { border-color: transparent; background: var(--marca); color: #fff; cursor: default; }
+.visor .marcar-capa button[aria-pressed="true"] svg { opacity: 1; }
 .visor .palco { position: relative; overflow: hidden; }
 .visor .faixa { position: absolute; inset: 0; }
 .visor .faixa.deslizando { transition: transform 0.25s ease-out; }
@@ -478,13 +483,15 @@ tr:last-child td { border-bottom: 0; }
 .painel-filtros[hidden] { display: none; }
 .painel-filtros > small { grid-column: 1 / -1; }
 .album { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 1rem; }
+.album.previa { grid-template-columns: 7rem auto; align-items: center; justify-content: start; }
 .album a { display: grid; gap: 0.6rem; align-content: start; color: inherit; text-decoration: none; border-radius: 14px; }
 .album .capa { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; overflow: hidden; color: var(--recordacoes); background: color-mix(in srgb, var(--recordacoes) 11%, var(--papel)); border: 1px solid var(--linha); }
 .album .capa > svg { width: 2.4rem; height: 2.4rem; stroke-width: 1.25; opacity: 0.75; }
 .album .capa img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale 0.25s; }
-/* Capas de filme e livro são altas: mostra a capa inteira sobre ela mesma desfocada. */
-.album .cartaz img { object-fit: contain; }
-.album .cartaz img.fundo { object-fit: cover; filter: blur(18px) brightness(0.8); scale: 1.2; }
+/* A imagem aparece inteira, sobre ela mesma desfocada, a não ser que a pessoa prefira cortar. As quase quadradas preenchem tudo: a sobra pareceria um erro. */
+.album .capa:not(.cortada) img:not(.fundo, [data-quadrada="true"]) { object-fit: contain; }
+.album .capa img.fundo { filter: blur(18px) brightness(0.8); scale: 1.2; }
+.album .cortada .fundo, .album .capa .fundo:has(+ [data-quadrada="true"]) { display: none; }
 .album a:hover .capa img:not(.fundo) { scale: 1.04; }
 .album .varias { position: absolute; right: 0.5rem; bottom: 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 560; color: #fff; background: rgb(0 0 0 / 0.55); }
 .album .capa .selo { position: absolute; z-index: 1; left: 0.5rem; top: 0.5rem; }
@@ -504,6 +511,7 @@ tr:last-child td { border-bottom: 0; }
 .ano > h2 { font-size: 1.375rem; line-height: 1.8rem; font-weight: 620; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 /* O mês fica na coluna do ano, embaixo dele; ao trocar, o antigo sai por trás do ano. */
 @media (min-width: 860px) {
+  .visor footer { display: none; }
   .ano > h2 { position: sticky; top: 0; z-index: 1; margin-top: -1.25rem; padding-top: 1.25rem; background: var(--papel); }
   .meses > section { grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1.25rem; margin-left: -7.75rem; }
   .meses h3 { position: sticky; top: 3.25rem; align-self: start; }
@@ -581,6 +589,7 @@ form { display: grid; gap: 1rem; }
   .colunas { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 859px) {
+  .visor header .marcar-capa { display: none; }
   :root { font-size: 16.5px; background: var(--papel); }
   .lateral { display: none; }
   .conteudo { margin: 0; border: 0; border-radius: 0; min-height: 100dvh; }

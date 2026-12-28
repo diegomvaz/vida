@@ -102,6 +102,10 @@ class Recordacao(ModeloBase):
     links = models.JSONField(default=list, blank=True)
     # Em branco quando a pessoa prefere não classificar.
     classificacao = models.CharField(max_length=5, choices=Classificacao.choices, blank=True)
+    # O arquivo escolhido como capa. Sem escolha, ou se ele for excluído, vale a primeira foto.
+    capa = models.UUIDField(null=True, blank=True)
+    # Na galeria, a imagem aparece inteira; esta escolha a corta para preencher o quadro.
+    capa_cortada = models.BooleanField(default=False)
     parte_de = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="partes"
     )

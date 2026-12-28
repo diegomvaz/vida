@@ -282,8 +282,8 @@ def capa(titulo, cima, baixo, detalhe, motivo):
                 acesa = (coluna * 7 + linha * 5) % 3 == 0
                 x, y = 110 + coluna * 122, 460 + linha * 118
                 t.caixa(x, y, x + 84, y + 82, detalhe if acesa else "#00000050", 4)
-    # Mais abaixo, porque a classificação cobre o canto da miniatura.
-    t.texto(64, 225, titulo, 74, "#fffaf0")
+    # Bem abaixo: a galeria corta o alto da capa, e a classificação cobre o canto do que sobra.
+    t.texto(64, 320, titulo, 74, "#fffaf0")
     return t.jpeg()
 
 

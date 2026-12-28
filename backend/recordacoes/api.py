@@ -23,6 +23,14 @@ class SerializadorRecordacao(SerializadorBase):
             raise serializers.ValidationError("A capa precisa vir da busca.")
         return url
 
+    def validate_capa(self, capa):
+        if capa is None:
+            return None
+        meus = por_dono("recordacao", self.context)[self.instance.pk] if self.instance else []
+        if not any(a.pk == capa and a.tipo_mime.startswith(("image/", "video/")) for a in meus):
+            raise serializers.ValidationError("A capa precisa ser uma foto ou um vídeo desta recordação.")
+        return capa
+
     def create(self, dados):
         capa = dados.pop("capa_url", "")
         recordacao = super().create(dados)

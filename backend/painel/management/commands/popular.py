@@ -368,7 +368,10 @@ class Command(BaseCommand):
         p, l = self.p, self.l
 
         def r(titulo, tipo, inicio, precisao="dia", pessoas=(), locais=(), fotos=(), **campos):
-            nova = novo(Recordacao, titulo=titulo, tipo=tipo, inicio=inicio, inicio_precisao=precisao, **campos)
+            # As cenas são desenhos com o assunto no centro: cortadas, preenchem melhor a galeria.
+            nova = novo(
+                Recordacao, titulo=titulo, tipo=tipo, inicio=inicio, inicio_precisao=precisao, capa_cortada=True, **campos
+            )
             nova.pessoas.set(p[n] for n in pessoas)
             nova.locais.set(l[n] for n in locais)
             for nome, imagem in fotos:

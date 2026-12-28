@@ -4,11 +4,17 @@ import { lazy, type ReactNode, Suspense, useState } from "react";
 import Markdown from "react-markdown";
 import { Link, useNavigate, useParams } from "react-router";
 
-import { Anexos } from "../componentes/Anexos";
+import { Anexos, capaDe } from "../componentes/Anexos";
 import { Carregando, Folha } from "../componentes/base";
 import { FiltrosRecordacoes, useFiltrosRecordacoes } from "../componentes/FiltrosRecordacoes";
 import { FormRegistro } from "../componentes/FormRegistro";
-import { GaleriaRecordacoes, ListaRecordacoes, SeloClassificacao } from "../componentes/ListaRecordacoes";
+import {
+  GaleriaRecordacoes,
+  ListaRecordacoes,
+  PainelCapa,
+  SeloClassificacao,
+  useAjustarCapa,
+} from "../componentes/ListaRecordacoes";
 import { PainelLinks } from "../componentes/Links";
 import { useNomes } from "../componentes/nomes";
 import {
@@ -177,6 +183,7 @@ export function PaginaRecordacao() {
   const navegar = useNavigate();
   const [folha, setFolha] = useState<"editar" | "parte" | null>(null);
   const { pessoas, locais } = useNomes();
+  const ajustarCapa = useAjustarCapa(id);
   const consulta = useQuery<Recordacao>({ queryKey: ["recordacoes", id] });
   const partes = useQuery<Recordacao[]>({ queryKey: [`recordacoes?parte_de=${id}`] }).data ?? [];
   if (!consulta.data) return <Carregando consulta={consulta} />;
@@ -212,6 +219,7 @@ export function PaginaRecordacao() {
             vazio="Guarde fotos, vídeos, áudios, ingressos ou qualquer documento desta lembrança."
             galeria
             semPdf={soMidia(r.tipo)}
+            capa={{ atual: capaDe(r)?.id, escolher: (a) => ajustarCapa({ capa: a.id }) }}
           />
           <PainelLinks links={r.links} />
           {(r.relato || !soMidia(r.tipo)) && (
@@ -303,6 +311,7 @@ export function PaginaRecordacao() {
               </ul>
             </Painel>
           )}
+          <PainelCapa r={r} />
         </div>
       </div>
       {folha === "editar" && (

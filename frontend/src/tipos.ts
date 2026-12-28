@@ -217,6 +217,10 @@ export type Recordacao = {
   relato: string;
   /** Vazia quando não foi classificada. */
   classificacao: "" | "ruim" | "medio" | "bom";
+  /** Id do arquivo escolhido como capa; sem escolha, vale a primeira foto. */
+  capa: string | null;
+  /** Na galeria, a imagem preenche o quadro, perdendo as pontas. */
+  capa_cortada: boolean;
   resumo: string;
   fonte: string;
   detalhes: Record<string, string | string[]>;

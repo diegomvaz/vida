@@ -73,6 +73,28 @@ class RecordacoesTest(TestCase):
                       ["https://a.com/" + "x" * 500], None):
             self.criar(400, links=ruins)
 
+    def test_imagem_da_galeria_inteira_ou_cortada(self):
+        r = self.criar()
+        self.assertIs(r["capa_cortada"], False)
+        self.client.patch(f"/api/recordacoes/{r['id']}", {"capa_cortada": True}, format="json")
+        self.assertIs(self.client.get(f"/api/recordacoes/{r['id']}").data["capa_cortada"], True)
+
+    def test_escolha_da_capa(self):
+        r, outra = self.criar(), self.criar()
+        def arquivo(dono, mime):
+            return Arquivo.objects.create(dono_tipo="recordacao", dono_id=dono["id"], papel="arquivo", nome="a",
+                                          tipo_mime=mime, tamanho=1, pasta="x")
+        foto, pdf, alheia = arquivo(r, "image/jpeg"), arquivo(r, "application/pdf"), arquivo(outra, "image/jpeg")
+        rota = f"/api/recordacoes/{r['id']}"
+        for errado in (pdf, alheia):
+            self.assertEqual(self.client.patch(rota, {"capa": str(errado.pk)}, format="json").status_code, 400)
+        certa = self.client.patch(rota, {"capa": str(foto.pk)}, format="json")
+        self.assertEqual((certa.status_code, str(certa.data["capa"])), (200, str(foto.pk)))
+        # Depois de excluída a foto, a recordação continua podendo ser editada.
+        foto.delete()
+        self.assertEqual(self.client.patch(rota, {"titulo": "Y"}, format="json").status_code, 200)
+        self.assertIsNone(self.client.patch(rota, {"capa": None}, format="json").data["capa"])
+
     def test_miniatura_do_youtube(self):
         links.miniatura.cache_clear()
         self.addCleanup(links.miniatura.cache_clear)

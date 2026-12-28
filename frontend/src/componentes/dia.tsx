@@ -67,7 +67,7 @@ export function Lembrancas(props: { dia: string; recordacoes: Recordacao[]; nest
         const Icone = iconeDoTipo(r.tipo);
         const pessoas = nomes(r.pessoas);
         const locais = nomes(r.locais).join(", ");
-        const capa = capaDe(r.arquivos);
+        const capa = capaDe(r);
         return (
           <article key={r.id} className={capa ? "com-foto" : undefined}>
             {capa && <Miniatura arquivo={capa} className="lembranca-foto" />}

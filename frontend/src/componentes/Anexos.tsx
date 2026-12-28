@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -18,7 +19,7 @@ import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "
 import { atualizarDados } from "../api";
 import { type Dono, enviarVarios } from "../envio";
 import { plural } from "../formato";
-import type { Arquivo } from "../tipos";
+import type { Arquivo, Recordacao } from "../tipos";
 import { BotaoExcluir, useAviso } from "./base";
 import { useEnviar } from "./enviar";
 import { BotaoIcone, Painel, Partes, Selo } from "./ui";
@@ -36,8 +37,9 @@ export const ehVideo = (a: Arquivo) => a.tipo_mime.startsWith("video/");
 const ehAudio = (a: Arquivo) => a.tipo_mime.startsWith("audio/");
 const ehMidia = (a: Arquivo) => ehFoto(a) || ehVideo(a);
 const nomeDoTipo = (a: Arquivo) => (ehFoto(a) ? "Foto" : ehVideo(a) ? "Vídeo" : ehAudio(a) ? "Áudio" : "PDF");
-/** O que representa o registro nas listas: uma foto ou, sem nenhuma, um vídeo. */
-export const capaDe = (arquivos: Arquivo[]) => arquivos.find(ehFoto) ?? arquivos.find(ehVideo);
+/** O que representa a recordação nas listas: a capa escolhida, a primeira foto ou, sem nenhuma, um vídeo. */
+export const capaDe = ({ arquivos, capa }: Pick<Recordacao, "arquivos" | "capa">) =>
+  arquivos.find((a) => a.id === capa) ?? arquivos.find(ehFoto) ?? arquivos.find(ehVideo);
 export const midiasDe = (arquivos: Arquivo[]) => arquivos.filter(ehMidia);
 const conteudo = (a: Arquivo) => `/api/arquivos/${a.id}/conteudo`;
 
@@ -51,6 +53,12 @@ export function tamanhoLegivel(bytes: number) {
   }
   const casas = i === 0 ? 0 : 1;
   return `${Math.max(1, valor).toLocaleString("pt-BR", { maximumFractionDigits: casas })} ${UNIDADES[i]}`;
+}
+
+/** Anota na imagem se ela é quase quadrada: na galeria, essas preenchem o quadro sem perda visível. */
+export function anotarFormato({ currentTarget: img }: { currentTarget: HTMLImageElement }) {
+  const proporcao = img.naturalWidth / img.naturalHeight;
+  img.dataset.quadrada = String(proporcao > 0.87 && proporcao < 1.15);
 }
 
 /** A miniatura fica no app, então abre rápido mesmo com o original no Drive. */
@@ -69,6 +77,7 @@ export function Miniatura({ arquivo, className = "" }: { arquivo: Arquivo; class
       src={falhou ? conteudo(arquivo) : `/api/arquivos/${arquivo.id}/miniatura`}
       alt=""
       loading="lazy"
+      onLoad={anotarFormato}
       onError={() => setFalhou(true)}
     />
   );
@@ -124,7 +133,10 @@ type PropsAnexos = {
   /** Mostra fotos e vídeos em mosaico, com visualização em tela cheia. */
   galeria?: boolean;
   semPdf?: boolean;
+  capa?: Capa;
 };
+/** Para escolher, entre as fotos e os vídeos, o que aparece nas listas. */
+type Capa = { atual?: string; escolher: (a: Arquivo) => void };
 
 export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
   const { dono, papel } = props;
@@ -211,6 +223,7 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
           aoMudar={setVisto}
           aoFechar={() => setVisto(null)}
           aoExcluir={excluir}
+          capa={props.capa}
         />
       )}
     </Painel>
@@ -301,8 +314,9 @@ function Visor(props: {
   aoMudar: (indice: number) => void;
   aoFechar: () => void;
   aoExcluir: (a: Arquivo) => void;
+  capa?: Capa;
 }) {
-  const { midias, indice } = props;
+  const { midias, indice, capa } = props;
   const ref = useRef<HTMLDialogElement>(null);
   const atual = midias[indice];
   const video = ehVideo(atual);
@@ -363,6 +377,18 @@ function Visor(props: {
     if (g.valendo && (rapido || Math.abs(dx) > e.currentTarget.clientWidth / 4))
       ir(dx < 0 ? 1 : -1, true);
   };
+  // No computador fica no cabeçalho, junto das setas; no celular, onde ali não cabe, embaixo da foto.
+  const marcarCapa = capa && varias && (
+    <button
+      type="button"
+      aria-pressed={capa.atual === atual.id}
+      onClick={() => capa.atual !== atual.id && capa.escolher(atual)}
+    >
+      <Check aria-hidden="true" />
+      {capa.atual === atual.id ? "Capa na galeria" : "Usar como capa na galeria"}
+    </button>
+  );
+
   return (
     <dialog
       ref={ref}
@@ -381,6 +407,7 @@ function Visor(props: {
           {atual.nome}
           {midias.length > 1 && `, ${indice + 1} de ${midias.length}`}
         </span>
+        {marcarCapa && <div className="marcar-capa">{marcarCapa}</div>}
         {midias.length > 1 && (
           <>
             <BotaoIcone icone={ChevronLeft} rotulo="Anterior" onClick={() => ir(-1)} />
@@ -425,6 +452,7 @@ function Visor(props: {
           })}
         </div>
       </div>
+      {marcarCapa && <footer className="marcar-capa">{marcarCapa}</footer>}
     </dialog>
   );
 }

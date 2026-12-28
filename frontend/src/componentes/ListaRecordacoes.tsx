@@ -1,14 +1,18 @@
 import { Images } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { consultas } from "../api";
 import { dataAproximada, dinheiro } from "../formato";
+import { embedDe } from "../modulos/embeds";
 import { periodoDe } from "../modulos/recordacoes";
-import { CLASSIFICACOES, iconeDoTipo, nomeTipo, OBRAS, valoresDe } from "../modulos/recordacoes-tipos";
+import { CLASSIFICACOES, iconeDoTipo, nomeTipo, valoresDe } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
-import { capaDe, ehFoto, ehVideo, midiasDe, Miniatura, SinalDeVideo } from "./Anexos";
+import { capaDe, ehVideo, midiasDe, Miniatura, SinalDeVideo } from "./Anexos";
+import { useEnviar } from "./enviar";
 import { CapaDeLink } from "./Links";
 import { useNomes } from "./nomes";
-import { Avatares, DataBloco, Partes, Selo } from "./ui";
+import { Avatares, DataBloco, Painel, Partes, Segmentado, Selo } from "./ui";
 
 export const textoPuro = (markdown: string) => markdown.replace(/[*_#>`]/g, "").replace(/\s+/g, " ");
 
@@ -24,7 +28,7 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
     <ul className="itens">
       {recordacoes.map((r) => {
         const Icone = iconeDoTipo(r.tipo);
-        const capa = capaDe(r.arquivos);
+        const capa = capaDe(r);
         return (
           <li key={r.id}>
             <DataBloco iso={r.inicio} precisao={r.inicio_precisao} modulo="recordacoes" />
@@ -60,33 +64,75 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
   );
 }
 
-/** As mesmas recordações, com fotos e vídeos em primeiro plano; sem eles, vale a imagem de um link. */
+/** Se a galeria tem o que mostrar: uma foto, um vídeo ou a imagem de um link. */
+export const temImagem = (r: Recordacao) =>
+  !!capaDe(r) || r.links.some((link) => embedDe(link)?.miniatura);
+
+/** O quadro da galeria; sem foto nem vídeo, vale a imagem de um link. */
+function CapaRecordacao({ r, children }: { r: Recordacao; children?: ReactNode }) {
+  const Icone = iconeDoTipo(r.tipo);
+  const capa = capaDe(r);
+  // No podcast, a imagem é a capa do episódio, e não um vídeo a que se assiste.
+  const comPlay = r.tipo !== "podcast";
+  return (
+    <span className={`capa${r.capa_cortada ? " cortada" : ""}`}>
+      <Icone aria-hidden="true" />
+      {capa && <Miniatura arquivo={capa} className="fundo" />}
+      {capa && <Miniatura arquivo={capa} />}
+      {capa && ehVideo(capa) && comPlay && <SinalDeVideo />}
+      {!capa && <CapaDeLink links={r.links} comPlay={comPlay} />}
+      {children}
+    </span>
+  );
+}
+
+const CORTES = { inteira: "Inteira", cortada: "Cortada" };
+
+/** Muda na hora como a recordação aparece na galeria; se a gravação falhar, a releitura desfaz. */
+export function useAjustarCapa(id?: string) {
+  const { enviar } = useEnviar();
+  return (dados: Partial<Pick<Recordacao, "capa" | "capa_cortada">>) => {
+    consultas.setQueryData<Recordacao>(["recordacoes", id], (r) => r && { ...r, ...dados });
+    enviar({ rota: `recordacoes/${id}`, metodo: "PATCH", dados });
+  };
+}
+
+/** Como a imagem desta recordação aparece na galeria, com uma prévia; grava ao tocar. */
+export function PainelCapa({ r }: { r: Recordacao }) {
+  const ajustar = useAjustarCapa(r.id);
+  if (!temImagem(r)) return null;
+  return (
+    <Painel titulo="Imagem na galeria">
+      <div className="recheio album previa">
+        <CapaRecordacao r={r} />
+        <Segmentado
+          rotulo="Imagem na galeria"
+          opcoes={CORTES}
+          valor={r.capa_cortada ? "cortada" : "inteira"}
+          aoMudar={(corte) => ajustar({ capa_cortada: corte === "cortada" })}
+        />
+      </div>
+    </Painel>
+  );
+}
+
+/** As mesmas recordações, com as imagens em primeiro plano. */
 export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] }) {
   return (
     <div className="album">
       {recordacoes.map((r) => {
-        const Icone = iconeDoTipo(r.tipo);
-        const capa = capaDe(r.arquivos);
         const midias = midiasDe(r.arquivos).length;
-        const cartaz = OBRAS.includes(r.tipo);
-        // No podcast, a imagem é a capa do episódio, e não um vídeo a que se assiste.
-        const comPlay = r.tipo !== "podcast";
         return (
           <Link key={r.id} to={`/recordacoes/${r.id}`}>
-            <span className={`capa${cartaz ? " cartaz" : ""}`}>
-              <Icone aria-hidden="true" />
+            <CapaRecordacao r={r}>
               <SeloClassificacao r={r} />
-              {capa && ehFoto(capa) && cartaz && <Miniatura arquivo={capa} className="fundo" />}
-              {capa && <Miniatura arquivo={capa} />}
-              {capa && ehVideo(capa) && comPlay && <SinalDeVideo />}
-              {!capa && <CapaDeLink links={r.links} comFundo={cartaz} comPlay={comPlay} />}
               {midias > 1 && (
                 <span className="varias">
                   <Images aria-hidden="true" />
                   {midias}
                 </span>
               )}
-            </span>
+            </CapaRecordacao>
             <span>
               <b>{r.titulo}</b>
               <small>

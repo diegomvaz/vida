@@ -3,7 +3,7 @@ import { ExternalLink, Link2, Play, Plus, X } from "lucide-react";
 import { useState } from "react";
 
 import { completarLink, type Embed, embedDe, siteDe } from "../modulos/embeds";
-import { SinalDeVideo } from "./Anexos";
+import { anotarFormato, SinalDeVideo } from "./Anexos";
 import { BotaoIcone, Painel } from "./ui";
 
 const MAXIMO = 10;
@@ -51,20 +51,20 @@ export function CampoLinks({ links, aoMudar }: { links: string[]; aoMudar: (link
 const ehVideo = (embed: Embed) => embed.forma === "video" || embed.forma === "vertical";
 
 /** A imagem do primeiro link que tiver uma. Se ela não vier, não mostra nada. */
-export function CapaDeLink(props: { links: string[]; comFundo?: boolean; comPlay?: boolean }) {
-  const { links, comFundo, comPlay } = props;
+export function CapaDeLink({ links, comPlay }: { links: string[]; comPlay?: boolean }) {
   const [falhas, setFalhas] = useState<string[]>([]);
   const embed = links.map(embedDe).find((e) => e?.miniatura && !falhas.includes(e.miniatura));
   const capa = embed?.miniatura;
   if (!capa) return null;
   return (
     <>
-      {comFundo && <img className="fundo" src={capa} alt="" loading="lazy" />}
+      <img className="fundo" src={capa} alt="" loading="lazy" />
       <img
         key={capa}
         src={capa}
         alt=""
         loading="lazy"
+        onLoad={anotarFormato}
         onError={() => setFalhas((antes) => [...antes, capa])}
       />
       {comPlay && ehVideo(embed) && <SinalDeVideo />}
