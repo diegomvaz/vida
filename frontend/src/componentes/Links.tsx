@@ -48,6 +48,28 @@ export function CampoLinks({ links, aoMudar }: { links: string[]; aoMudar: (link
   );
 }
 
+/** A imagem do primeiro link que tiver uma. Se ela não vier, não mostra nada. */
+export function CapaDeLink({ links, comFundo }: { links: string[]; comFundo?: boolean }) {
+  const [falhas, setFalhas] = useState<string[]>([]);
+  const capa = links
+    .map((link) => embedDe(link)?.miniatura)
+    .find((endereco) => endereco && !falhas.includes(endereco));
+  if (!capa) return null;
+  return (
+    <>
+      {comFundo && <img className="fundo" src={capa} alt="" loading="lazy" />}
+      <img
+        key={capa}
+        src={capa}
+        alt=""
+        loading="lazy"
+        onError={() => setFalhas((antes) => [...antes, capa])}
+      />
+      <SinalDeVideo />
+    </>
+  );
+}
+
 /** O player só carrega ao tocar: antes disso, o outro site não fica sabendo da visita. */
 function UmLink({ link }: { link: string }) {
   const [aberto, setAberto] = useState(false);

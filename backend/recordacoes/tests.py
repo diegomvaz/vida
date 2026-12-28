@@ -94,6 +94,20 @@ class RecordacoesTest(TestCase):
             self.assertEqual(self.client.get(f"/api/links/youtube/{ruim}").status_code, 404, ruim)
         self.assertEqual(APIClient().get("/api/links/youtube/E1tOV7y94DY").status_code, 401)
 
+    def test_miniatura_sem_as_faixas_pretas(self):
+        def jpeg(fundo, cena):
+            imagem = Image.new("RGB", (480, 360), fundo)
+            imagem.paste(cena, (0, 41, 480, 318))  # A cena real passa um pouco da divisa.
+            saida = BytesIO()
+            imagem.save(saida, "JPEG")
+            return saida.getvalue()
+
+        cortada = Image.open(BytesIO(links.sem_faixas(jpeg("black", "orange"))))
+        self.assertEqual(cortada.size, (480, 270))
+        # Um vídeo que é mesmo 4:3 ocupa a altura toda e fica como veio.
+        inteira = jpeg("green", "orange")
+        self.assertEqual(links.sem_faixas(inteira), inteira)
+
     def test_titulo_do_youtube(self):
         links.titulo.cache_clear()
         self.addCleanup(links.titulo.cache_clear)

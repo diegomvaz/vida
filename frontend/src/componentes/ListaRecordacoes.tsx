@@ -6,6 +6,7 @@ import { periodoDe } from "../modulos/recordacoes";
 import { CLASSIFICACOES, iconeDoTipo, nomeTipo, OBRAS, valoresDe } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
 import { capaDe, ehFoto, ehVideo, midiasDe, Miniatura, SinalDeVideo } from "./Anexos";
+import { CapaDeLink } from "./Links";
 import { useNomes } from "./nomes";
 import { Avatares, DataBloco, Partes, Selo } from "./ui";
 
@@ -59,7 +60,7 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
   );
 }
 
-/** As mesmas recordações, com fotos e vídeos em primeiro plano. */
+/** As mesmas recordações, com fotos e vídeos em primeiro plano; sem eles, vale a imagem de um link. */
 export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] }) {
   return (
     <div className="album">
@@ -76,6 +77,7 @@ export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] 
               {capa && ehFoto(capa) && cartaz && <Miniatura arquivo={capa} className="fundo" />}
               {capa && <Miniatura arquivo={capa} />}
               {capa && ehVideo(capa) && <SinalDeVideo />}
+              {!capa && <CapaDeLink links={r.links} comFundo={cartaz} />}
               {midias > 1 && (
                 <span className="varias">
                   <Images aria-hidden="true" />
