@@ -8,7 +8,7 @@ import { embedDe } from "../modulos/embeds";
 import { periodoDe } from "../modulos/recordacoes";
 import { CLASSIFICACOES, iconeDoTipo, nomeTipo, valoresDe } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
-import { capaDe, DEITADA, ehVideo, midiasDe, Miniatura, SinalDeVideo } from "./Anexos";
+import { capaDe, DEITADA, midiasDe, Miniatura } from "./Anexos";
 import { useEnviar } from "./enviar";
 import { CapaDeLink } from "./Links";
 import { useNomes } from "./nomes";
@@ -72,15 +72,12 @@ export const temImagem = (r: Recordacao) =>
 function CapaRecordacao({ r, children }: { r: Recordacao; children?: ReactNode }) {
   const Icone = iconeDoTipo(r.tipo);
   const capa = capaDe(r);
-  // No podcast, a imagem é a capa do episódio, e não um vídeo a que se assiste.
-  const comPlay = r.tipo !== "podcast";
   return (
     <span className={`capa ${r.capa_formato}`}>
       <Icone aria-hidden="true" />
       {capa && <Miniatura arquivo={capa} className="fundo" />}
       {capa && <Miniatura arquivo={capa} />}
-      {capa && ehVideo(capa) && comPlay && <SinalDeVideo />}
-      {!capa && <CapaDeLink links={r.links} comPlay={comPlay} />}
+      {!capa && <CapaDeLink links={r.links} />}
       {children}
     </span>
   );
