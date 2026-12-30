@@ -14,7 +14,17 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import { atualizarDados } from "../api";
 import { type Dono, enviarVarios } from "../envio";
@@ -41,6 +51,11 @@ const nomeDoTipo = (a: Arquivo) => (ehFoto(a) ? "Foto" : ehVideo(a) ? "Vídeo" :
 export const capaDe = ({ arquivos, capa }: Pick<Recordacao, "arquivos" | "capa">) =>
   arquivos.find((a) => a.id === capa) ?? arquivos.find(ehFoto) ?? arquivos.find(ehVideo);
 export const midiasDe = (arquivos: Arquivo[]) => arquivos.filter(ehMidia);
+const ehPdf = (a: Arquivo) => a.tipo_mime === "application/pdf";
+/** O leitor é pesado: só é baixado por quem abre um PDF no celular. */
+const LeitorPdf = lazy(() => import("./LeitorPdf"));
+/** No app instalado no celular, o que abre em outra aba fica sem caminho de volta. */
+const noCelular = () => matchMedia("(max-width: 859px), (pointer: coarse)").matches;
 const conteudo = (a: Arquivo) => `/api/arquivos/${a.id}/conteudo`;
 
 const UNIDADES = ["KB", "MB", "GB", "TB"];
@@ -148,8 +163,19 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
   const [andamento, setAndamento] = useState("");
   const [visto, setVisto] = useState<number | null>(null);
   const arquivos = props.arquivos.filter((a) => a.papel === papel);
-  const midias = props.galeria ? midiasDe(arquivos) : [];
-  const lista = arquivos.filter((a) => !midias.includes(a));
+  const midias = midiasDe(arquivos);
+  const lista = props.galeria ? arquivos.filter((a) => !ehMidia(a)) : arquivos;
+  // O PDF aberto fica no histórico: o “voltar” do aparelho o fecha e deixa a tela como estava.
+  const navegar = useNavigate();
+  const local = useLocation();
+  const pdf = arquivos.find((a) => a.id === local.state?.pdf);
+  const abrir = (e: MouseEvent<HTMLAnchorElement>, a: Arquivo) => {
+    if (!noCelular()) return;
+    e.preventDefault();
+    if (ehPdf(a)) navegar(local, { state: { ...local.state, pdf: a.id } });
+    else if (ehAudio(a)) e.currentTarget.closest("li")!.querySelector("audio")!.play();
+    else setVisto(midias.indexOf(a));
+  };
 
   const envio = useMutation({
     mutationFn: async (novos: File[]) => {
@@ -182,7 +208,7 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
         />
       }
     >
-      {midias.length > 0 && (
+      {props.galeria && midias.length > 0 && (
         <ul className="galeria">
           {midias.map((a, i) => (
             <li key={a.id}>
@@ -205,7 +231,13 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
                   {ehAudio(a) ? <Music aria-hidden="true" /> : <FileText aria-hidden="true" />}
                 </span>
               )}
-              <a className="corpo" href={conteudo(a)} target="_blank" rel="noreferrer">
+              <a
+                className="corpo"
+                href={conteudo(a)}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => abrir(e, a)}
+              >
                 {a.nome}
                 <Partes itens={[nomeDoTipo(a), tamanhoLegivel(a.tamanho)]} />
               </a>
@@ -228,6 +260,11 @@ export function Anexos(props: PropsAnexos & { arquivos: Arquivo[] }) {
           aoExcluir={excluir}
           capa={props.capa}
         />
+      )}
+      {pdf && (
+        <Suspense>
+          <LeitorPdf nome={pdf.nome} endereco={conteudo(pdf)} aoFechar={() => navegar(-1)} />
+        </Suspense>
       )}
     </Painel>
   );
@@ -417,8 +454,14 @@ function Visor(props: {
             <BotaoIcone icone={ChevronRight} rotulo="Próxima" onClick={() => ir(1)} />
           </>
         )}
-        {video ? (
-          <a className="botao icone" href={`${conteudo(atual)}?baixar=1`} aria-label="Baixar vídeo" title="Baixar vídeo">
+        {video || noCelular() ? (
+          <a
+            className="botao icone"
+            href={`${conteudo(atual)}?baixar=1`}
+            download={atual.nome}
+            aria-label={video ? "Baixar vídeo" : "Baixar foto"}
+            title={video ? "Baixar vídeo" : "Baixar foto"}
+          >
             <Download aria-hidden="true" />
           </a>
         ) : (
