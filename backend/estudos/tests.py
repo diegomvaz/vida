@@ -1,7 +1,8 @@
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from nucleo.models import Usuario
+from nucleo.models import Arquivo, Usuario
 
 
 class EstudosTest(TestCase):
@@ -80,3 +81,27 @@ class EstudosTest(TestCase):
 
     def test_link_perigoso_e_recusado(self):
         self.criar("cursos", 400, nome="X", link="javascript:alert(1)")
+
+    def test_anexos_dos_itens(self):
+        itens = {
+            "disciplina": ("disciplinas", {"nome": "D"}),
+            "avaliacao": ("avaliacoes", {"titulo": "P", "data_hora": "2027-03-01T19:00"}),
+            "topico": ("topicos", {"nome": "T"}),
+            "material": ("materiais", {"titulo": "M"}),
+            "certificado": ("certificados", {"data_emissao": "2025-03-01"}),
+        }
+        for tipo, (rota, dados) in itens.items():
+            with self.subTest(tipo):
+                item, outro = self.no_curso(rota, **dados), self.no_curso(rota, **dados)
+                self.assertEqual(item["arquivos"], [])
+                pdf = SimpleUploadedFile("a.pdf", b"%PDF-1.4 teste")
+                envio = {"dono_tipo": tipo, "dono_id": item["id"], "papel": "arquivo", "arquivo": pdf}
+                r = self.client.post("/api/arquivos", envio, format="multipart")
+                self.assertEqual(r.status_code, 201, r.data)
+                lista = self.client.get(f"/api/{rota}?curso={self.curso}").data
+                nomes = {i["id"]: [a["nome"] for a in i["arquivos"]] for i in lista}
+                self.assertEqual(nomes, {item["id"]: ["a.pdf"], outro["id"]: []})
+        self.assertTrue(Arquivo.objects.filter(pasta__endswith="Estudos/Certificados/2025").exists())
+        # Excluir o curso leva os itens, e com eles os arquivos.
+        self.client.delete(f"/api/cursos/{self.curso}")
+        self.assertFalse(Arquivo.objects.exclude(situacao="excluindo").exists())

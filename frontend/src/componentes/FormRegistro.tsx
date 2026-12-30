@@ -102,6 +102,8 @@ export function FormRegistro<T extends { id: string }>(props: {
   preparar?: (dados: Dados) => Dados;
   aoSalvar: (registro: T) => void;
   aoExcluir?: () => void;
+  /** Para o que não tem página própria: leva a pessoa até o registro salvo sem todos os anexos. */
+  aoFaltarAnexo?: (registro: T) => void;
   botao?: string;
 }) {
   const { rota, id, campos } = props;
@@ -158,7 +160,8 @@ export function FormRegistro<T extends { id: string }>(props: {
       if (erros.length) {
         // O registro já está salvo: leva até ele para tentar os arquivos de novo.
         avisar({ texto: `Salvo, mas faltou anexo. ${erros.join(" ")}` });
-        if (aberto) navegar(`/${rota}/${registro.id}`);
+        if (aberto && props.aoFaltarAnexo) props.aoFaltarAnexo(registro);
+        else if (aberto) navegar(`/${rota}/${registro.id}`);
       } else avisar({ texto: "Salvo." });
     },
   });

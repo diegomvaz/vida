@@ -1,7 +1,20 @@
 import { api, ErroApi } from "./api";
 
 /** O registro a que o arquivo pertence; o tipo é o nome usado pela API. */
-export type Dono = { tipo: "exame" | "consulta" | "recordacao" | "tarefa" | "pessoa"; id: string };
+export type Dono = {
+  tipo:
+    | "exame"
+    | "consulta"
+    | "recordacao"
+    | "tarefa"
+    | "pessoa"
+    | "disciplina"
+    | "avaliacao"
+    | "topico"
+    | "material"
+    | "certificado";
+  id: string;
+};
 
 // Acima disto o arquivo vai em partes: uma queda de conexão repete só a última.
 const PARTE = 8 * 1024 * 1024;

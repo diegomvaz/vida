@@ -259,6 +259,7 @@ export type Disciplina = {
   situacao: string;
   nota_final: string | null;
   media_parcial: number | null;
+  arquivos: Arquivo[];
 };
 
 export type Avaliacao = {
@@ -272,6 +273,7 @@ export type Avaliacao = {
   situacao: string;
   nota: string | null;
   nota_maxima: string;
+  arquivos: Arquivo[];
 };
 
 export type Topico = {
@@ -281,6 +283,7 @@ export type Topico = {
   topico_pai: string | null;
   peso: string | null;
   situacao: string;
+  arquivos: Arquivo[];
 };
 
 export type Material = {
@@ -290,6 +293,7 @@ export type Material = {
   autor: string;
   link: string;
   situacao: string;
+  arquivos: Arquivo[];
 };
 
 export type Sessao = {
@@ -306,6 +310,7 @@ export type Certificado = {
   validade: string | null;
   codigo: string;
   link: string;
+  arquivos: Arquivo[];
 };
 
 export type DadosDia = {

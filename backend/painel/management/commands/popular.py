@@ -491,7 +491,7 @@ class Command(BaseCommand):
             return novo(Avaliacao, curso=curso, titulo=titulo, data_hora=self.momento(dias, hora), nota=nota, situacao="prevista" if dias >= 0 else "realizada", **campos)
 
         campus = self.l["campus"]
-        prova(ads, "P1 de Banco de Dados", -35, nota="8.5", disciplina=bd, peso=3, local=campus)
+        p1 = prova(ads, "P1 de Banco de Dados", -35, nota="8.5", disciplina=bd, peso=3, local=campus)
         prova(ads, "Projeto de modelagem", -14, nota="9", disciplina=bd, peso=2, tipo="trabalho")
         prova(ads, "P2 de Banco de Dados", 6, disciplina=bd, peso=5, local=campus)
         prova(ads, "Entrega do site responsivo", 2, 23, disciplina=web, peso=4, tipo="trabalho")
@@ -520,7 +520,7 @@ class Command(BaseCommand):
         livro = novo(Material, curso=ads, titulo="Sistemas de Banco de Dados", tipo="livro", autor="Regina Falcão", situacao="em_uso")
         novo(Material, curso=ads, titulo="Guia de JavaScript", tipo="site", link="https://example.com/js", situacao="em_uso")
         aulas = novo(Material, curso=nuvem, titulo="Trilha oficial em vídeo", tipo="videoaula", link="https://example.com/aulas", situacao="em_uso")
-        novo(Material, curso=nuvem, titulo="Apostila de exercícios", tipo="apostila", situacao="a_ver")
+        apostila = novo(Material, curso=nuvem, titulo="Apostila de exercícios", tipo="apostila", situacao="a_ver")
 
         def sessao(d, curso, minutos, topico, material=None, obs=""):
             s = novo(Sessao, curso=curso, data_hora=self.momento(-d, 6 if d == 0 else 20, 30), duracao_min=minutos, material=material, observacao=obs)
@@ -541,4 +541,12 @@ class Command(BaseCommand):
                 sessao(d, curso, self.sorteio.choice((30, 45, 50, 60, 75, 90)), topicos[self.sorteio.choice(antigos[curso])])
 
         certificado = novo(Certificado, curso=ingles, data_emissao=self.dia(-195), validade=self.dia(170), codigo="OT-0457")
+        for tipo, item, nome, titulo in (
+            ("disciplina", bd, "plano-de-ensino.pdf", "Plano de ensino: Banco de Dados"),
+            ("avaliacao", p1, "p1-corrigida.pdf", "P1 de Banco de Dados, corrigida"),
+            ("topico", topicos["Normalização"], "resumo-normalizacao.pdf", "Resumo: formas normais"),
+            ("material", apostila, "apostila.pdf", "Apostila de exercícios"),
+            ("certificado", certificado, "certificado.pdf", "Certificado: Escrita acadêmica"),
+        ):
+            arquivos.guardar(tipo, item, "arquivo", nome, pdf_simples(titulo, "Documento fictício, criado para a demonstração."))
         self.ligada("Renovar certificado: Escrita acadêmica", 80, certificado)

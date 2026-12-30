@@ -9,6 +9,7 @@ import {
   ListTodo,
   ListTree,
   type LucideIcon,
+  Paperclip,
   Pencil,
   Plus,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import Markdown from "react-markdown";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { useAba } from "../componentes/Abas";
+import { Anexos, contarArquivos } from "../componentes/Anexos";
 import { Carregando, Folha } from "../componentes/base";
 import { useEnviar } from "../componentes/enviar";
 import { type CampoDef, type Dados, FormRegistro } from "../componentes/FormRegistro";
@@ -32,6 +34,7 @@ import {
   Situacao,
   Vazio,
 } from "../componentes/ui";
+import type { Dono } from "../envio";
 import { dataCurta, dataHora, diasAte, duracao, hora, isoEm, numero, prazo } from "../formato";
 import {
   camposAvaliacao,
@@ -55,6 +58,7 @@ import {
   TIPOS_MATERIAL,
 } from "../modulos/estudos";
 import type {
+  Arquivo,
   Avaliacao,
   Certificado,
   Curso,
@@ -302,7 +306,7 @@ export function PaginaCurso() {
 }
 
 /** Lista de itens do curso, com criação e edição na mesma folha. */
-function ItensDoCurso<T extends { id: string }>(props: {
+function ItensDoCurso<T extends { id: string; nome?: string; titulo?: string; arquivos?: Arquivo[] }>(props: {
   curso: string;
   rota: string;
   novo: string;
@@ -314,13 +318,33 @@ function ItensDoCurso<T extends { id: string }>(props: {
   ordenar?: (itens: T[]) => T[];
   linha: (item: T, abrir: () => void) => ReactNode;
   rodapeDaFolha?: (item: T) => ReactNode;
+  /** Só para os itens que aceitam arquivos. */
+  anexos?: { dono: Dono["tipo"]; vazio: string };
 }) {
-  const [aberto, setAberto] = useState<T | "novo" | null>(null);
+  const { anexos } = props;
+  /** O id do item, ou "novo". */
+  const [aberto, setAberto] = useState<string | null>(null);
+  const [vendo, setVendo] = useState<string | null>(null);
   const consulta = useQuery<T[]>({ queryKey: [`${props.rota}?curso=${props.curso}`] });
   if (!consulta.data) return <Carregando consulta={consulta} />;
   const itens = props.ordenar?.(consulta.data) ?? consulta.data;
   const fechar = () => setAberto(null);
-  const item = aberto === "novo" ? null : aberto;
+  const item = itens.find((i) => i.id === aberto);
+  const comArquivos = itens.find((i) => i.id === vendo);
+  const osAnexos = (i: T) =>
+    anexos && (
+      // Os arquivos são gravados na hora: não contam como mudança a salvar no formulário.
+      <div onInput={(e) => e.stopPropagation()}>
+        <Anexos
+          dono={{ tipo: anexos.dono, id: i.id }}
+          arquivos={i.arquivos ?? []}
+          papel="arquivo"
+          titulo="Arquivos"
+          vazio={anexos.vazio}
+          galeria
+        />
+      </div>
+    );
   return (
     <>
       <Painel
@@ -340,21 +364,50 @@ function ItensDoCurso<T extends { id: string }>(props: {
         ) : (
           <ul className="itens">
             {itens.map((i) => (
-              <li key={i.id}>{props.linha(i, () => setAberto(i))}</li>
+              <li key={i.id}>
+                {props.linha(i, () => setAberto(i.id))}
+                {!!i.arquivos?.length && (
+                  <button
+                    className="discreto clipe"
+                    aria-label={`Ver ${contarArquivos(i.arquivos.length)}`}
+                    title={`Ver ${contarArquivos(i.arquivos.length)}`}
+                    onClick={() => setVendo(i.id)}
+                  >
+                    <Paperclip aria-hidden="true" />
+                    {i.arquivos.length}
+                  </button>
+                )}
+              </li>
             ))}
           </ul>
         )}
       </Painel>
-      {aberto && (
-        <Folha titulo={item ? "Editar" : props.novo} aoFechar={fechar}>
-          <FormRegistro
+      {comArquivos && (
+        <Folha
+          titulo={comArquivos.nome ?? comArquivos.titulo ?? props.titulo}
+          aoFechar={() => setVendo(null)}
+        >
+          {osAnexos(comArquivos)}
+        </Folha>
+      )}
+      {(item || aberto === "novo") && (
+        <Folha key={aberto} titulo={item ? "Editar" : props.novo} aoFechar={fechar}>
+          <FormRegistro<T>
             rota={props.rota}
             id={item?.id}
-            campos={props.campos(item?.id)}
+            campos={[
+              ...props.campos(item?.id),
+              // Ao editar, os arquivos ficam logo abaixo do formulário.
+              ...(anexos && !item
+                ? [{ nome: "novos", rotulo: "Arquivos", tipo: "arquivos", dono: anexos.dono, papel: "arquivo" } as CampoDef]
+                : []),
+            ]}
             inicial={item ?? { ...props.inicial(itens), curso: props.curso }}
             aoSalvar={fechar}
             aoExcluir={fechar}
+            aoFaltarAnexo={(i) => setAberto(i.id)}
           />
+          {item && osAnexos(item)}
           {item && props.rodapeDaFolha?.(item)}
         </Folha>
       )}
@@ -373,6 +426,7 @@ const Disciplinas = ({ curso }: { curso: string }) => (
   <ItensDoCurso<Disciplina>
     curso={curso}
     rota="disciplinas"
+    anexos={{ dono: "disciplina", vazio: "Plano de ensino, cronograma ou anotações de aula." }}
     titulo="Disciplinas"
     icone={BookOpen}
     novo="Nova disciplina"
@@ -414,6 +468,7 @@ function Avaliacoes({ curso }: { curso: string }) {
       <ItensDoCurso<Avaliacao>
         curso={curso}
         rota="avaliacoes"
+        anexos={{ dono: "avaliacao", vazio: "Enunciado, prova corrigida ou o trabalho entregue." }}
     titulo="Provas e entregas"
     icone={ClipboardList}
         novo="Nova prova ou entrega"
@@ -494,6 +549,7 @@ function Topicos({ curso }: { curso: string }) {
     <ItensDoCurso<TopicoComNivel>
       curso={curso}
       rota="topicos"
+      anexos={{ dono: "topico", vazio: "Resumos, exercícios ou fotos do caderno." }}
     titulo="Tópicos"
     icone={ListTree}
       novo="Novo tópico"
@@ -540,6 +596,7 @@ const Materiais = ({ curso }: { curso: string }) => (
   <ItensDoCurso<Material>
     curso={curso}
     rota="materiais"
+    anexos={{ dono: "material", vazio: "O livro ou a apostila em PDF, por exemplo." }}
     titulo="Materiais"
     icone={BookOpen}
     novo="Novo material"
@@ -589,6 +646,7 @@ function Certificados({ curso }: { curso: string }) {
     <ItensDoCurso<Certificado>
       curso={curso}
       rota="certificados"
+      anexos={{ dono: "certificado", vazio: "O diploma ou o certificado em PDF ou foto." }}
     titulo="Certificados"
     icone={Award}
       novo="Novo certificado"

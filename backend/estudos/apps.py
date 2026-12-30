@@ -5,10 +5,21 @@ class EstudosConfig(AppConfig):
     name = "estudos"
 
     def ready(self):
+        from nucleo import arquivos
         from nucleo.busca import registrar
 
         from .models import Avaliacao, Certificado, Curso, Disciplina, Material, Sessao, Topico
 
+        for modelo, pasta, extras in (
+            (Disciplina, "Disciplinas", {}),
+            (Avaliacao, "Provas e entregas", {"ano": lambda a: a.data_hora.year}),
+            (Topico, "Tópicos", {}),
+            (Material, "Materiais", {}),
+            (Certificado, "Certificados", {"ano": lambda c: c.data_emissao.year}),
+        ):
+            arquivos.registrar(
+                modelo._meta.model_name, modelo, pasta=f"Estudos/{pasta}", papeis=("arquivo",), **extras
+            )
         registrar(
             Curso,
             "Cursos",

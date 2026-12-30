@@ -643,6 +643,12 @@ form { display: grid; gap: 1rem; }
   .so-estreito, .corpo > small > span:has(> .so-estreito) { display: inline; }
   .atraso { color: var(--alerta); font-weight: 540; }
   .itens > li { gap: 0.65rem; }
+  /* Com o clipe na linha, a data e a nota descem, para sobrar lugar ao nome. */
+  .itens > li:has(> .clipe) { flex-wrap: wrap; row-gap: 0.2rem; }
+  .itens > li:has(> .clipe) > .corpo { flex: 1 1 0; }
+  .itens > li:has(> .clipe) > .lado { order: 1; flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 0.75rem; text-align: left; }
+  .itens > li:has(> .clipe) > .lado:empty { display: none; }
+  .itens .clipe { padding-inline: 0.5rem; }
   .acoes .icone { width: 2.3rem; }
   .numeros { grid-template-columns: 1fr 1fr; }
   .numeros > div:nth-child(odd) { border-left: 0; }

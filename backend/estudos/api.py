@@ -7,6 +7,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from nucleo.api import ModuloViewSet, SerializadorBase
+from nucleo.api_sistema import SerializadorArquivo
+from nucleo.arquivos import por_dono
 from tarefas.api import GeraTarefa, SerializadorTarefa
 from tarefas.servicos import OperacaoInvalida, gerar_da_origem
 
@@ -14,6 +16,15 @@ from .calculos import media_parcial, progresso
 from .models import Avaliacao, Certificado, Curso, Disciplina, Material, Sessao, Topico
 
 ANTECEDENCIA_RENOVACAO = timedelta(days=90)
+
+
+class SerializadorComAnexos(SerializadorBase):
+    arquivos = serializers.SerializerMethodField()
+
+    def get_arquivos(self, objeto):
+        # O tipo do dono, registrado no `apps.py`, é o nome do modelo.
+        do_dono = por_dono(objeto._meta.model_name, self.context)[objeto.pk]
+        return SerializadorArquivo(do_dono, many=True).data
 
 
 class SerializadorCurso(SerializadorBase):
@@ -37,7 +48,7 @@ class SerializadorCurso(SerializadorBase):
         return semana.aggregate(total=Sum("duracao_min"))["total"] or 0
 
 
-class SerializadorDisciplina(SerializadorBase):
+class SerializadorDisciplina(SerializadorComAnexos):
     media_parcial = serializers.SerializerMethodField()
     professor_nome = serializers.CharField(source="professor.nome", read_only=True, default=None)
 
@@ -49,7 +60,7 @@ class SerializadorDisciplina(SerializadorBase):
         return media_parcial(disciplina.avaliacoes.all())
 
 
-class SerializadorAvaliacao(SerializadorBase):
+class SerializadorAvaliacao(SerializadorComAnexos):
     curso_nome = serializers.CharField(source="curso.nome", read_only=True)
     disciplina_nome = serializers.CharField(source="disciplina.nome", read_only=True, default=None)
     local_nome = serializers.CharField(source="local.nome", read_only=True, default=None)
@@ -59,13 +70,13 @@ class SerializadorAvaliacao(SerializadorBase):
         fields = "__all__"
 
 
-class SerializadorTopico(SerializadorBase):
+class SerializadorTopico(SerializadorComAnexos):
     class Meta:
         model = Topico
         fields = "__all__"
 
 
-class SerializadorMaterial(SerializadorBase):
+class SerializadorMaterial(SerializadorComAnexos):
     class Meta:
         model = Material
         fields = "__all__"
@@ -89,7 +100,7 @@ class SerializadorSessao(SerializadorBase):
         return dados
 
 
-class SerializadorCertificado(SerializadorBase):
+class SerializadorCertificado(SerializadorComAnexos):
     class Meta:
         model = Certificado
         fields = "__all__"
