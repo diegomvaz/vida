@@ -27,7 +27,7 @@ import {
   Selo,
   Vazio,
 } from "../componentes/ui";
-import { dinheiro, MESES, plural } from "../formato";
+import { dinheiro, MESES, plural, rotaDoDia } from "../formato";
 import {
   camposRecordacao,
   novaRecordacao,
@@ -178,6 +178,12 @@ function Detalhe({ r, campo }: { r: Recordacao; campo: string }) {
   );
 }
 
+/** A data de um dia só leva à visão dele; períodos, meses e anos ficam como texto. */
+function Quando({ r }: { r: Recordacao }) {
+  const diaUnico = r.inicio_precisao === "dia" && !r.fim && r.tipo !== "moradia";
+  return diaUnico ? <Link to={rotaDoDia(r.inicio)}>{periodoDe(r)}</Link> : <>{periodoDe(r)}</>;
+}
+
 export function PaginaRecordacao() {
   const { id } = useParams();
   const navegar = useNavigate();
@@ -196,7 +202,7 @@ export function PaginaRecordacao() {
     <>
       <Cabecalho
         titulo={r.titulo}
-        sub={periodoDe(r)}
+        sub={<Quando r={r} />}
         voltar={
           r.parte_de
             ? [`/recordacoes/${r.parte_de}`, r.parte_de_titulo ?? "Voltar"]
