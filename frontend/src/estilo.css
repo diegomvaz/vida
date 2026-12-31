@@ -447,7 +447,8 @@ tr:last-child td { border-bottom: 0; }
 .aniversarios .hoje small:first-child { font-weight: 620; color: var(--marca-forte); }
 
 /* ---------- Lembranças em destaque ---------- */
-.lembrancas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+/* No máximo duas por linha: com três, a primeira sozinha no alto deixaria um vão embaixo. */
+.lembrancas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(22rem, 50% - 0.5rem)), 1fr)); gap: 1rem; }
 /* Em número ímpar, a primeira ocupa a linha toda. */
 .lembrancas article:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 .lembrancas article { position: relative; display: grid; align-content: start; gap: 0.6rem; padding: 1.4rem 1.6rem; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--c) 28%, var(--papel)); background: linear-gradient(105deg, color-mix(in srgb, var(--c) 17%, var(--papel)), color-mix(in srgb, var(--c) 5%, var(--papel))); transition: border-color 0.12s; }
@@ -540,6 +541,9 @@ tr:last-child td { border-bottom: 0; }
 .ano > h2 { font-size: 1.375rem; line-height: 1.8rem; font-weight: 620; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 /* O mês fica na coluna do ano, embaixo dele; ao trocar, o antigo sai por trás do ano. */
 @media (min-width: 860px) {
+  /* Nos cartões de meia largura, a imagem horizontal mantém a proporção em vez de virar uma tira em pé. */
+  .lembrancas article:not(:first-child:nth-last-child(odd)):has(> .lembranca-foto:not([data-formato="em-pe"], [data-formato="quadrada"])) { grid-template-columns: minmax(0, 1fr) minmax(0, 48%); }
+  .lembrancas article:not(:first-child:nth-last-child(odd)) > .lembranca-foto:not([data-formato="em-pe"], [data-formato="quadrada"]) { height: auto; min-height: 0; aspect-ratio: 16 / 9; }
   .visor footer { display: none; }
   .ano > h2 { position: sticky; top: 0; z-index: 1; margin-top: -1.25rem; padding-top: 1.25rem; background: var(--papel); }
   .meses > section { grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1.25rem; margin-left: -7.75rem; }
@@ -614,6 +618,11 @@ form { display: grid; gap: 1rem; }
 .codigos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 1rem; border-radius: var(--raio); background: var(--relevo); font: 0.9375rem ui-monospace, Consolas, monospace; user-select: text; }
 
 /* ---------- Telas menores ---------- */
+/* Com a janela estreita, o cartão grande tem o mesmo aperto dos outros. */
+@media (min-width: 860px) and (max-width: 1099px) {
+  .lembrancas article:has(> .lembranca-foto:not([data-formato="em-pe"], [data-formato="quadrada"])) { grid-template-columns: minmax(0, 1fr) minmax(0, 48%); }
+  .lembrancas article > .lembranca-foto:not([data-formato="em-pe"], [data-formato="quadrada"]) { height: auto; min-height: 0; aspect-ratio: 16 / 9; }
+}
 @media (max-width: 1099px) {
   .colunas { grid-template-columns: minmax(0, 1fr); }
 }

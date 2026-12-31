@@ -14,7 +14,7 @@ import {
 } from "../formato";
 import type { DadosHoje, Evento, Recordacao } from "../tipos";
 import { modulosDoDia, Pontos } from "./ListaEventos";
-import { capaDe, Miniatura } from "./Anexos";
+import { anotarFormato, capaDe, Miniatura } from "./Anexos";
 import { useImagemDeLink } from "./Links";
 import { iconeDoTipo } from "../modulos/recordacoes-tipos";
 import { textoPuro } from "./ListaRecordacoes";
@@ -69,7 +69,14 @@ function Lembranca({ r, dia }: { r: Recordacao; dia: string }) {
         <Miniatura arquivo={capa} className="lembranca-foto" />
       ) : (
         deLink.capa && (
-          <img className="lembranca-foto" src={deLink.capa} alt="" loading="lazy" onError={deLink.aoFalhar} />
+          <img
+            className="lembranca-foto"
+            src={deLink.capa}
+            alt=""
+            loading="lazy"
+            onLoad={anotarFormato}
+            onError={deLink.aoFalhar}
+          />
         )
       )}
       <p className="lembranca-quando">
