@@ -23,7 +23,7 @@ export function useAcoesTarefa(tarefa: Pick<Tarefa, "id" | "titulo">) {
         nova.situacao === "ativa" && nova.proximo_prazo ? ` Próxima: ${prazo(nova.proximo_prazo)}.` : "";
       if (acao === "desfazer") avisar({ texto: `“${nova.titulo}” voltou ao prazo anterior.` });
       else if (typeof acao === "object")
-        avisar({ texto: `“${nova.titulo}” adiada para ${prazo(acao.adiarPara)}.` });
+        avisar({ texto: `“${nova.titulo}” ficou para ${prazo(acao.adiarPara)}.` });
       else
         avisar({
           texto: `“${nova.titulo}” ${acao}.${proxima}`,

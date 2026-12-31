@@ -1,18 +1,19 @@
 import { CalendarClock, Paperclip, Repeat, SkipForward } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 
-import { descreverRepeticao, diasAte, isoEm, nomeArea, prazo } from "../formato";
+import { descreverRepeticao, diasAte, nomeArea, prazo } from "../formato";
 import type { Tarefa } from "../tipos";
 import { useAcoesTarefa } from "./acoes";
 import { contarArquivos } from "./Anexos";
+import { MudarDia } from "./MudarDia";
 import { Avatares, BotaoIcone, Partes, Selo } from "./ui";
 
 export function ItemTarefa({ tarefa, semPrazo }: { tarefa: Tarefa; semPrazo?: boolean }) {
   const { executar, ocupado } = useAcoesTarefa(tarefa);
+  const [mudandoDia, setMudandoDia] = useState(false);
   const dias = tarefa.proximo_prazo === null ? null : diasAte(tarefa.proximo_prazo);
   const atrasada = dias !== null && dias < 0;
-  // Um dia depois do prazo; se estiver atrasada ou sem prazo, amanhã.
-  const adiarPara = isoEm(1, tarefa.proximo_prazo && !atrasada ? tarefa.proximo_prazo : undefined);
   const repeticao = descreverRepeticao(tarefa.repeticao, tarefa.regra_repeticao);
 
   return (
@@ -63,18 +64,30 @@ export function ItemTarefa({ tarefa, semPrazo }: { tarefa: Tarefa; semPrazo?: bo
         </span>
       )}
       <div className="acoes">
+        {tarefa.repeticao !== "nenhuma" && (
+          <BotaoIcone
+            icone={SkipForward}
+            rotulo="Pular desta vez"
+            disabled={ocupado}
+            onClick={() => executar("pulada")}
+          />
+        )}
         <BotaoIcone
           icone={CalendarClock}
-          rotulo={`Adiar para ${prazo(adiarPara)}`}
+          rotulo="Mudar o dia"
           disabled={ocupado}
-          onClick={() => executar({ adiarPara })}
+          onClick={() => setMudandoDia(true)}
         />
-        <BotaoIcone
-          icone={SkipForward}
-          rotulo="Pular desta vez"
-          disabled={ocupado}
-          onClick={() => executar("pulada")}
-        />
+        {mudandoDia && (
+          <MudarDia
+            tarefa={tarefa}
+            aoFechar={() => setMudandoDia(false)}
+            aoEscolher={(adiarPara) => {
+              setMudandoDia(false);
+              executar({ adiarPara });
+            }}
+          />
+        )}
       </div>
     </li>
   );

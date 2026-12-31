@@ -259,6 +259,11 @@ progress::-moz-progress-bar { background: var(--c, var(--marca)); }
 .alta .marcar::before { border-color: var(--alerta); }
 .acoes { display: flex; }
 .acoes .icone { width: 2.1rem; min-height: 2.1rem; }
+.em-bloco { display: block; }
+.dias-provaveis { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.5rem; }
+.dias-provaveis button { display: grid; justify-items: center; gap: 0; padding-block: 0.55rem; }
+.outro-dia { display: flex; align-items: flex-end; gap: 0.6rem; }
+.outro-dia .campo { flex: 1; min-width: 0; }
 .rapida { display: flex; align-items: center; gap: 0.8rem; padding: 0.35rem 1rem; border-top: 1px solid var(--linha); color: var(--tinta-3); }
 .painel > .rapida:first-child { border-top: 0; }
 .rapida > svg { width: 1.75rem; }

@@ -189,10 +189,12 @@ function Conteudo({ tarefa }: { tarefa: Tarefa }) {
                   <Check aria-hidden="true" />
                   Concluir com detalhes
                 </button>
-                <button disabled={ocupado} onClick={() => executar("pulada")}>
-                  <SkipForward aria-hidden="true" />
-                  Pular desta vez
-                </button>
+                {tarefa.repeticao !== "nenhuma" && (
+                  <button disabled={ocupado} onClick={() => executar("pulada")}>
+                    <SkipForward aria-hidden="true" />
+                    Pular desta vez
+                  </button>
+                )}
                 <label className="campo">
                   <span>Adiar para</span>
                   <input
