@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { Carregando } from "../componentes/base";
 import { ItemTarefa } from "../componentes/ItemTarefa";
-import { Aniversarios, Lembrancas, Semana } from "../componentes/dia";
+import { AniversariosEmDestaque, Lembrancas, Semana } from "../componentes/dia";
 import { ListaEventos } from "../componentes/ListaEventos";
 import { NovaRapida } from "../componentes/NovaRapida";
 import { Azulejo, Cabecalho, moduloDaRota, Painel, Vazio } from "../componentes/ui";
@@ -42,6 +42,7 @@ export function Hoje() {
       <Cabecalho titulo={dataLonga(data)} sub={`${resumo}.`} />
       <Avisos />
       <Semana dia={data} />
+      <AniversariosEmDestaque dia={data} aniversarios={aniversarios} />
       <Lembrancas dia={data} recordacoes={recordacoes} nesteDia={neste_dia} />
       <div className="colunas">
         <div className="pilha">
@@ -101,7 +102,6 @@ export function Hoje() {
               </Vazio>
             )}
           </Painel>
-          <Aniversarios aniversarios={aniversarios} comQuando />
         </div>
       </div>
     </>

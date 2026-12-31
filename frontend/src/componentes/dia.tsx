@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { MapPin } from "lucide-react";
+import { Cake, MapPin } from "lucide-react";
 import { Link } from "react-router";
 
 import {
@@ -9,7 +9,6 @@ import {
   listar,
   partesDaData,
   plural,
-  prazo,
   rotaDoDia,
   segundaDe,
 } from "../formato";
@@ -103,22 +102,60 @@ export function Lembrancas(props: { dia: string; recordacoes: Recordacao[]; nest
   );
 }
 
-export function Aniversarios(props: {
-  aniversarios: DadosHoje["aniversarios"];
-  comQuando?: boolean;
-}) {
-  if (!props.aniversarios.length) return null;
+/** No alto do Hoje: quem faz aniversário no dia chama mais atenção que os próximos. */
+export function AniversariosEmDestaque({ dia, aniversarios }: { dia: string; aniversarios: DadosHoje["aniversarios"] }) {
+  if (!aniversarios.length) return null;
+  return (
+    <ul className="aniversarios" aria-label="Aniversários">
+      {aniversarios.map((a) => {
+        const hoje = a.data === dia;
+        return (
+          <li key={a.pessoa} className={hoje ? "hoje" : undefined}>
+            <Avatar nome={a.nome} pessoa={a.pessoa} grande={hoje} />
+            <span>
+              {hoje && (
+                <small>
+                  <Cake aria-hidden="true" />
+                  Aniversário hoje
+                </small>
+              )}
+              <Link to={`/pessoas/${a.pessoa}`}>{a.nome}</Link>
+              {hoje ? (
+                a.idade && <small>Faz {a.idade} anos</small>
+              ) : (
+                <small>
+                  <Cake aria-hidden="true" />
+                  {[quandoSera(a.data), a.idade && `${a.idade} anos`].filter(Boolean).join(" · ")}
+                </small>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** “amanhã” ou “segunda, 4 de jan.”: a lista vai só até a semana que vem, então o ano sobra. */
+function quandoSera(iso: string) {
+  if (iso === isoEm(1)) return "amanhã";
+  const { dia, mes } = partesDaData(iso);
+  const semana = new Date(`${iso}T12:00`).toLocaleDateString("pt-BR", { weekday: "long" });
+  return `${semana.replace("-feira", "")}, ${dia} de ${mes}.`;
+}
+
+export function Aniversarios({ aniversarios }: { aniversarios: DadosHoje["aniversarios"] }) {
+  if (!aniversarios.length) return null;
   return (
     <Painel titulo="Aniversários">
       <ul className="itens">
-        {props.aniversarios.map((a) => (
+        {aniversarios.map((a) => (
           <li key={a.pessoa}>
             <Avatar nome={a.nome} pessoa={a.pessoa} />
             <Link to={`/pessoas/${a.pessoa}`} className="corpo">
               {a.nome}
               {a.idade && <small>{a.idade} anos</small>}
             </Link>
-            {props.comQuando && <span className="lado passa">{prazo(a.data)}</span>}
           </li>
         ))}
       </ul>
