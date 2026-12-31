@@ -10,7 +10,7 @@ import { CLASSIFICACOES, iconeDoTipo, nomeTipo, valoresDe } from "../modulos/rec
 import type { Recordacao } from "../tipos";
 import { capaDe, DEITADA, midiasDe, Miniatura } from "./Anexos";
 import { useEnviar } from "./enviar";
-import { CapaDeLink } from "./Links";
+import { CapaDeLink, useImagemDeLink } from "./Links";
 import { useNomes } from "./nomes";
 import { Avatares, DataBloco, Painel, Partes, Segmentado, Selo } from "./ui";
 
@@ -52,7 +52,7 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
                 ]}
               />
             </Link>
-            {capa && <Miniatura arquivo={capa} className="miniatura passa" />}
+            {capa ? <Miniatura arquivo={capa} className="miniatura passa" /> : <MiniaturaDeLink links={r.links} />}
             <span className="lado passa">
               <SeloClassificacao r={r} />
               <Avatares pessoas={r.pessoas} />
@@ -62,6 +62,11 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
       })}
     </ul>
   );
+}
+
+function MiniaturaDeLink({ links }: { links: string[] }) {
+  const { capa, aoFalhar } = useImagemDeLink(links);
+  return capa ? <img className="miniatura passa" src={capa} alt="" loading="lazy" onError={aoFalhar} /> : null;
 }
 
 /** Se a galeria tem o que mostrar: uma foto, um vídeo ou a imagem de um link. */

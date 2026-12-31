@@ -15,6 +15,7 @@ import {
 import type { DadosHoje, Evento, Recordacao } from "../tipos";
 import { modulosDoDia, Pontos } from "./ListaEventos";
 import { capaDe, Miniatura } from "./Anexos";
+import { useImagemDeLink } from "./Links";
 import { iconeDoTipo } from "../modulos/recordacoes-tipos";
 import { textoPuro } from "./ListaRecordacoes";
 import { useNomes } from "./nomes";
@@ -55,49 +56,60 @@ const rotulo = (r: Recordacao, dia: string) => {
   return `Há ${plural(Number(dia.slice(0, 4)) - Number(r.inicio.slice(0, 4)), "ano", "anos")}`;
 };
 
+function Lembranca({ r, dia }: { r: Recordacao; dia: string }) {
+  const { nomes } = useNomes();
+  const Icone = iconeDoTipo(r.tipo);
+  const pessoas = nomes(r.pessoas);
+  const locais = nomes(r.locais).join(", ");
+  const capa = capaDe(r);
+  const deLink = useImagemDeLink(r.links);
+  return (
+    <article className={capa || deLink.capa ? "com-foto" : undefined}>
+      {capa ? (
+        <Miniatura arquivo={capa} className="lembranca-foto" />
+      ) : (
+        deLink.capa && (
+          <img className="lembranca-foto" src={deLink.capa} alt="" loading="lazy" onError={deLink.aoFalhar} />
+        )
+      )}
+      <p className="lembranca-quando">
+        <Icone aria-hidden="true" />
+        <b>{rotulo(r, dia)}</b>
+        <span>{dataAproximada(r.inicio, r.inicio_precisao)}</span>
+      </p>
+      <h2>
+        <Link to={`/recordacoes/${r.id}`}>{r.titulo}</Link>
+      </h2>
+      {r.relato && <p className="lembranca-relato">{textoPuro(r.relato)}</p>}
+      {(locais || pessoas.length > 0) && (
+        <footer>
+          {pessoas.length > 0 && (
+            <span>
+              <Avatares pessoas={r.pessoas} />
+              com {listar(pessoas.map((n) => n.split(" ")[0]))}
+            </span>
+          )}
+          {locais && (
+            <span>
+              <MapPin aria-hidden="true" />
+              {locais}
+            </span>
+          )}
+        </footer>
+      )}
+    </article>
+  );
+}
+
 /** Em destaque no alto da página: primeiro o que foi vivido no dia, depois os outros anos. */
 export function Lembrancas(props: { dia: string; recordacoes: Recordacao[]; nesteDia: Recordacao[] }) {
-  const { nomes } = useNomes();
   const todas = [...props.recordacoes, ...props.nesteDia];
   if (!todas.length) return null;
   return (
     <section className="lembrancas mod-recordacoes" aria-label="Recordações">
-      {todas.map((r) => {
-        const Icone = iconeDoTipo(r.tipo);
-        const pessoas = nomes(r.pessoas);
-        const locais = nomes(r.locais).join(", ");
-        const capa = capaDe(r);
-        return (
-          <article key={r.id} className={capa ? "com-foto" : undefined}>
-            {capa && <Miniatura arquivo={capa} className="lembranca-foto" />}
-            <p className="lembranca-quando">
-              <Icone aria-hidden="true" />
-              <b>{rotulo(r, props.dia)}</b>
-              <span>{dataAproximada(r.inicio, r.inicio_precisao)}</span>
-            </p>
-            <h2>
-              <Link to={`/recordacoes/${r.id}`}>{r.titulo}</Link>
-            </h2>
-            {r.relato && <p className="lembranca-relato">{textoPuro(r.relato)}</p>}
-            {(locais || pessoas.length > 0) && (
-              <footer>
-                {pessoas.length > 0 && (
-                  <span>
-                    <Avatares pessoas={r.pessoas} />
-                    com {listar(pessoas.map((n) => n.split(" ")[0]))}
-                  </span>
-                )}
-                {locais && (
-                  <span>
-                    <MapPin aria-hidden="true" />
-                    {locais}
-                  </span>
-                )}
-              </footer>
-            )}
-          </article>
-        );
-      })}
+      {todas.map((r) => (
+        <Lembranca key={r.id} r={r} dia={props.dia} />
+      ))}
     </section>
   );
 }
