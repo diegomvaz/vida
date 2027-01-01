@@ -155,7 +155,7 @@ export function Recordacoes() {
             rota="recordacoes"
             campos={camposRecordacao()}
             // Dentro de um grupo, a nova recordação já nasce nele.
-            inicial={{ ...novaRecordacao(), ...(filtro.tipo && { tipo: filtro.tipo }) }}
+            inicial={{ ...novaRecordacao(), ...(filtro.tipos.length === 1 && { tipo: filtro.tipos[0] }) }}
             preparar={prepararRecordacao}
             aoSalvar={() => setCriando(false)}
           />

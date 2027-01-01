@@ -1,4 +1,4 @@
-import { SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useSearchParams } from "react-router";
 
@@ -15,10 +15,9 @@ import {
   valoresDe,
 } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
-import { Campo } from "./base";
 import { useNomes } from "./nomes";
+import { type Opcao, Selecao } from "./Selecao";
 
-type Opcao = [valor: string, texto: string];
 type Filtro = {
   nome: string;
   rotulo: string;
@@ -38,11 +37,20 @@ const faixaDe = (valor: string) => {
   return Object.keys(FAIXAS).find((faixa) => n <= FAIXAS[faixa].ate)!;
 };
 
+/** Com mais de um grupo, só as características que todos eles têm. */
+function detalhesEmComum(tipos: string[]) {
+  const [primeiro = {}, ...outros] = tipos.map(detalhesDoTipo);
+  return Object.keys(primeiro)
+    .filter((campo) => outros.every((d) => campo in d))
+    // “Direção” no filme e “Autoria” no livro são o mesmo campo.
+    .map((campo) => [campo, [...new Set([primeiro, ...outros].map((d) => d[campo]))].join(" ou ")]);
+}
+
 /** Os filtros ficam no endereço: dá para voltar, recarregar e chegar por um link já filtrado. */
 export function useFiltrosRecordacoes(todas: Recordacao[]) {
   const [params, setParams] = useSearchParams();
   const { pessoas, locais } = useNomes();
-  const tipo = params.get("tipo") ?? "";
+  const tipos = params.getAll("tipo");
   const nomeEm = (itens: { id: string; nome: string }[]) => (id: string) =>
     itens.find((i) => i.id === id)?.nome ?? "";
 
@@ -69,7 +77,7 @@ export function useFiltrosRecordacoes(todas: Recordacao[]) {
       // Na ordem da lista de escolha; os que vieram do teclado ficam depois.
       ordem: [...new Set([...Object.keys(EMOJIS), ...reacoes, SEM_REACAO])],
     },
-    ...Object.entries(detalhesDoTipo(tipo)).map(([campo, rotulo]): Filtro => {
+    ...detalhesEmComum(tipos).map(([campo, rotulo]): Filtro => {
       const comum = { nome: parametroDe(campo), rotulo };
       const valores = (r: Recordacao) => valoresDe(r.detalhes[campo]);
       if (campo === "valor")
@@ -82,10 +90,12 @@ export function useFiltrosRecordacoes(todas: Recordacao[]) {
       return { ...comum, valores, decrescente: campo === "ano" };
     }),
   ];
-  const ativos = filtros.filter((f) => params.get(f.nome));
+  const escolhidos = (f: Filtro) => params.getAll(f.nome);
+  const ativos = filtros.filter((f) => escolhidos(f).length > 0);
+  /** Dentro de um filtro, basta ter um dos escolhidos; entre filtros, precisa passar em todos. */
   const passa = (r: Recordacao, menos?: Filtro) =>
-    (!tipo || r.tipo === tipo) &&
-    ativos.every((f) => f === menos || f.valores(r).some((v) => mesmoNome(v, params.get(f.nome)!)));
+    (!tipos.length || tipos.includes(r.tipo)) &&
+    ativos.every((f) => f === menos || f.valores(r).some((v) => escolhidos(f).some((e) => mesmoNome(v, e))));
 
   /** Só o que ainda dá resultado com os outros filtros, para nenhuma escolha cair no vazio. */
   function opcoes(f: Filtro): Opcao[] {
@@ -96,8 +106,8 @@ export function useFiltrosRecordacoes(todas: Recordacao[]) {
         const achada = achadas.get(chave);
         achadas.set(chave, { valor: achada?.valor ?? valor, total: (achada?.total ?? 0) + 1 });
       }
-    const atual = params.get(f.nome);
-    if (atual && !achadas.has(chaveDe(atual))) achadas.set(chaveDe(atual), { valor: atual, total: 0 });
+    for (const atual of escolhidos(f))
+      if (!achadas.has(chaveDe(atual))) achadas.set(chaveDe(atual), { valor: atual, total: 0 });
     const texto = f.texto ?? ((v: string) => v);
     return [...achadas]
       .sort(([, a], [, b]) =>
@@ -106,38 +116,42 @@ export function useFiltrosRecordacoes(todas: Recordacao[]) {
           : texto(a.valor).localeCompare(texto(b.valor), "pt-BR", { numeric: true }) *
             (f.decrescente ? -1 : 1),
       )
-      .map(([chave, { valor, total }]) => [chave, `${texto(valor)} (${total})`]);
+      .map(([id, { valor, total }]) => ({ id, nome: `${texto(valor)} (${total})` }));
   }
 
-  const mudar = (nome: string, valor: string) =>
-    setParams(
-      (p) => {
-        if (valor) p.set(nome, valor);
-        else p.delete(nome);
-        // As características são de cada grupo; os outros filtros valem para todos.
-        if (nome === "tipo")
-          for (const chave of [...p.keys()]) if (chave.startsWith(parametroDe(""))) p.delete(chave);
-        return p;
-      },
-      { replace: true },
-    );
-  const limpar = () => setParams(tipo ? { tipo } : {}, { replace: true });
-  const textoAtivo = (f: Filtro) => {
-    const atual = params.get(f.nome)!;
+  /** Marca ou desmarca um valor. */
+  function alternar(nome: string, valor: string) {
+    // Lido na hora: em toques seguidos, `params` ainda pode ser o de antes do primeiro.
+    const p = new URLSearchParams(window.location.search);
+    const antes = p.getAll(nome);
+    const depois = antes.filter((v) => !mesmoNome(v, valor));
+    if (depois.length === antes.length) depois.push(valor);
+    p.delete(nome);
+    for (const v of depois) p.append(nome, v);
+    if (nome === "tipo") {
+      // As características são de cada grupo; os outros filtros valem para todos.
+      const valem = detalhesEmComum(depois).map(([campo]) => parametroDe(campo));
+      for (const chave of [...p.keys()])
+        if (chave.startsWith(parametroDe("")) && !valem.includes(chave)) p.delete(chave);
+    }
+    setParams(p, { replace: true });
+  }
+  const limpar = () => setParams({}, { replace: true });
+  const textoDe = (f: Filtro, escolhido: string) => {
     // Mostra a grafia guardada, e não a do endereço.
-    const valor = todas.flatMap(f.valores).find((v) => mesmoNome(v, atual)) ?? atual;
+    const valor = todas.flatMap(f.valores).find((v) => mesmoNome(v, escolhido)) ?? escolhido;
     return f.texto?.(valor) || valor;
   };
 
   return {
-    tipo,
+    tipos,
     filtros,
     ativos,
     visiveis: todas.filter((r) => passa(r)),
-    valor: (f: Filtro) => chaveDe(params.get(f.nome) ?? ""),
+    escolhidos,
     opcoes,
-    textoAtivo,
-    mudar,
+    textoDe,
+    alternar,
     limpar,
   };
 }
@@ -154,10 +168,11 @@ export function FiltrosRecordacoes(props: {
   const contagem = new Map<string, number>();
   for (const r of todas) contagem.set(r.tipo, (contagem.get(r.tipo) ?? 0) + 1);
   // Os grupos conhecidos na ordem do cadastro e, no fim, os criados à mão.
-  const grupos = [...new Set([...Object.keys(TIPOS), ...contagem.keys(), filtro.tipo])].filter(
-    (t) => t && (contagem.has(t) || t === filtro.tipo),
+  const grupos = [...new Set([...Object.keys(TIPOS), ...contagem.keys(), ...filtro.tipos])].filter(
+    (t) => contagem.has(t) || filtro.tipos.includes(t),
   );
-  const Icone = filtro.tipo ? iconeDoTipo(filtro.tipo) : null;
+  const Icone = filtro.tipos.length === 1 ? iconeDoTipo(filtro.tipos[0]) : null;
+  const marcados = filtro.ativos.flatMap((f) => filtro.escolhidos(f).map((valor) => ({ f, valor })));
   const comOpcoes = filtro.filtros
     .map((f) => ({ f, opcoes: filtro.opcoes(f) }))
     .filter(({ opcoes }) => opcoes.length > 0);
@@ -165,59 +180,73 @@ export function FiltrosRecordacoes(props: {
   return (
     <div className="pilha filtros">
       <div className="ferramentas">
-        <span className="grupo-escolhido">
-          {Icone && <Icone aria-hidden="true" />}
-          <select
-            aria-label="Grupo"
-            value={filtro.tipo}
-            onChange={(e) => filtro.mudar("tipo", e.target.value)}
-          >
-            <option value="">Todos os grupos ({todas.length})</option>
-            {grupos.map((t) => (
-              <option key={t} value={t}>
-                {nomeGrupo(t)} ({contagem.get(t) ?? 0})
-              </option>
-            ))}
-          </select>
-        </span>
+        <div className="grupo-escolhido">
+          <Selecao
+            varios
+            rotulo="Grupo"
+            opcoes={grupos.map((t) => {
+              const Figura = iconeDoTipo(t);
+              return {
+                id: t,
+                nome: `${nomeGrupo(t)} (${contagem.get(t) ?? 0})`,
+                figura: <Figura aria-hidden="true" />,
+              };
+            })}
+            escolhidas={filtro.tipos}
+            resumo={
+              <>
+                {Icone && <Icone aria-hidden="true" />}
+                <span>
+                  {filtro.tipos.length
+                    ? filtro.tipos.map(nomeGrupo).join(", ")
+                    : `Todos os grupos (${todas.length})`}
+                </span>
+              </>
+            }
+            aoEscolher={(t) => filtro.alternar("tipo", t)}
+          />
+        </div>
         <button aria-expanded={aberto} aria-controls={idPainel} onClick={() => setAberto(!aberto)}>
           <SlidersHorizontal aria-hidden="true" />
-          Filtros{filtro.ativos.length > 0 && ` (${filtro.ativos.length})`}
+          Filtros{marcados.length > 0 && ` (${marcados.length})`}
         </button>
+        {(marcados.length > 0 || filtro.tipos.length > 0) && (
+          <button onClick={filtro.limpar}>
+            <X aria-hidden="true" />
+            Limpar filtros
+          </button>
+        )}
         <span className="empurra">{props.children}</span>
       </div>
       <div id={idPainel} hidden={!aberto} className="painel recheio painel-filtros">
         {comOpcoes.map(({ f, opcoes }) => (
-          <Campo key={f.nome} rotulo={f.rotulo}>
-            <select value={filtro.valor(f)} onChange={(e) => filtro.mudar(f.nome, e.target.value)}>
-              <option value="">Tudo</option>
-              {opcoes.map(([valor, texto]) => (
-                <option key={valor} value={valor}>
-                  {texto}
-                </option>
-              ))}
-            </select>
-          </Campo>
+          <Selecao
+            key={f.nome}
+            varios
+            rotulo={f.rotulo}
+            opcoes={opcoes}
+            escolhidas={filtro.escolhidos(f).map(chaveDe)}
+            resumo={
+              <span>
+                {filtro.escolhidos(f).map((v) => filtro.textoDe(f, v)).join(", ") || "Tudo"}
+              </span>
+            }
+            aoEscolher={(valor) => filtro.alternar(f.nome, valor)}
+          />
         ))}
-        {!filtro.tipo && (
-          <small>Escolha um grupo para filtrar também pelas características dele, como gênero ou artista.</small>
-        )}
       </div>
-      {filtro.ativos.length > 0 && (
+      {marcados.length > 0 && (
         <div className="linha">
-          {filtro.ativos.map((f) => (
+          {marcados.map(({ f, valor }) => (
             <button
-              key={f.nome}
+              key={`${f.nome} ${valor}`}
               className="ficha"
-              aria-label={`Tirar o filtro ${f.rotulo}: ${filtro.textoAtivo(f)}`}
-              onClick={() => filtro.mudar(f.nome, "")}
+              aria-label={`Tirar o filtro ${f.rotulo}: ${filtro.textoDe(f, valor)}`}
+              onClick={() => filtro.alternar(f.nome, valor)}
             >
-              {f.rotulo}: {filtro.textoAtivo(f)} ×
+              {f.rotulo}: {filtro.textoDe(f, valor)} ×
             </button>
           ))}
-          <button className="discreto" onClick={filtro.limpar}>
-            Limpar filtros
-          </button>
         </div>
       )}
     </div>

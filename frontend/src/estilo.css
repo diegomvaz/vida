@@ -518,13 +518,15 @@ tr:last-child td { border-bottom: 0; }
 
 /* ---------- Filtros e galeria ---------- */
 .filtros { gap: 0.75rem; }
-.grupo-escolhido { position: relative; }
-.grupo-escolhido svg { position: absolute; left: 0.7rem; top: 50%; translate: 0 -50%; width: 1.05rem; height: 1.05rem; color: var(--recordacoes); pointer-events: none; }
-.grupo-escolhido svg + select { padding-left: 2.2rem; }
+.grupo-escolhido { width: 17rem; max-width: 100%; }
+/* O texto do campo já diz que são grupos; o rótulo fica para quem ouve a tela. */
+.grupo-escolhido .campo > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.grupo-escolhido .fechada > svg, .grupo-escolhido li > svg:first-child { color: var(--recordacoes); }
 .filtros [aria-expanded="true"] { background: var(--relevo); }
 .painel-filtros:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.9rem; }
+/* As listas abrem para fora do painel. */
+.painel-filtros { overflow: visible; }
 .painel-filtros[hidden] { display: none; }
-.painel-filtros > small { grid-column: 1 / -1; }
 /* `dense`: o card seguinte sobe para ocupar o espaço que um card largo deixar no fim da linha. */
 .album { --vao: 1rem; display: grid; grid-auto-flow: dense; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 1rem var(--vao); }
 .album.previa { display: flex; flex-wrap: wrap; align-items: center; }
@@ -730,8 +732,9 @@ form { display: grid; gap: 1rem; }
   .agrupadores { flex: 1 1 100%; }
   .ferramentas:has(.agrupadores) .com-lupa { max-width: none; }
   .grupo-escolhido { flex: 1 1 11rem; }
-  .grupo-escolhido select { width: 100%; }
   .painel-filtros:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Aberta, a lista usa a largura toda. */
+  .painel-filtros > .campo:has(.sugestoes) { grid-column: 1 / -1; }
   .tipos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tipos button { min-height: 3.6rem; }
   .aninhados { margin-inline: 0.85rem; }
