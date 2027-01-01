@@ -177,6 +177,10 @@ class AssistenteTests(TestCase):
         self.assertEqual((dados["capa_url"], dados["fonte"]), (som["imagem"], som["fonte"]))
         self.assertEqual(dados["detalhes"]["genero"], ["MPB"])
         self.assertEqual(dados["detalhes"]["ano"], "1974")
+        self.assertEqual(dados["detalhes"]["formato"], ["Música"])
+        video = {**musica, "detalhes": [*musica["detalhes"], {"campo": "formato", "valores": ["Ao vivo"]}]}
+        self.criar.return_value = resposta(recordacao(**video))
+        self.assertEqual(self.sugerir(texto="ouvi").data["dados"]["detalhes"]["formato"], ["Ao vivo"])
         link = "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"
         self.criar.return_value = resposta(recordacao(**musica, links=[link]))
         dados = self.sugerir(texto="ouvi").data["dados"]

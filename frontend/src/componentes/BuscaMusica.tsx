@@ -1,7 +1,8 @@
 import { useState } from "react";
 
 import { api } from "../api";
-import { iconeDoTipo } from "../modulos/recordacoes-tipos";
+import { mesmoNome } from "../formato";
+import { iconeDoTipo, valoresDe } from "../modulos/recordacoes-tipos";
 import { BuscaComSugestoes } from "./BuscaComSugestoes";
 import type { Mudar } from "./FormRegistro";
 
@@ -34,6 +35,11 @@ export function BuscaMusica({ mudar }: { mudar: Mudar }) {
       titulo: s.titulo,
       detalhes: {
         ...d.detalhes,
+        // Troca só o que a busca sabe dizer; “Ao vivo” e outros tipos ficam.
+        formato: [
+          ESPECIES[s.especie],
+          ...valoresDe(d.detalhes?.formato).filter((v) => !Object.values(ESPECIES).some((e) => mesmoNome(e, v))),
+        ],
         artistas: s.artistas,
         ano: s.ano,
         genero: s.genero ? [s.genero] : [],

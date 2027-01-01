@@ -7,6 +7,9 @@ from recordacoes import musicas, obras
 from recordacoes.links import SemTitulo, endereco_da_capa, identificar
 from recordacoes.models import TAGS
 
+# Os mesmos nomes que a busca do formulário preenche.
+FORMATOS = {"album": "Álbum", "faixa": "Música"}
+
 
 def _mesmo_nome(um, outro):
     return musicas._simples(musicas._sem_complemento(um)) == musicas._simples(
@@ -76,6 +79,7 @@ def _musica(dados, especie):
         except obras.ServicoFora:
             pass
     achados = {"ano": som["ano"], "genero": [som["genero"]]} if som else {}
+    achados["formato"] = [FORMATOS.get(especie or (som["especie"] if som else ""), "")]
     return _juntar(
         dados, achados, artigo["resumo"], artigo["fonte"] or (som["fonte"] if som else ""),
         capa or (som["imagem"] if som else ""),

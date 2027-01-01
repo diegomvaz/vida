@@ -54,7 +54,7 @@ class RecordacoesTest(TestCase):
         for tipo, detalhes in (
             ("show", {"artistas": ["Gil", "Gal"]}), ("restaurante", {"pedido": ["moqueca"], "ocasiao": []}),
             ("compra", {"valor": "1150.50", "loja": "X"}), ("serie", {"temporada": "1ª", "genero": ["drama"]}),
-            ("comemorativa", {"comemoracao": "Natal"}), ("musica", {"artistas": ["Elis"], "ano": "1974"}),
+            ("comemorativa", {"comemoracao": "Natal"}), ("musica", {"formato": ["Álbum", "Ao vivo"], "artistas": ["Elis"], "ano": "1974"}),
             ("podcast", {"podcast": "Conversa", "convidados": ["Ana", "Bia"]}),
             ("teatro", {"elenco": ["Ana"], "autoria": ["Bia"], "genero": ["comédia"]}), ("diario", {"sentimento": ["Feliz", "Com saudade"]}),
         ):
@@ -63,7 +63,7 @@ class RecordacoesTest(TestCase):
             ("viagem", {"motivo": "férias"}), ("evento", {"organizador": "x"}), ("moradia", {"imovel": "casa"}),
             ("serie", {"autoria": ["Ana"]}), ("show", {"artistas": "Gil"}), ("show", {"artistas": [" "]}), ("show", {"artistas": [3]}),
             ("compra", {"valor": "R$ 10"}), ("compra", {"loja": ["X"]}), ("podcast", {"convidados": "Ana"}), ("show", ["artistas"]),
-            ("diario", {"sentimento": "Feliz"}), ("teatro", {"sentimento": ["Feliz"]}),
+            ("diario", {"sentimento": "Feliz"}), ("musica", {"formato": "Álbum"}), ("show", {"formato": ["Ao vivo"]}), ("teatro", {"sentimento": ["Feliz"]}),
         ):
             self.criar(400, tipo=tipo, detalhes=detalhes)
 

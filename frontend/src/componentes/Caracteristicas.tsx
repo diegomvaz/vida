@@ -28,7 +28,7 @@ const RESUMOS: Record<string, Resumo> = {
   filme: { linhas: { autoria: "Direção:", elenco: "Com" }, selos: ["ano", "genero"] },
   serie: { linhas: { temporada: "Temporada:" }, selos: ["ano", "genero"] },
   livro: { destaque: "autoria", selos: ["ano", "genero"] },
-  musica: { destaque: "artistas", selos: ["ano", "genero"] },
+  musica: { destaque: "artistas", selos: ["formato", "ano", "genero"] },
   podcast: { destaque: "podcast", linhas: { convidados: "Com" } },
   compra: { destaque: "valor", linhas: { loja: "Loja:", marca: "Modelo:" } },
   moradia: { duracao: true },

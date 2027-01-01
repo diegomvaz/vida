@@ -25,9 +25,14 @@ AREAS = ("limpeza", "roupa", "manutencao", "outras")
 
 def contexto():
     usadas = Tarefa.objects.order_by("area").values_list("area", flat=True).distinct()
-    diarios = Recordacao.objects.filter(tipo="diario").values_list("detalhes", flat=True)
+
+    def ja_usados(tipo, campo):
+        detalhes = Recordacao.objects.filter(tipo=tipo).values_list("detalhes", flat=True)
+        return sorted({v for d in detalhes for v in d.get(campo, [])})
+
     return {
-        "sentimentos": sorted({s for d in diarios for s in d.get("sentimento", [])}),
+        "sentimentos": ja_usados("diario", "sentimento"),
+        "formatos": ja_usados("musica", "formato"),
         "areas": sorted({*AREAS, *usadas}),
         "cursos": list(Curso.objects.order_by("nome").values_list("nome", flat=True)),
     }

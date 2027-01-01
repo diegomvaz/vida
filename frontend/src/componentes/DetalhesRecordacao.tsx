@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 
 import { mesmoNome } from "../formato";
-import { detalhesDoTipo, ehTag, emBotoes, SUGESTOES, valoresDe, valoresUsados } from "../modulos/recordacoes-tipos";
+import { detalhesDoTipo, ehTag, emBotoes, exemploDe, SUGESTOES, valoresDe, valoresUsados } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
 import { Campo } from "./base";
 import { Etiquetas } from "./Etiquetas";
@@ -30,7 +30,7 @@ export function DetalhesRecordacao({ dados, mudar }: { dados: Dados; mudar: Muda
             <div key={campo} className="inteira">
               <Etiquetas
                 rotulo={`${rotulo} (opcional, pode ser mais de um)`}
-                exemplo="Ex.: feliz, com saudade"
+                exemplo={exemploDe(campo)}
                 maximo={100}
                 virgula
                 valores={[]}

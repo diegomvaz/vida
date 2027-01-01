@@ -110,11 +110,11 @@ export const TIPOS: Record<string, Tipo> = {
     detalhes: { autoria: "Autoria", ano: "Ano de lançamento", genero: "Gênero" },
   },
   musica: {
-    nome: "Álbum/Música",
-    grupo: "Álbuns e músicas",
+    nome: "Música",
+    grupo: "Música",
     icone: Disc3,
-    pergunta: "Álbum ou música",
-    detalhes: { artistas: "Artistas", ano: "Ano de lançamento", genero: "Gênero" },
+    pergunta: "Nome",
+    detalhes: { formato: "Tipo", artistas: "Artistas", ano: "Ano de lançamento", genero: "Gênero" },
   },
   podcast: {
     nome: "Podcast",
@@ -170,7 +170,7 @@ export const CLASSIFICACOES: Record<string, { nome: string; tom: Tom }> = {
 };
 
 /** Aceitam vários valores; os outros detalhes são um texto só. */
-const TAGS = ["artistas", "autoria", "elenco", "genero", "pedido", "ocasiao", "convidados", "sentimento"];
+const TAGS = ["artistas", "autoria", "elenco", "genero", "pedido", "ocasiao", "convidados", "sentimento", "formato"];
 export const ehTag = (campo: string) => TAGS.includes(campo);
 export const valoresDe = (detalhe?: string | string[]) =>
   Array.isArray(detalhe) ? detalhe : detalhe ? [detalhe] : [];
@@ -182,8 +182,13 @@ export const SUGESTOES: Record<string, string[]> = {
     "Festa Junina", "Dia das Crianças", "Aniversário",
   ],
 };
+const EXEMPLOS: Record<string, string> = {
+  sentimento: "Ex.: feliz, com saudade",
+  formato: "Ex.: Álbum, Música, Vídeo, Ao vivo",
+};
+export const exemploDe = (campo: string) => EXEMPLOS[campo];
 /** O que já foi usado aparece como botões, para escolher com um toque. */
-export const emBotoes = (campo: string) => campo === "sentimento";
+export const emBotoes = (campo: string) => campo in EXEMPLOS;
 
 /** O que já foi usado neste campo, em qualquer tipo, sem repetir por causa de maiúsculas. */
 export function valoresUsados(recordacoes: Recordacao[], campo: string) {

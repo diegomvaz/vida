@@ -79,6 +79,8 @@ gênero e resumo: não diga que eles faltam. Se a pessoa não disse de quem é a
 música ou o álbum, preencha artistas com o que você sabe, só se tiver certeza: a busca precisa \
 dele. musica é faixa ou album quando o grupo é musica, e vazio \
 nos outros ou na dúvida.
+- No grupo musica, formato diz o que é, e pode ter mais de um: "Álbum", "Música", "Vídeo", "Ao vivo". \
+Prefira os tipos já usados, se servirem, e só ponha o que estiver claro.
 - Links: os do YouTube e do Spotify vêm com os dados da página, que valem como material. Música, \
 álbum e playlist são recordacao do grupo musica; episódio e programa do Spotify, do grupo podcast; \
 vídeo, do grupo que combina com o assunto, ou midia. O titulo é o nome da obra, sem "Official \
@@ -170,6 +172,7 @@ def montar_pedido(texto, arquivos, contexto, rascunho=None, pedidos=()):
         f"Hoje é {DIAS[agora.weekday()]}, {agora:%Y-%m-%dT%H:%M}.\n",
         f"Áreas de tarefa já usadas: {', '.join(contexto['areas']) or 'nenhuma'}.\n",
         f"Sentimentos já usados no diário: {', '.join(contexto['sentimentos']) or 'nenhum'}.\n",
+        f"Tipos de música já usados: {', '.join(contexto['formatos']) or 'nenhum'}.\n",
         f"Cursos: {'; '.join(contexto['cursos']) or 'nenhum'}.\n",
         f"\nO que a pessoa escreveu:\n{texto or '(nada, só enviou os arquivos)'}",
     ]

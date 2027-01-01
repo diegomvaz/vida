@@ -18,12 +18,12 @@ DETALHES = {
     "restaurante": ("pedido", "ocasiao"),
     "compra": ("valor", "loja", "marca"),
     "comemorativa": ("comemoracao",),
-    "musica": ("artistas", "ano", "genero"),
+    "musica": ("formato", "artistas", "ano", "genero"),
     "podcast": ("podcast", "convidados"),
     "diario": ("sentimento",),
 }
 # Guardados como lista de tags; os outros são um texto só.
-TAGS = ("artistas", "autoria", "elenco", "genero", "pedido", "ocasiao", "convidados", "sentimento")
+TAGS = ("artistas", "autoria", "elenco", "genero", "pedido", "ocasiao", "convidados", "sentimento", "formato")
 MAXIMO_DE_LINKS = 10
 MAXIMO_DE_EMOJIS = 5
 VALOR = re.compile(r"^\d{1,9}(\.\d{1,2})?$")
