@@ -138,10 +138,10 @@ export function Recordacoes() {
                   <span className="maiuscula">{mes}</span> <span>{doMes.length}</span>
                 </h3>
                 {vista === "galeria" ? (
-                  <GaleriaRecordacoes recordacoes={doMes} />
+                  <GaleriaRecordacoes recordacoes={doMes} grupos={filtro.tipos} />
                 ) : (
                   <Painel>
-                    <ListaRecordacoes recordacoes={doMes} />
+                    <ListaRecordacoes recordacoes={doMes} grupos={filtro.tipos} />
                   </Painel>
                 )}
               </section>

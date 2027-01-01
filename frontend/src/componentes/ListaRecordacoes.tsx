@@ -9,6 +9,7 @@ import { periodoDe } from "../modulos/recordacoes";
 import { CLASSIFICACOES, iconeDoTipo, nomeTipo, valoresDe } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
 import { capaDe, DEITADA, midiasDe, Miniatura } from "./Anexos";
+import { Caracteristicas } from "./Caracteristicas";
 import { useEnviar } from "./enviar";
 import { CapaDeLink, useImagemDeLink } from "./Links";
 import { useNomes } from "./nomes";
@@ -23,7 +24,16 @@ export function SeloClassificacao({ r }: { r: Recordacao }) {
   return c ? <Selo tom={c.tom}>{c.nome}</Selo> : null;
 }
 
-export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recordacao[]; comAno?: boolean }) {
+export function ListaRecordacoes({
+  recordacoes,
+  comAno,
+  grupos = [],
+}: {
+  recordacoes: Recordacao[];
+  comAno?: boolean;
+  /** Os grupos escolhidos no filtro: com algum, aparece o que é próprio de cada um. */
+  grupos?: string[];
+}) {
   const { nomes } = useNomes();
   return (
     <ul className="itens">
@@ -37,10 +47,11 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
               <span>
                 {r.titulo} <Reacoes emojis={r.emojis} />
               </span>
+              {grupos.length > 0 && <Caracteristicas r={r} />}
               {r.relato && <span className="trecho">{textoPuro(r.relato)}</span>}
               <Partes
                 itens={[
-                  <span key="t" className="mod-recordacoes">
+                  grupos.length !== 1 && <span key="t" className="mod-recordacoes">
                     <Icone
                       aria-hidden="true"
                       style={{ width: 13, height: 13, verticalAlign: -2, color: "var(--c)" }}
@@ -49,9 +60,13 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
                   </span>,
                   comAno && r.inicio_precisao !== "ano" && r.inicio.slice(0, 4),
                   r.tipo === "moradia" && periodoDe(r),
-                  valoresDe(r.detalhes.autoria).join(", "),
-                  typeof r.detalhes.valor === "string" && dinheiro(r.detalhes.valor),
-                  nomes(r.locais).join(", "),
+                  ...(grupos.length > 0
+                    ? []
+                    : [
+                        valoresDe(r.detalhes.autoria).join(", "),
+                        typeof r.detalhes.valor === "string" && dinheiro(r.detalhes.valor),
+                        nomes(r.locais).join(", "),
+                      ]),
                 ]}
               />
             </Link>
@@ -131,7 +146,7 @@ export function PainelCapa({ r }: { r: Recordacao }) {
 }
 
 /** As mesmas recordações, com as imagens em primeiro plano. */
-export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] }) {
+export function GaleriaRecordacoes({ recordacoes, grupos = [] }: { recordacoes: Recordacao[]; grupos?: string[] }) {
   return (
     <div className="album">
       {recordacoes.map((r) => {
@@ -151,8 +166,14 @@ export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] 
             <span>
               <b>{r.titulo}</b>
               <small>
-                {nomeTipo(r.tipo)}, {r.tipo === "moradia" ? periodoDe(r) : dataAproximada(r.inicio, r.inicio_precisao)}
+                {grupos.length !== 1 && `${nomeTipo(r.tipo)}, `}
+                {r.tipo === "moradia" ? periodoDe(r) : dataAproximada(r.inicio, r.inicio_precisao)}
               </small>
+              <Caracteristicas
+                r={r}
+                soLocal={!grupos.length}
+                relato={(texto) => <span className="trecho">{textoPuro(texto)}</span>}
+              />
               <Avatares pessoas={r.pessoas} comNome />
             </span>
           </Link>
