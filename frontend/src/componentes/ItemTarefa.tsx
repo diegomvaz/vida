@@ -1,4 +1,4 @@
-import { CalendarClock, Paperclip, Repeat, SkipForward } from "lucide-react";
+import { CalendarClock, Flag, Paperclip, Repeat, SkipForward } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
@@ -34,7 +34,11 @@ export function ItemTarefa({ tarefa, semPrazo }: { tarefa: Tarefa; semPrazo?: bo
                 {prazo(tarefa.proximo_prazo)}
               </span>
             ),
-            tarefa.prioridade === "alta" && "prioridade alta",
+            tarefa.prioridade === "alta" && (
+              <span className="prioridade">
+                <Flag aria-hidden="true" /> prioridade alta
+              </span>
+            ),
             nomeArea(tarefa.area),
             tarefa.arquivos.length > 0 && (
               <>

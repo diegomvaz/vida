@@ -244,6 +244,7 @@ progress::-webkit-progress-value { background: var(--c, var(--marca)); border-ra
 progress::-moz-progress-bar { background: var(--c, var(--marca)); }
 .ferramentas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .ferramentas select { width: auto; max-width: 17rem; }
+.agrupadores { display: flex; gap: 0.6rem; }
 .com-lupa { position: relative; flex: 1 1 13rem; max-width: 22rem; }
 .com-lupa svg { position: absolute; left: 0.7rem; top: 50%; translate: 0 -50%; color: var(--tinta-3); pointer-events: none; }
 .com-lupa input:not([type="checkbox"]) { padding-left: 2.25rem; }
@@ -257,6 +258,8 @@ progress::-moz-progress-bar { background: var(--c, var(--marca)); }
 .marcar:disabled { opacity: 1; }
 .marcar:disabled::before { border-color: var(--marca); background-color: var(--marca); }
 .alta .marcar::before { border-color: var(--alerta); }
+.prioridade { white-space: nowrap; }
+.prioridade svg { width: 12px; height: 12px; vertical-align: -1px; color: var(--perigo); fill: currentColor; }
 .acoes { display: flex; }
 .acoes .icone { width: 2.1rem; min-height: 2.1rem; }
 .em-bloco { display: block; }
@@ -271,6 +274,7 @@ progress::-moz-progress-bar { background: var(--c, var(--marca)); }
 .rapida button { min-height: 2rem; }
 .subtitulo { padding: 0.55rem 1rem; background: var(--relevo); font-size: 0.8125rem; font-weight: 550; color: var(--tinta-2); border-bottom: 1px solid var(--linha); }
 .itens + .subtitulo { border-top: 1px solid var(--linha); }
+.subtitulo small { margin-left: 0.3rem; font-size: inherit; font-weight: 450; color: var(--tinta-3); }
 .historico { padding: 0.9rem 1rem; display: grid; }
 .historico li { position: relative; display: grid; grid-template-columns: 1rem 1fr auto; gap: 0.8rem; padding-bottom: 1rem; font-size: 0.875rem; }
 .historico li:last-child { padding-bottom: 0; }
@@ -689,6 +693,8 @@ form { display: grid; gap: 1rem; }
   .numeros > div:nth-child(odd) { border-left: 0; }
   .numeros > div:nth-child(n + 3) { border-top: 1px solid var(--linha); }
   .ferramentas select { flex: 1 1 8rem; max-width: none; }
+  .agrupadores { flex: 1 1 100%; }
+  .ferramentas:has(.agrupadores) .com-lupa { max-width: none; }
   .grupo-escolhido { flex: 1 1 11rem; }
   .grupo-escolhido select { width: 100%; }
   .painel-filtros:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
