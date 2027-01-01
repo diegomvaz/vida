@@ -11,7 +11,6 @@ import {
   iconeDoTipo,
   nomeGrupo,
   parametroDe,
-  TIPOS,
   valoresDe,
 } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
@@ -167,9 +166,10 @@ export function FiltrosRecordacoes(props: {
   const idPainel = useId();
   const contagem = new Map<string, number>();
   for (const r of todas) contagem.set(r.tipo, (contagem.get(r.tipo) ?? 0) + 1);
-  // Os grupos conhecidos na ordem do cadastro e, no fim, os criados à mão.
-  const grupos = [...new Set([...Object.keys(TIPOS), ...contagem.keys(), ...filtro.tipos])].filter(
-    (t) => contagem.has(t) || filtro.tipos.includes(t),
+  // Os mais usados primeiro; no empate, em ordem alfabética.
+  const grupos = [...new Set([...contagem.keys(), ...filtro.tipos])].sort(
+    (a, b) =>
+      (contagem.get(b) ?? 0) - (contagem.get(a) ?? 0) || nomeGrupo(a).localeCompare(nomeGrupo(b), "pt-BR"),
   );
   const Icone = filtro.tipos.length === 1 ? iconeDoTipo(filtro.tipos[0]) : null;
   const marcados = filtro.ativos.flatMap((f) => filtro.escolhidos(f).map((valor) => ({ f, valor })));
