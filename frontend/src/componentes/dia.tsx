@@ -19,6 +19,7 @@ import { useImagemDeLink } from "./Links";
 import { iconeDoTipo } from "../modulos/recordacoes-tipos";
 import { textoPuro } from "./ListaRecordacoes";
 import { useNomes } from "./nomes";
+import { Reacoes } from "./Reacoes";
 import { Avatar, Avatares, Painel } from "./ui";
 
 /** A semana do dia mostrado; cada dia leva à visão dele. */
@@ -85,7 +86,7 @@ function Lembranca({ r, dia }: { r: Recordacao; dia: string }) {
         <span>{dataAproximada(r.inicio, r.inicio_precisao)}</span>
       </p>
       <h2>
-        <Link to={`/recordacoes/${r.id}`}>{r.titulo}</Link>
+        <Link to={`/recordacoes/${r.id}`}>{r.titulo}</Link> <Reacoes emojis={r.emojis} />
       </h2>
       {r.relato && <p className="lembranca-relato">{textoPuro(r.relato)}</p>}
       {(locais || pessoas.length > 0) && (

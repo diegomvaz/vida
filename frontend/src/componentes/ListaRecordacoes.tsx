@@ -166,7 +166,6 @@ export function GaleriaRecordacoes({ recordacoes, grupos = [] }: { recordacoes: 
           <Link key={r.id} to={`/recordacoes/${r.id}`}>
             <CapaRecordacao r={r}>
               <SeloClassificacao r={r} />
-              <Reacoes emojis={r.emojis} />
               {midias > 1 && (
                 <span className="varias">
                   <Images aria-hidden="true" />
@@ -175,7 +174,9 @@ export function GaleriaRecordacoes({ recordacoes, grupos = [] }: { recordacoes: 
               )}
             </CapaRecordacao>
             <span>
-              <b>{r.titulo}</b>
+              <span>
+                <b>{r.titulo}</b> <Reacoes emojis={r.emojis} />
+              </span>
               <small>
                 {grupos.length !== 1 && `${nomeTipo(r.tipo)}, `}
                 {r.tipo === "moradia" ? periodoDe(r) : dataAproximada(r.inicio, r.inicio_precisao)}
