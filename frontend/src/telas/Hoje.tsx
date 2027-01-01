@@ -61,7 +61,7 @@ export function Hoje() {
             )}
             {atrasadas.length > 0 && (
               <>
-                <h3 className="subtitulo">De outros dias</h3>
+                <h3 className="subtitulo">Atrasadas</h3>
                 <ul className="itens">
                   {atrasadas.map((t) => (
                     <ItemTarefa key={t.id} tarefa={t} />

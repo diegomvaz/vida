@@ -57,7 +57,8 @@ export function Tarefas() {
   const [filtro, setFiltro] = useState("");
   const por = params.get("por") as Visao;
   const visao = por in VISOES ? por : "prazo";
-  const depois = params.get("depois") as Visao;
+  // "Só um grupo" grava o parâmetro vazio; sem ele, vale o padrão.
+  const depois = (params.get("depois") ?? "area") as Visao;
   const segunda = depois in VISOES && depois !== visao ? depois : null;
   const pedida = params.get("situacao") as Situacao;
   const situacao = pedida in SITUACOES ? pedida : "ativa";
