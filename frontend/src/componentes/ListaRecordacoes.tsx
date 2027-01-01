@@ -12,6 +12,7 @@ import { capaDe, DEITADA, midiasDe, Miniatura } from "./Anexos";
 import { useEnviar } from "./enviar";
 import { CapaDeLink, useImagemDeLink } from "./Links";
 import { useNomes } from "./nomes";
+import { Reacoes } from "./Reacoes";
 import { Avatares, DataBloco, Painel, Partes, Segmentado, Selo } from "./ui";
 
 export const textoPuro = (markdown: string) => markdown.replace(/[*_#>`]/g, "").replace(/\s+/g, " ");
@@ -33,7 +34,9 @@ export function ListaRecordacoes({ recordacoes, comAno }: { recordacoes: Recorda
           <li key={r.id}>
             <DataBloco iso={r.inicio} precisao={r.inicio_precisao} modulo="recordacoes" />
             <Link to={`/recordacoes/${r.id}`} className="corpo">
-              {r.titulo}
+              <span>
+                {r.titulo} <Reacoes emojis={r.emojis} />
+              </span>
               {r.relato && <span className="trecho">{textoPuro(r.relato)}</span>}
               <Partes
                 itens={[
@@ -137,6 +140,7 @@ export function GaleriaRecordacoes({ recordacoes }: { recordacoes: Recordacao[] 
           <Link key={r.id} to={`/recordacoes/${r.id}`}>
             <CapaRecordacao r={r}>
               <SeloClassificacao r={r} />
+              <Reacoes emojis={r.emojis} />
               {midias > 1 && (
                 <span className="varias">
                   <Images aria-hidden="true" />

@@ -67,6 +67,13 @@ class RecordacoesTest(TestCase):
         ):
             self.criar(400, tipo=tipo, detalhes=detalhes)
 
+    def test_emojis(self):
+        for emojis in (["❤️", "👩🏽‍💻", "🇧🇷"], []):
+            self.assertEqual(self.criar(emojis=emojis)["emojis"], emojis)
+        self.assertEqual(self.criar()["emojis"], [])
+        for ruins in (["a"], ["❤️", "❤️"], ["❤️ "], [""], [3], "❤️", list("😀😁😂😃😄😅"), ["é"], None):
+            self.criar(400, emojis=ruins)
+
     def test_links(self):
         links = ["https://youtu.be/abc", "http://exemplo.com/a?b=1"]
         r = self.criar(links=links)

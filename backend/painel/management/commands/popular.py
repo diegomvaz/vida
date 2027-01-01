@@ -397,32 +397,32 @@ class Command(BaseCommand):
             relato="Lisboa a pé, muito pastel de nata e um trem até o Porto.\n\nA melhor parte foi **se perder em Alfama** sem pressa nenhuma.",
             capa_formato="larga", fotos=(("ribeira", cenas.casario(*tarde, "#3f7590")), ("alfama", cenas.casario("#8ec5e0", "#f6e6c8")), ("cascais", cenas.praia(*dia_claro, sol="#ffffff"))),
         )
-        r("Noite de fado em Alfama", "show", em(1, 5, 6), pessoas=("Marina", "Rafael"), locais=("lisboa",), parte_de=portugal, classificacao="bom", relato="Casa minúscula, sem microfone. Todo mundo em silêncio.", fotos=(("fado", cenas.palco("#ffb45e", "#d2553f")),))
+        r("Noite de fado em Alfama", "show", em(1, 5, 6), pessoas=("Marina", "Rafael"), locais=("lisboa",), parte_de=portugal, classificacao="bom", relato="Casa minúscula, sem microfone. Todo mundo em silêncio.", fotos=(("fado", cenas.palco("#ffb45e", "#d2553f")),), emojis=["🥹"])
         r("Tarde na Livraria Lello", "passeio", em(1, 5, 12), pessoas=("Marina",), locais=("porto",), parte_de=portugal, relato="Fila de quarenta minutos. A escada vale cada um deles.")
         bahia = r(
             "Bahia com a família", "viagem", em(3, 7, 8), pessoas=("Helena", "Antônio", "Teresa", "Beatriz"), locais=("pelo", "chapada"), fim=em(3, 7, 20), classificacao="bom",
             relato="Primeira viagem da vó de avião. Ela pediu a janela e não falou até pousar.",
             capa_formato="larga", fotos=(("pelourinho", cenas.casario("#5fa8d3", "#e9f3ee")), ("chapada", cenas.montanhas("#f3c58b", "#f8e6c6"))),
         )
-        r("Trilha da Fumacinha", "passeio", em(3, 7, 15), pessoas=("Beatriz",), locais=("chapada",), parte_de=bahia, classificacao="bom", relato="Nove horas de caminhada. A Bia cantou nas nove.", fotos=(("trilha", cenas.montanhas("#a9d3e4", "#eef5ee", ("#a3b89a", "#76966f", "#48704f", "#264a37"))),))
+        r("Trilha da Fumacinha", "passeio", em(3, 7, 15), pessoas=("Beatriz",), locais=("chapada",), parte_de=bahia, classificacao="bom", relato="Nove horas de caminhada. A Bia cantou nas nove.", fotos=(("trilha", cenas.montanhas("#a9d3e4", "#eef5ee", ("#a3b89a", "#76966f", "#48704f", "#264a37"))),), emojis=["🤩", "💪"])
         r("Fim de semana em Inhotim", "viagem", em(2, 10, 12), pessoas=("Marina",), locais=("inhotim",), fim=em(2, 10, 14), classificacao="bom", relato="Um dia só não dá. Dois também não.", capa_formato="larga", fotos=(("jardim", cenas.montanhas("#bfe0e8", "#f1f6e8", ("#9dbf8f", "#6fa06c", "#3f7a55", "#1f4a38"))),))
         paraty = r("Paraty a dois", "viagem", self.dia(-82), pessoas=("Camila",), locais=("paraty",), fim=self.dia(-79), classificacao="bom", relato="Choveu nos dois primeiros dias. Jogamos baralho, comemos bem e ninguém reclamou.", capa_formato="larga", fotos=(("centro-historico", cenas.casario("#c9d6dc", "#eef0ea")), ("barco", cenas.praia("#8fc1d4", "#f1e2c0", mar="#2b7a78"))))
         r("Passeio de escuna", "passeio", self.dia(-80), pessoas=("Camila",), locais=("paraty",), parte_de=paraty, relato="A Camila mergulhou primeiro. Eu demorei uns quinze minutos para criar coragem.")
 
         # Shows, exposições e passeios
-        r("Maré Alta no Circo Voador", "show", em(1, 3, 14), pessoas=("Rafael", "Júlia"), locais=("circo",), detalhes={"artistas": ["Maré Alta", "Trio Candeeiro"]}, classificacao="bom", relato="Chuva na fila, calor lá dentro. Tocaram o primeiro disco inteiro.", fotos=(("show", cenas.palco()),))
+        r("Maré Alta no Circo Voador", "show", em(1, 3, 14), pessoas=("Rafael", "Júlia"), locais=("circo",), detalhes={"artistas": ["Maré Alta", "Trio Candeeiro"]}, classificacao="bom", relato="Chuva na fila, calor lá dentro. Tocaram o primeiro disco inteiro.", fotos=(("show", cenas.palco()),), emojis=["🔥"])
         r("Roda de samba do Trio Candeeiro", "show", self.dia(-54), pessoas=("Camila", "Júlia"), locais=("bar",), detalhes={"artistas": ["Trio Candeeiro"]}, classificacao="bom", relato="A Júlia ensinou a Camila a sambar. Eu fiquei com as bolsas.", fotos=(("roda", cenas.palco("#f0b27a", "#7fd1ae")),))
         r("Primeiro show que fui sozinho", "show", em(17, 1, 1), "ano", relato="Não lembro o dia, só que voltei de ônibus às 3 da manhã.")
         r("Tarde no MASP", "exposicao", em(1, 9, 21), pessoas=("Júlia",), locais=("masp",), classificacao="medio", relato="Lotado demais, mas os cavaletes de vidro continuam lindos.")
         r("Manhã na Pinacoteca", "exposicao", self.dia(-19), pessoas=("Beatriz",), locais=("pina",), classificacao="bom", relato="A Bia quis ver cada escultura duas vezes.", capa_formato="larga", fotos=(("pinacoteca", cenas.galeria_de_arte()),))
-        r("Primeiros 10 km sem parar", "evento", self.dia(-12), pessoas=("Bruno",), locais=("parque",), classificacao="bom", relato="**58 minutos.** O Bruno puxou o ritmo e fingiu que não estava cansado.", capa_formato="larga", fotos=(("parque", cenas.montanhas("#a9d3e4", "#f6efd8", ("#b5cba0", "#86ab7c", "#548a5f", "#2c5a41"))),))
-        r("Piquenique no Ibirapuera", "encontro", self.dia(-61), pessoas=("Marina", "Rafael", "Camila"), locais=("parque",), relato="Dia em que a Camila conheceu a turma toda.")
+        r("Primeiros 10 km sem parar", "evento", self.dia(-12), pessoas=("Bruno",), locais=("parque",), classificacao="bom", relato="**58 minutos.** O Bruno puxou o ritmo e fingiu que não estava cansado.", capa_formato="larga", fotos=(("parque", cenas.montanhas("#a9d3e4", "#f6efd8", ("#b5cba0", "#86ab7c", "#548a5f", "#2c5a41"))),), emojis=["💪", "🏆"])
+        r("Piquenique no Ibirapuera", "encontro", self.dia(-61), pessoas=("Marina", "Rafael", "Camila"), locais=("parque",), relato="Dia em que a Camila conheceu a turma toda.", emojis=["☀️"])
 
         # Encontros e família
         mudanca = em(5, 2, 9)
-        r("Jantar de aniversário da Marina", "encontro", ha(2), pessoas=("Marina", "Rafael", "Júlia"), locais=("bistro",), classificacao="bom", relato="Dividimos quatro sobremesas.", fotos=(("jantar", cenas.mesa("#33426b", "#fbf7ef", "#d98a5f")),))
+        r("Jantar de aniversário da Marina", "encontro", ha(2), pessoas=("Marina", "Rafael", "Júlia"), locais=("bistro",), classificacao="bom", relato="Dividimos quatro sobremesas.", fotos=(("jantar", cenas.mesa("#33426b", "#fbf7ef", "#d98a5f")),), emojis=["🥳", "❤️"])
         r("Mudança para o apartamento novo", "evento", mudanca, pessoas=("Antônio", "Beatriz"), relato="Dormimos no colchão na sala, comendo pizza na caixa.", fotos=(("sala-no-primeiro-mes", cenas.sala("#efe6d2", "#a2452f")),))
-        r("Almoço de domingo na casa da vó", "encontro", self.dia(-34), pessoas=("Helena", "Antônio", "Teresa", "Beatriz"), classificacao="bom", relato="Nhoque da vó Lena. Anotei a receita enquanto ela dizia que não tinha receita.", fotos=(("nhoque", cenas.mesa("#7fa7a0", "#fbf7ef", "#c9544b")),))
+        r("Almoço de domingo na casa da vó", "encontro", self.dia(-34), pessoas=("Helena", "Antônio", "Teresa", "Beatriz"), classificacao="bom", relato="Nhoque da vó Lena. Anotei a receita enquanto ela dizia que não tinha receita.", fotos=(("nhoque", cenas.mesa("#7fa7a0", "#fbf7ef", "#c9544b")),), emojis=["🥰"])
         r("Formatura do colégio", "evento", em(16, 12, 1), "mes", pessoas=("Rafael",), relato="A banda tocou três músicas. Sabíamos duas.")
         r("O dia em que conheci a Camila", "encontro", self.dia(-190), pessoas=("Camila",), locais=("cinema",), classificacao="bom", relato="Fila do cinema, ar-condicionado quebrado. Perdemos os trailers conversando.")
         r("Café com o Caio", "encontro", self.dia(-6), pessoas=("Caio",), locais=("cafe",), relato="Conversa boa sobre a mudança de área. Ficou de me mandar um livro.")
@@ -442,9 +442,9 @@ class Command(BaseCommand):
             r(titulo, tipo, inicio, precisao, detalhes=detalhes, relato=relato, classificacao="bom", fotos=(("capa", cenas.capa(*arte)),), **extra)
 
         # Restaurantes
-        r("Moqueca no Bistrô", "restaurante", self.dia(-48), pessoas=("Marina",), locais=("bistro",), classificacao="bom", detalhes={"pedido": ["Moqueca", "Suco de caju"], "ocasiao": ["Folga", "Almoço"]}, relato="Pedir a farofa à parte.", fotos=(("moqueca", cenas.mesa("#2f6f8f", "#fbf7ef", "#e08a3a")),))
+        r("Moqueca no Bistrô", "restaurante", self.dia(-48), pessoas=("Marina",), locais=("bistro",), classificacao="bom", detalhes={"pedido": ["Moqueca", "Suco de caju"], "ocasiao": ["Folga", "Almoço"]}, relato="Pedir a farofa à parte.", fotos=(("moqueca", cenas.mesa("#2f6f8f", "#fbf7ef", "#e08a3a")),), emojis=["😋"])
         r("Pizza de aniversário", "restaurante", self.dia(-140), pessoas=("Rafael", "Júlia"), locais=("cantina",), classificacao="medio", detalhes={"pedido": ["Pizza", "Vinho"], "ocasiao": ["Aniversário", "Jantar"]}, relato="A massa é ótima. O barulho, nem tanto.", fotos=(("pizza", cenas.mesa("#c4553b", "#fbf7ef", "#e8b04b")),))
-        r("Almoço com pressa", "restaurante", self.dia(-26), classificacao="ruim", detalhes={"pedido": ["Prato do dia"], "ocasiao": ["Trabalho", "Almoço"]}, relato="Cinquenta minutos de espera. Não voltar em dia de semana.")
+        r("Almoço com pressa", "restaurante", self.dia(-26), classificacao="ruim", detalhes={"pedido": ["Prato do dia"], "ocasiao": ["Trabalho", "Almoço"]}, relato="Cinquenta minutos de espera. Não voltar em dia de semana.", emojis=["😤"])
 
         # Compras
         r("Fone de ouvido", "compra", self.dia(-95), classificacao="bom", detalhes={"valor": "289.90", "loja": "Casa do Som", "marca": "Timbre One"}, relato="O barulho do ônibus sumiu.", fotos=(("fone", cenas.objeto("fone", "#c7d3da", "#2c3440")),))
@@ -453,24 +453,24 @@ class Command(BaseCommand):
         r("Cafeteira elétrica", "compra", self.dia(-230), classificacao="ruim", detalhes={"valor": "179.90", "loja": "Loja da Esquina"}, relato="Vazou na segunda semana. Voltei para o coador de pano.")
 
         # Datas comemorativas, músicas e podcasts
-        r("Natal na casa da vó", "comemorativa", em(1, 12, 25), pessoas=("Helena", "Antônio", "Teresa", "Beatriz"), classificacao="bom", detalhes={"comemoracao": "Natal"}, relato="Amigo secreto com limite de trinta reais. Ninguém respeitou o limite.", fotos=(("ceia", cenas.mesa("#8a2f2b", "#fbf7ef", "#4f8a4b")),))
+        r("Natal na casa da vó", "comemorativa", em(1, 12, 25), pessoas=("Helena", "Antônio", "Teresa", "Beatriz"), classificacao="bom", detalhes={"comemoracao": "Natal"}, relato="Amigo secreto com limite de trinta reais. Ninguém respeitou o limite.", fotos=(("ceia", cenas.mesa("#8a2f2b", "#fbf7ef", "#4f8a4b")),), emojis=["❤️", "😂"])
         r("Páscoa em família", "comemorativa", em(1, 4, 20), detalhes={"comemoracao": "Páscoa"}, pessoas=("Beatriz",), relato="A Bia escondeu os ovos tão bem que um só apareceu em junho.")
         r("Réveillon em Copacabana", "comemorativa", em(2, 12, 31), pessoas=("Marina", "Rafael"), locais=("praia",), classificacao="medio", detalhes={"comemoracao": "Ano-Novo"}, relato="Lindo até a hora de voltar para casa.", capa_formato="larga", fotos=(("orla", cenas.praia("#1b2350", "#7b4a7a", mar="#1a2747", areia="#8d7a6b", sol="#f4e7c0")),))
-        r("Elis & Tom", "musica", self.dia(-44), pessoas=("Camila",), classificacao="bom", detalhes={"artistas": ["Elis Regina", "Tom Jobim"], "ano": "1974", "genero": ["bossa nova"]}, links=["https://www.youtube.com/watch?v=E1tOV7y94DY"], relato="Domingo de chuva, o disco inteiro duas vezes. Os dois rindo no fim de *Águas de Março* é a melhor parte.")
+        r("Elis & Tom", "musica", self.dia(-44), pessoas=("Camila",), classificacao="bom", detalhes={"artistas": ["Elis Regina", "Tom Jobim"], "ano": "1974", "genero": ["bossa nova"]}, links=["https://www.youtube.com/watch?v=E1tOV7y94DY"], relato="Domingo de chuva, o disco inteiro duas vezes. Os dois rindo no fim de *Águas de Março* é a melhor parte.", emojis=["😌"])
         ensaio = r("Minha primeira música no violão", "musica", self.dia(-15), classificacao="medio", detalhes={"artistas": ["Eu mesmo"], "ano": str(self.dia(-15).year)}, relato="Ainda tropeço na troca de acordes, mas já dá para reconhecer.", fotos=(("violao", cenas.objeto("violao", "#cfe0d6", "#a8672f")),))
         arquivos.guardar("recordacao", ensaio, "arquivo", "ensaio.wav", cenas.dedilhado())
         r("Como a gente aprende depois dos 30", "podcast", self.dia(-10), classificacao="bom", detalhes={"podcast": "Conversa de Varanda", "convidados": ["Lúcia Amaral"]}, relato="Ouvi correndo. Anotei a ideia de estudar pouco, mas todo dia.")
         r("O que as cidades fazem com o tempo", "podcast", self.dia(-66), detalhes={"podcast": "Conversa de Varanda", "convidados": ["Davi Moura", "Inês Paiva"]}, relato="Indicação do Caio.")
 
         # Teatro e diário
-        r("A Casa das Marés", "teatro", self.dia(-33), pessoas=("Marina",), classificacao="bom", detalhes={"elenco": ["Lívia Torres", "Otto Ramalho"], "autoria": ["Cecília Prado"], "genero": ["drama"]}, relato="Dois atores, uma mesa e nenhum cenário. Não fez falta.", fotos=(("palco", cenas.palco("#ffd27a", "#8a2f2b")),))
-        r("Um dia bom", "diario", self.dia(-4), detalhes={"sentimento": ["Feliz", "Com gratidão"]}, relato="Acordei cedo sem despertador e terminei o que vinha adiando. À noite, **jantar demorado** e conversa boa.")
-        r("Saudade do vô", "diario", self.dia(-27), detalhes={"sentimento": ["Triste", "Com saudade"]}, relato="Achei a caixa de ferramentas dele na garagem. Fiquei um tempo ali, só olhando.")
+        r("A Casa das Marés", "teatro", self.dia(-33), pessoas=("Marina",), classificacao="bom", detalhes={"elenco": ["Lívia Torres", "Otto Ramalho"], "autoria": ["Cecília Prado"], "genero": ["drama"]}, relato="Dois atores, uma mesa e nenhum cenário. Não fez falta.", fotos=(("palco", cenas.palco("#ffd27a", "#8a2f2b")),), emojis=["👏"])
+        r("Um dia bom", "diario", self.dia(-4), detalhes={"sentimento": ["Feliz", "Com gratidão"]}, relato="Acordei cedo sem despertador e terminei o que vinha adiando. À noite, **jantar demorado** e conversa boa.", emojis=["😊", "🙏"])
+        r("Saudade do vô", "diario", self.dia(-27), detalhes={"sentimento": ["Triste", "Com saudade"]}, relato="Achei a caixa de ferramentas dele na garagem. Fiquei um tempo ali, só olhando.", emojis=["😢"])
 
         # Onde morei e fotos soltas
         r("República da faculdade", "moradia", em(9, 2, 1), "ano", pessoas=("Rafael",), fim=em(6, 12, 1), fim_precisao="ano", relato="Quatro pessoas, um banheiro e uma planilha de louça que ninguém seguia.")
         r("Apartamento da Vila Mariana", "moradia", mudanca, relato="O primeiro lugar só meu.", fotos=(("sala", cenas.sala("#dfe6df", "#3f6d7a")),))
-        r("Fim de tarde na praia", "midia", self.dia(-27), pessoas=("Marina",), locais=("praia",), capa_formato="larga", fotos=(("praia-1", cenas.praia(*tarde)), ("praia-2", cenas.praia("#b0567a", "#f7d08a", mar="#4b3f6b", areia="#d9b08c")), ("praia-3", cenas.praia(*dia_claro, sol="#ffffff"))))
+        r("Fim de tarde na praia", "midia", self.dia(-27), pessoas=("Marina",), locais=("praia",), capa_formato="larga", fotos=(("praia-1", cenas.praia(*tarde)), ("praia-2", cenas.praia("#b0567a", "#f7d08a", mar="#4b3f6b", areia="#d9b08c")), ("praia-3", cenas.praia(*dia_claro, sol="#ffffff"))), emojis=["😍"])
         r("Serra no feriado", "midia", self.dia(-108), pessoas=("Camila",), fotos=(("amanhecer", cenas.montanhas("#e9a6a6", "#f8e6c6", ("#a58fa8", "#74658c", "#4a4670", "#272a4a"))), ("neblina", cenas.montanhas("#dfe7ea", "#f7f7f2"))))
 
     def estudos(self):

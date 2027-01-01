@@ -5,6 +5,7 @@ import type { CampoDef, Dados, Referencia } from "../componentes/FormRegistro";
 import { Campo } from "../componentes/base";
 import { DetalhesRecordacao } from "../componentes/DetalhesRecordacao";
 import { CampoLinks } from "../componentes/Links";
+import { EscolherEmojis } from "../componentes/Reacoes";
 import { Selecao } from "../componentes/Selecao";
 import { dataAproximada, isoEm, MESES } from "../formato";
 import type { Precisao, Recordacao } from "../tipos";
@@ -40,6 +41,7 @@ export const novaRecordacao = (parte_de: string | null = null) => ({
   capa_url: "",
   detalhes: {},
   links: [],
+  emojis: [],
   parte_de,
   ocultar_no_painel: false,
 });
@@ -214,6 +216,17 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     ),
   },
   { nome: "locais", rotulo: "Onde", tipo: "refs", rota: "locais", criar: true, mostrar: (d) => !semLugar(d.tipo) || d.locais?.length > 0 },
+  {
+    nome: "emojis",
+    rotulo: "Reação",
+    tipo: "livre",
+    render: (d, mudar) => (
+      <fieldset>
+        <legend>Reação (opcional)</legend>
+        <EscolherEmojis valor={d.emojis ?? []} aoMudar={(emojis) => mudar({ emojis })} />
+      </fieldset>
+    ),
+  },
   {
     nome: "classificacao",
     rotulo: "Classificação",

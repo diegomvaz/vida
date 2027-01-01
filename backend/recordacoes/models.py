@@ -25,6 +25,7 @@ DETALHES = {
 # Guardados como lista de tags; os outros são um texto só.
 TAGS = ("artistas", "autoria", "elenco", "genero", "pedido", "ocasiao", "convidados", "sentimento")
 MAXIMO_DE_LINKS = 10
+MAXIMO_DE_EMOJIS = 5
 VALOR = re.compile(r"^\d{1,9}(\.\d{1,2})?$")
 
 
@@ -52,6 +53,20 @@ def conferir_links(links):
             conferir(link)
         except ValidationError:
             raise ValidationError({"links": "Um dos links não é um endereço válido."}) from None
+
+
+def conferir_emojis(emojis):
+    if (
+        not isinstance(emojis, list)
+        or len(emojis) > MAXIMO_DE_EMOJIS
+        or not all(
+            # Um emoji pode juntar vários símbolos, mas nunca tem letra, número ou espaço.
+            isinstance(e, str) and 0 < len(e) <= 20 and all(ord(c) > 127 and not c.isalnum() and not c.isspace() for c in e)
+            for e in emojis
+        )
+        or len(set(emojis)) != len(emojis)
+    ):
+        raise ValidationError({"emojis": f"Escolha até {MAXIMO_DE_EMOJIS} emojis diferentes."})
 
 
 # Duram meses ou anos; não fazem sentido no destaque de cada um dos dias.
@@ -107,6 +122,8 @@ class Recordacao(ModeloBase):
     detalhes = models.JSONField(default=dict, blank=True)
     # Vídeos, músicas e episódios de outros sites, na ordem escolhida.
     links = models.JSONField(default=list, blank=True)
+    # A reação da pessoa, na ordem em que escolheu.
+    emojis = models.JSONField(default=list, blank=True)
     # Em branco quando a pessoa prefere não classificar.
     classificacao = models.CharField(max_length=5, choices=Classificacao.choices, blank=True)
     # O arquivo escolhido como capa. Sem escolha, ou se ele for excluído, vale a primeira foto.
@@ -137,6 +154,7 @@ class Recordacao(ModeloBase):
         if not all(detalhe_valido(campo, valor) for campo, valor in self.detalhes.items()):
             raise ValidationError({"detalhes": "Um dos detalhes está em um formato inválido."})
         conferir_links(self.links)
+        conferir_emojis(self.emojis)
         acima = self.parte_de
         while acima is not None:
             if acima.pk == self.pk:

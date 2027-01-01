@@ -17,6 +17,7 @@ import {
 } from "../componentes/ListaRecordacoes";
 import { PainelLinks } from "../componentes/Links";
 import { useNomes } from "../componentes/nomes";
+import { ReagirRecordacao } from "../componentes/Reacoes";
 import {
   Avatar,
   Azulejo,
@@ -216,6 +217,7 @@ export function PaginaRecordacao() {
           Editar
         </button>
       </Cabecalho>
+      <ReagirRecordacao key={r.id} r={r} />
       <div className="colunas">
         <div className="pilha">
           <Anexos
