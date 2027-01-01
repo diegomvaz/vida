@@ -608,6 +608,8 @@ form { display: grid; gap: 1rem; }
 .tipos button { flex-direction: column; gap: 0.35rem; min-height: 4.1rem; padding: 0.4rem 0; font-size: 0.7188rem; box-shadow: none; border-color: var(--linha); }
 .tipos svg { color: var(--c); }
 .tipos [aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, var(--papel)); }
+/* A área de toque é maior que o texto, sem empurrar o campo. */
+.limpar { min-height: 2.25rem; margin: -0.75rem 0; padding: 0 0.6rem; border: 0; background: none; box-shadow: none; color: var(--marca); font-size: inherit; }
 .capa-achada { margin-top: 0.6rem; color: var(--tinta-2); font-size: 0.875rem; }
 .capa-achada img { height: 5rem; max-width: 7rem; border-radius: var(--raio-p); object-fit: cover; }
 .com-ia { width: 100%; justify-content: center; }

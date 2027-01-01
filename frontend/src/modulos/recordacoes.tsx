@@ -266,7 +266,19 @@ function DataAproximada(props: {
     mudar({ [nome]: a ? `${a.padStart(4, "0")}-${m}-01` : null });
   return (
     <fieldset>
-      <legend>{props.rotulo}</legend>
+      <legend>
+        {props.rotulo}
+        {props.opcional && dados[nome] && (
+          <button
+            type="button"
+            className="limpar"
+            aria-label="Limpar data"
+            onClick={() => mudar({ [nome]: null })}
+          >
+            Limpar
+          </button>
+        )}
+      </legend>
       <div className="linha">
         <select
           aria-label={`${props.rotulo}: precisão`}
