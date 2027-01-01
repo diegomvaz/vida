@@ -37,7 +37,7 @@ export function ListaRecordacoes({
 }) {
   const { nomes } = useNomes();
   return (
-    <ul className="itens">
+    <ul className="itens recordacoes">
       {recordacoes.map((r) => {
         const Icone = iconeDoTipo(r.tipo);
         const capa = capaDe(r);

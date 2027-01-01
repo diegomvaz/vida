@@ -750,10 +750,10 @@ form { display: grid; gap: 1rem; }
   .painel-filtros:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Aberta, a lista usa a largura toda. */
   .painel-filtros > .campo:has(.sugestoes) { grid-column: 1 / -1; }
-  /* Com as características, o texto precisa da largura: a classificação e as pessoas descem. */
-  .itens > li:has(.caracteristicas) { flex-wrap: wrap; }
-  .itens > li:has(.caracteristicas) > .lado { flex: 1 0 100%; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 0.5rem; }
-  .itens > li:has(.caracteristicas) > .lado:empty { display: none; }
+  /* O texto precisa da largura: a classificação e as pessoas descem. */
+  .recordacoes > li { flex-wrap: wrap; }
+  .recordacoes > li > .lado { flex: 1 0 100%; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 0.5rem; }
+  .recordacoes > li > .lado:empty { display: none; }
   .tipos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tipos button { min-height: 3.6rem; }
   .aninhados { margin-inline: 0.85rem; }
