@@ -90,7 +90,9 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     render: (d, mudar) => {
       const Icone = iconeDoTipo(d.tipo);
       // Tipos criados à mão em versões antigas também entram na lista.
-      const tipos = [...(d.tipo in TIPOS ? [] : [d.tipo]), ...Object.keys(TIPOS)];
+      const tipos = [...(d.tipo in TIPOS ? [] : [d.tipo]), ...Object.keys(TIPOS)].sort((a, b) =>
+        nomeTipo(a).localeCompare(nomeTipo(b), "pt-BR"),
+      );
       return (
         <Selecao
           rotulo="Grupo"
