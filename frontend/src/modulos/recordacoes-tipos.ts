@@ -219,6 +219,6 @@ export const OBRAS = ["filme", "serie", "livro"];
 /** Têm busca que preenche o formulário e traz a capa. */
 export const temBusca = (tipo: string) => tipo === "musica" || OBRAS.includes(tipo);
 /** Nestes, o lugar não é o assunto. */
-export const semLugar = (tipo: string) => ["livro", "compra", "musica", "podcast"].includes(tipo);
-/** Filmes e séries usam os locais já cadastrados (casa, cinema), sem procurar no mapa. */
-export const buscaLugar = (tipo: string) => !semLugar(tipo) && !ehSimples(tipo) && !OBRAS.includes(tipo);
+export const semLugar = (tipo: string) => ["livro", "compra", "podcast"].includes(tipo);
+/** Filmes, séries e músicas usam os locais já cadastrados (casa, cinema), sem procurar no mapa. */
+export const buscaLugar = (tipo: string) => !semLugar(tipo) && !ehSimples(tipo) && !temBusca(tipo);
