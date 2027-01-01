@@ -196,11 +196,14 @@ e use o componente `AnexosDe` na tela.
 
 ## Preenchimento por IA
 
-Em **Registrar**, o botão **Preencher com IA** lê um texto, prints, fotos ou PDFs e sugere o
-registro pronto, para conferir, mudar e salvar. Ele só aparece com uma chave da API do Claude:
+Em **Registrar**, o botão **Preencher com IA** lê um texto, prints, fotos, PDFs e links do YouTube
+e do Spotify e sugere o registro pronto, para conferir, mudar e salvar. Ele só aparece com uma chave da API do Claude:
 
 1. Crie a chave em <https://platform.claude.com>, em **API keys**, e defina um limite de gasto.
 2. Defina `ANTHROPIC_API_KEY` no servidor e publique de novo.
+
+Filmes, séries, livros e músicas são completados com a Wikipédia, o catálogo da Apple e a capa do
+Spotify, como nas buscas do formulário.
 
 O que for enviado vai para a Anthropic, que o guarda por até 30 dias. Os cadastros de pessoas e
 locais não são enviados; os nomes das áreas de tarefa e dos cursos, sim. O modelo pode ser trocado

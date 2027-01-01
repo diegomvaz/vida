@@ -137,7 +137,7 @@ export function ComIA(props: {
           ))}
         </div>
         <small>
-          Também dá para colar um print aqui. O texto e os arquivos são enviados à Anthropic, e nada
+          Também dá para colar um print ou um link do YouTube ou do Spotify. O texto e os arquivos são enviados à Anthropic, e nada
           é salvo antes de você conferir.
         </small>
         {recado}

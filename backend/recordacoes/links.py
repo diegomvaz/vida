@@ -3,8 +3,13 @@
 Quem busca é o servidor: abrir a recordação não avisa esses sites, só tocar avisa.
 """
 
+import html
+import json
+import re
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from io import BytesIO
+from urllib.parse import parse_qs, urlsplit
 
 import requests
 from django.http import HttpResponse
@@ -14,10 +19,9 @@ from rest_framework.views import APIView
 
 from nucleo.arquivos import tipo_do_arquivo
 
-from .obras import CABECALHOS, baixar_imagem
+from .obras import CABECALHOS, CAPAS_SPOTIFY, baixar_imagem
 
 MINIATURAS = r"i\.ytimg\.com"
-CAPAS_SPOTIFY = r"i\.scdn\.co|[\w-]+\.spotifycdn\.com"
 OEMBED = "https://www.youtube.com/oembed"
 OEMBED_SPOTIFY = "https://open.spotify.com/oembed"
 
@@ -110,12 +114,15 @@ def do_spotify(tipo, ident):
         raise SemTitulo from None
 
 
+def endereco_da_capa(tipo, ident):
+    """O endereço informado é o de 300 px; o de 640 px muda só este trecho."""
+    return do_spotify(tipo, ident)[1].replace("ab67616d00001e02", "ab67616d0000b273")
+
+
 @lru_cache(maxsize=256)
 def capa_spotify(tipo, ident):
     _, capa = do_spotify(tipo, ident)
-    # O endereço informado é o de 300 px; o de 640 px muda só este trecho.
-    grande = capa.replace("ab67616d00001e02", "ab67616d0000b273")
-    for url in dict.fromkeys((grande, capa)):
+    for url in dict.fromkeys((endereco_da_capa(tipo, ident), capa)):
         conteudo = baixar_imagem(url, CAPAS_SPOTIFY)
         if conteudo:
             return conteudo
@@ -137,3 +144,101 @@ class CapaSpotify(APIView):
         except (SemTitulo, SemMiniatura):
             return Response({"detail": "Capa indisponível."}, status=404)
         return HttpResponse(conteudo, content_type=tipo_do_arquivo(conteudo[:16]))
+
+
+PAGINA_MAXIMA = 4 * 1024 * 1024
+LINK = re.compile(r"https?://[^\s<>\"']+")
+
+
+def _pagina(endereco):
+    try:
+        with requests.get(
+            endereco,
+            headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "pt-BR"},
+            timeout=(3, 6),
+            stream=True,
+        ) as resposta:
+            resposta.raise_for_status()
+            return resposta.raw.read(PAGINA_MAXIMA, decode_content=True).decode("utf-8", "replace")
+    except (requests.RequestException, OSError):
+        return ""
+
+
+def _meta(pagina, nome):
+    achado = re.search(rf'<meta (?:property|name)="{re.escape(nome)}" content="([^"]*)"', pagina)
+    return html.unescape(achado[1]).strip() if achado else ""
+
+
+def _no_json(pagina, nome):
+    """Um texto dos dados que o YouTube embute na página."""
+    achado = re.search(rf'"{nome}":("(?:[^"\\]|\\.)*")', pagina)
+    try:
+        return json.loads(achado[1]).strip() if achado else ""
+    except ValueError:
+        return ""
+
+
+def identificar(link):
+    """(site, tipo, id) de um link do YouTube ou do Spotify; None para os outros."""
+    try:
+        url = urlsplit(link)
+        site = re.sub(r"^(www|m|music)\.", "", url.hostname or "")
+    except ValueError:
+        return None
+    partes = [p for p in url.path.split("/") if p]
+    if site == "open.spotify.com":
+        if partes and partes[0].startswith("intl-"):
+            partes = partes[1:]
+        if len(partes) > 1 and re.fullmatch(r"track|album|playlist|artist|episode|show", partes[0]):
+            achado = ("spotify", partes[0], partes[1])
+        else:
+            return None
+    elif site == "youtu.be" and partes:
+        achado = ("youtube", "video", partes[0])
+    elif site == "youtube.com" and partes and partes[0] == "watch":
+        achado = ("youtube", "video", parse_qs(url.query).get("v", [""])[0])
+    elif site == "youtube.com" and len(partes) > 1 and partes[0] in ("shorts", "live", "embed"):
+        achado = ("youtube", "video", partes[1])
+    else:
+        return None
+    return achado if re.fullmatch(r"[\w-]{6,40}", achado[2]) else None
+
+
+@lru_cache(maxsize=256)
+def _dados(site, tipo, ident):
+    if site == "youtube":
+        pagina = _pagina(f"https://www.youtube.com/watch?v={ident}")
+        dados = {
+            "titulo": _meta(pagina, "og:title") or titulo(ident),
+            "canal": _no_json(pagina, "ownerChannelName"),
+            "publicado_em": _no_json(pagina, "publishDate")[:10],
+            "descricao": _no_json(pagina, "shortDescription")[:1500],
+        }
+    else:
+        pagina = _pagina(f"https://open.spotify.com/{tipo}/{ident}")
+        dados = {
+            "titulo": _meta(pagina, "og:title") or do_spotify(tipo, ident)[0],
+            "descricao": _meta(pagina, "og:description")[:1500],
+            "lancado_em": _meta(pagina, "music:release_date"),
+        }
+    return {"site": site, "tipo": tipo, **{k: v for k, v in dados.items() if v}}
+
+
+def sobre(link):
+    """O que o site diz do vídeo ou da música. Os endereços são montados aqui: só vão aos dois sites."""
+    achado = identificar(link)
+    if not achado:
+        return None
+    try:
+        return _dados(*achado)
+    except SemTitulo:
+        return None
+
+
+def links_do_texto(texto, maximo=5):
+    """Cada link do texto, na ordem, com o que se sabe dele."""
+    links = list(dict.fromkeys(link.rstrip(".,;:!?)]}") for link in LINK.findall(texto)))[:maximo]
+    if not links:
+        return []
+    with ThreadPoolExecutor(maximo) as executor:
+        return list(zip(links, executor.map(sobre, links), strict=True))

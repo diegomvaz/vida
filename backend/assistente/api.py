@@ -10,6 +10,7 @@ from nucleo.arquivos import tipo_do_arquivo
 
 from . import claude
 from .formulario import CAMPOS, contexto, para_formulario, para_ia
+from .obras import completar
 
 ARQUIVOS = 10
 # A API aceita até 32 MB por pedido, e o base64 aumenta um terço.
@@ -88,4 +89,14 @@ class Sugerir(APIView):
             resposta = claude.perguntar(blocos)
         except claude.FalhaDaIA as erro:
             return Response({"detail": str(erro)}, status=503)
-        return Response(para_formulario(resposta, [bool(tipo_do_arquivo(c[:64])) for _, c in arquivos]))
+        sugestao = para_formulario(resposta, [bool(tipo_do_arquivo(c[:64])) for _, c in arquivos])
+        if sugestao["tipo"] == "recordacao" and not self.mesma_obra(rascunho, sugestao["dados"]):
+            sugestao["dados"] = completar(sugestao["dados"], resposta["registro"]["musica"])
+        return Response(sugestao)
+
+    @staticmethod
+    def mesma_obra(rascunho, dados):
+        """Em uma mudança sobre a mesma obra, vale o que já está no formulário."""
+        if not rascunho or rascunho["tipo"] != "recordacao":
+            return False
+        return all(rascunho["dados"].get(campo) == dados[campo] for campo in ("titulo", "tipo"))

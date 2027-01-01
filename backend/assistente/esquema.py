@@ -71,6 +71,8 @@ REGISTROS = {
     "recordacao": dict(
         titulo=TEXTO,
         grupo=opcoes(*TIPOS_DE_RECORDACAO),
+        # Só ajuda a achar a capa certa; o formulário não tem este campo.
+        musica=opcoes("", "faixa", "album"),
         inicio=ou_nada("string"),
         inicio_precisao=PRECISAO,
         fim=ou_nada("string"),

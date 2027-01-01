@@ -19,8 +19,9 @@ from nucleo import arquivos
 WIKIPEDIA = "https://pt.wikipedia.org/w/api.php"
 WIKIDATA = "https://www.wikidata.org/w/api.php"
 CABECALHOS = {"User-Agent": "vida-app/1.0 (uso pessoal)"}
-# De onde podem vir as capas: Wikimedia e, para álbuns e músicas, o catálogo da Apple.
-IMAGENS = r"(upload|thumb)\.wikimedia\.org|is\d{1,2}-ssl\.mzstatic\.com"
+CAPAS_SPOTIFY = r"i\.scdn\.co|[\w-]+\.spotifycdn\.com"
+# De onde podem vir as capas: Wikimedia e, para álbuns e músicas, o catálogo da Apple e o Spotify.
+IMAGENS = rf"(upload|thumb)\.wikimedia\.org|is\d{{1,2}}-ssl\.mzstatic\.com|{CAPAS_SPOTIFY}"
 ATORES = 6
 IMAGEM_MAXIMA = 10 * 1024 * 1024
 registro = logging.getLogger(__name__)

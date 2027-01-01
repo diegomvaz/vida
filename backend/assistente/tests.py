@@ -11,6 +11,8 @@ from rest_framework.test import APIClient
 
 from nucleo.models import Local, Pessoa
 
+from recordacoes import links
+
 from . import claude, formulario
 
 
@@ -35,7 +37,7 @@ def tarefa(**campos):
 def recordacao(**campos):
     return {
         "tipo": "recordacao", "titulo": "Jantar", "grupo": "restaurante", "inicio": "ontem",
-        "inicio_precisao": "dia", "fim": None, "fim_precisao": "dia", "pessoas": [], "locais": [],
+        "musica": "", "inicio_precisao": "dia", "fim": None, "fim_precisao": "dia", "pessoas": [], "locais": [],
         "relato": "", "classificacao": "", "links": [], "detalhes": [], **campos,
     }
 
@@ -110,6 +112,74 @@ class AssistenteTests(TestCase):
         for trecho in ("Mudei", "Ana Souza", "- um", "Mudança pedida agora:\ndois", '"anexar": [1]'):
             self.assertIn(trecho, texto)
         self.assertNotIn(str(ana.pk), texto)
+
+    @patch("recordacoes.links.requests.get")
+    def test_le_links_do_youtube_e_do_spotify(self, get):
+        links._dados.cache_clear()
+        self.addCleanup(links._dados.cache_clear)
+        pagina = (
+            '<meta property="og:title" content="M&#x27;úsica"/>'
+            '<meta property="og:description" content="Banda · Música · 1987"/>'
+            '{"ownerChannelName":"Canal \\u0026 Cia","publishDate":"2009-10-24T23:57"}'
+        )
+        get.return_value.__enter__.return_value.raw.read.return_value = pagina.encode()
+        self.criar.return_value = resposta(tarefa())
+        self.sugerir(texto=(
+            "ouvi https://open.spotify.com/intl-pt/track/4cOdK2wGLETKBW3PvgPWqT?si=x, "
+            "vi https://youtu.be/dQw4w9WgXcQ. e http://127.0.0.1/segredo"
+        ))
+        texto = self.enviado()[-1]["text"]
+        for trecho in ("M'úsica", "Banda · Música · 1987", "Canal & Cia", "2009-10-24", "segredo: sem dados"):
+            self.assertIn(trecho, texto)
+        self.assertEqual(
+            {c.args[0] for c in get.call_args_list},
+            {"https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"},
+        )
+
+    @patch("recordacoes.obras.detalhes", return_value={"ano": "2021", "autoria": [], "elenco": ["X"], "genero": ["drama"]})
+    @patch("recordacoes.obras.procurar")
+    def test_completa_o_filme_com_a_wikipedia(self, procurar, _detalhes):
+        obra = {"titulo": "Duna", "ano": "1984", "autoria": ["David Lynch"], "elenco": ["A"],
+                "resumo": "Velho", "fonte": "https://w/1984", "imagem": "https://c/1", "item": "Q1"}
+        nova = {**obra, "ano": "2021", "autoria": ["Denis Villeneuve"], "resumo": "Novo"}
+        procurar.return_value = [{**obra, "titulo": "Duna: Parte Dois"}, obra, nova]
+        filme = recordacao(grupo="filme", titulo="duna", detalhes=[{"campo": "ano", "valores": ["2021"]}])
+        self.criar.return_value = resposta(filme)
+        dados = self.sugerir(texto="vi duna").data["dados"]
+        self.assertEqual((dados["resumo"], dados["capa_url"]), ("Novo", "https://c/1"))
+        self.assertEqual(
+            dados["detalhes"],
+            {"ano": "2021", "autoria": ["Denis Villeneuve"], "elenco": ["A"], "genero": ["drama"]},
+        )
+        # Uma mudança que não troca a obra não busca de novo nem apaga o que veio.
+        rascunho = {"tipo": "recordacao", "dados": {"titulo": "duna", "tipo": "filme"}}
+        r = self.sugerir(texto="vi duna", rascunho=json.dumps(rascunho), pedidos='["gostei"]')
+        self.assertNotIn("capa_url", r.data["dados"])
+        self.assertEqual(procurar.call_count, 1)
+        # Sem uma obra de mesmo nome, nada é preenchido.
+        procurar.return_value = [obra]
+        self.criar.return_value = resposta(recordacao(grupo="filme", titulo="Outro"))
+        self.assertEqual(self.sugerir(texto="vi outro").data["dados"]["fonte"], "")
+
+    @patch("recordacoes.musicas.detalhes", return_value={"resumo": "", "fonte": ""})
+    @patch("recordacoes.musicas.procurar")
+    @patch("assistente.obras.endereco_da_capa", return_value="https://i.scdn.co/image/abc")
+    @patch("assistente.claude.links_do_texto", return_value=[])
+    def test_completa_a_musica(self, _links, _capa, procurar, _detalhes):
+        som = {"especie": "faixa", "titulo": "Águas de Março (Ao Vivo)", "artista": "Elis Regina", "ano": "1974",
+               "genero": "MPB", "fonte": "https://apple/1", "imagem": "https://is1-ssl.mzstatic.com/a"}
+        procurar.return_value = [{**som, "artista": "Outra", "ano": "1999"}, {**som, "especie": "album"}, som]
+        musica = {"grupo": "musica", "titulo": "Aguas de Marco", "musica": "faixa",
+                  "detalhes": [{"campo": "artistas", "valores": ["Elis Regina"]}]}
+        self.criar.return_value = resposta(recordacao(**musica))
+        dados = self.sugerir(texto="ouvi").data["dados"]
+        self.assertEqual((dados["capa_url"], dados["fonte"]), (som["imagem"], som["fonte"]))
+        self.assertEqual(dados["detalhes"]["genero"], ["MPB"])
+        self.assertEqual(dados["detalhes"]["ano"], "1974")
+        link = "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"
+        self.criar.return_value = resposta(recordacao(**musica, links=[link]))
+        dados = self.sugerir(texto="ouvi").data["dados"]
+        self.assertEqual(dados["capa_url"], "https://i.scdn.co/image/abc")
 
     def test_nada_a_montar(self):
         self.criar.return_value = resposta({"tipo": "nenhum"}, "Não entendi.")

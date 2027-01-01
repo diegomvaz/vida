@@ -115,12 +115,24 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     tipo: "livre",
     chaves: ["fonte", "capa_url"],
     mostrar: (d) => temBusca(d.tipo),
-    render: (d, mudar) =>
-      d.tipo === "musica" ? (
-        <BuscaMusica mudar={mudar} />
-      ) : (
-        <BuscaObra tipo={d.tipo as TipoObra} mudar={mudar} />
-      ),
+    render: (d, mudar) => (
+      <>
+        {d.tipo === "musica" ? (
+          <BuscaMusica mudar={mudar} />
+        ) : (
+          <BuscaObra tipo={d.tipo as TipoObra} mudar={mudar} />
+        )}
+        {d.capa_url && (
+          <div className="linha capa-achada">
+            <img src={`/api/obras/imagem?url=${encodeURIComponent(d.capa_url)}`} alt="Capa encontrada" />
+            <span>Esta capa entra ao salvar.</span>
+            <button type="button" onClick={() => mudar({ capa_url: "" })}>
+              Não usar
+            </button>
+          </div>
+        )}
+      </>
+    ),
   },
   {
     nome: "titulo",
