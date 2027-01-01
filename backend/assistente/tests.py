@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 from nucleo.models import Local, Pessoa
 
 from recordacoes import links
+from recordacoes.models import Recordacao
 
 from . import claude, formulario
 
@@ -180,6 +181,13 @@ class AssistenteTests(TestCase):
         self.criar.return_value = resposta(recordacao(**musica, links=[link]))
         dados = self.sugerir(texto="ouvi").data["dados"]
         self.assertEqual(dados["capa_url"], "https://i.scdn.co/image/abc")
+
+    def test_sugere_os_sentimentos_ja_usados(self):
+        Recordacao.objects.create(titulo="x", tipo="diario", inicio="2027-01-01", detalhes={"sentimento": ["Leve"]})
+        diario = recordacao(grupo="diario", detalhes=[{"campo": "sentimento", "valores": ["Leve"]}])
+        self.criar.return_value = resposta(diario)
+        self.assertEqual(self.sugerir(texto="dia leve").data["dados"]["detalhes"], {"sentimento": ["Leve"]})
+        self.assertIn("no diário: Leve.", self.enviado()[-1]["text"])
 
     def test_nada_a_montar(self):
         self.criar.return_value = resposta({"tipo": "nenhum"}, "Não entendi.")

@@ -462,6 +462,11 @@ class Command(BaseCommand):
         r("Como a gente aprende depois dos 30", "podcast", self.dia(-10), classificacao="bom", detalhes={"podcast": "Conversa de Varanda", "convidados": ["Lúcia Amaral"]}, relato="Ouvi correndo. Anotei a ideia de estudar pouco, mas todo dia.")
         r("O que as cidades fazem com o tempo", "podcast", self.dia(-66), detalhes={"podcast": "Conversa de Varanda", "convidados": ["Davi Moura", "Inês Paiva"]}, relato="Indicação do Caio.")
 
+        # Teatro e diário
+        r("A Casa das Marés", "teatro", self.dia(-33), pessoas=("Marina",), classificacao="bom", detalhes={"elenco": ["Lívia Torres", "Otto Ramalho"], "autoria": ["Cecília Prado"], "genero": ["drama"]}, relato="Dois atores, uma mesa e nenhum cenário. Não fez falta.", fotos=(("palco", cenas.palco("#ffd27a", "#8a2f2b")),))
+        r("Um dia bom", "diario", self.dia(-4), detalhes={"sentimento": ["Feliz", "Com gratidão"]}, relato="Acordei cedo sem despertador e terminei o que vinha adiando. À noite, **jantar demorado** e conversa boa.")
+        r("Saudade do vô", "diario", self.dia(-27), detalhes={"sentimento": ["Triste", "Com saudade"]}, relato="Achei a caixa de ferramentas dele na garagem. Fiquei um tempo ali, só olhando.")
+
         # Onde morei e fotos soltas
         r("República da faculdade", "moradia", em(9, 2, 1), "ano", pessoas=("Rafael",), fim=em(6, 12, 1), fim_precisao="ano", relato="Quatro pessoas, um banheiro e uma planilha de louça que ninguém seguia.")
         r("Apartamento da Vila Mariana", "moradia", mudanca, relato="O primeiro lugar só meu.", fotos=(("sala", cenas.sala("#dfe6df", "#3f6d7a")),))

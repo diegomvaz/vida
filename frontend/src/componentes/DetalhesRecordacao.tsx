@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 
 import { mesmoNome } from "../formato";
-import { detalhesDoTipo, ehTag, SUGESTOES, valoresDe, valoresUsados } from "../modulos/recordacoes-tipos";
+import { detalhesDoTipo, ehTag, emBotoes, SUGESTOES, valoresDe, valoresUsados } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
 import { Campo } from "./base";
 import { Etiquetas } from "./Etiquetas";
@@ -22,6 +22,46 @@ export function DetalhesRecordacao({ dados, mudar }: { dados: Dados; mudar: Muda
         // Parte do que está no formulário na hora: outro campo pode ter mudado no mesmo instante.
         const definir = (novo: (atual: string[]) => string | string[]) =>
           mudar((d) => ({ detalhes: { ...d.detalhes, [campo]: novo(valoresDe(d.detalhes?.[campo])) } }));
+        if (emBotoes(campo)) {
+          const valores = valoresDe(dados.detalhes?.[campo]);
+          // O que acabou de ser escrito já entra como botão marcado.
+          const opcoes = [...usados, ...valores.filter((v) => !usados.includes(v))];
+          return (
+            <div key={campo} className="inteira">
+              <Etiquetas
+                rotulo={`${rotulo} (opcional, pode ser mais de um)`}
+                exemplo="Ex.: feliz, com saudade"
+                maximo={100}
+                virgula
+                valores={[]}
+                sugestoes={[]}
+                aoAcrescentar={(nomes) =>
+                  definir((v) => [
+                    ...new Set([...v, ...nomes.map((n) => opcoes.find((o) => mesmoNome(o, n)) ?? n)]),
+                  ])
+                }
+                aoRemover={() => {}}
+              />
+              {opcoes.length > 0 && (
+                <div className="linha" role="group" aria-label={`${rotulo}: já usados`}>
+                  {opcoes.map((nome) => (
+                    <button
+                      key={nome}
+                      type="button"
+                      className="opcao"
+                      aria-pressed={valores.includes(nome)}
+                      onClick={() =>
+                        definir((v) => (v.includes(nome) ? v.filter((x) => x !== nome) : [...v, nome]))
+                      }
+                    >
+                      {nome}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        }
         if (ehTag(campo))
           return (
             <Etiquetas

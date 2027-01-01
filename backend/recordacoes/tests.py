@@ -56,12 +56,14 @@ class RecordacoesTest(TestCase):
             ("compra", {"valor": "1150.50", "loja": "X"}), ("serie", {"temporada": "1ª", "genero": ["drama"]}),
             ("comemorativa", {"comemoracao": "Natal"}), ("musica", {"artistas": ["Elis"], "ano": "1974"}),
             ("podcast", {"podcast": "Conversa", "convidados": ["Ana", "Bia"]}),
+            ("teatro", {"elenco": ["Ana"], "autoria": ["Bia"], "genero": ["comédia"]}), ("diario", {"sentimento": ["Feliz", "Com saudade"]}),
         ):
             self.assertEqual(self.criar(tipo=tipo, detalhes=detalhes)["detalhes"], detalhes)
         for tipo, detalhes in (
             ("viagem", {"motivo": "férias"}), ("evento", {"organizador": "x"}), ("moradia", {"imovel": "casa"}),
             ("serie", {"autoria": ["Ana"]}), ("show", {"artistas": "Gil"}), ("show", {"artistas": [" "]}), ("show", {"artistas": [3]}),
             ("compra", {"valor": "R$ 10"}), ("compra", {"loja": ["X"]}), ("podcast", {"convidados": "Ana"}), ("show", ["artistas"]),
+            ("diario", {"sentimento": "Feliz"}), ("teatro", {"sentimento": ["Feliz"]}),
         ):
             self.criar(400, tipo=tipo, detalhes=detalhes)
 

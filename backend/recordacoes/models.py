@@ -10,6 +10,7 @@ from nucleo.models import Local, ModeloBase, Pessoa
 # Campos opcionais de cada tipo, guardados em `detalhes`. Todos servem de filtro.
 DETALHES = {
     "show": ("artistas",),
+    "teatro": ("elenco", "autoria", "genero"),
     "exposicao": ("artistas",),
     "filme": ("autoria", "elenco", "ano", "genero"),
     "serie": ("ano", "genero", "temporada"),
@@ -19,9 +20,10 @@ DETALHES = {
     "comemorativa": ("comemoracao",),
     "musica": ("artistas", "ano", "genero"),
     "podcast": ("podcast", "convidados"),
+    "diario": ("sentimento",),
 }
 # Guardados como lista de tags; os outros são um texto só.
-TAGS = ("artistas", "autoria", "elenco", "genero", "pedido", "ocasiao", "convidados")
+TAGS = ("artistas", "autoria", "elenco", "genero", "pedido", "ocasiao", "convidados", "sentimento")
 MAXIMO_DE_LINKS = 10
 VALOR = re.compile(r"^\d{1,9}(\.\d{1,2})?$")
 

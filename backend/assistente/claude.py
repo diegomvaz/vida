@@ -36,7 +36,7 @@ Escreva em português do Brasil, como a própria pessoa escreveria: simples, dir
 - refeicao: o que a pessoa comeu ou bebeu, inclusive a foto de um prato.
 - atividade: exercício físico, inclusive prints de Strava, relógio ou academia.
 - peso: o peso corporal da pessoa.
-- recordacao: algo vivido ou consumido: passeio, viagem, show, restaurante, filme, série, livro, \
+- recordacao: algo vivido ou consumido: passeio, viagem, show, teatro, restaurante, filme, série, livro, \
 música, podcast, compra, encontro.
 - estudo: uma sessão de estudo em um dos cursos informados.
 - nenhum: quando o material não permite montar nenhum deles.
@@ -67,6 +67,12 @@ de 1 a 5, e só se a pessoa disser. Ritmo, tempo e calorias vão em observacao.
 contou; não o preencha com uma descrição sua da imagem. classificacao só se ela opinar. Os \
 detalhes aceitos por grupo são: {"; ".join(f"{g}: {', '.join(c)}" for g, c in DETALHES.items())}. \
 valor é um número com ponto, sem R$.
+- recordacao do grupo diario: quando a pessoa conta como foi o dia ou como se sente, sem ser sobre \
+um programa específico. O texto dela vai em relato, quase como escreveu, só com a pontuação \
+acertada. titulo é um resumo de poucas palavras. classificacao fica vazia. sentimento só traz o que \
+ela disse ou deixou claro, na forma mais simples e \
+com inicial maiúscula ("Calmo", não "mais calmo"); prefira os sentimentos já usados, se servirem.
+- recordacao do grupo teatro: titulo é o nome da peça; elenco são os atores e autoria, a direção.
 - Filme, série, livro e música: titulo é só o nome oficial da obra no Brasil, completo ("Duna: \
 Parte Dois"), sem comentários. O app usa esse nome para buscar sozinho capa, ano, autoria, elenco, \
 gênero e resumo: não diga que eles faltam. Se a pessoa não disse de quem é a \
@@ -163,6 +169,7 @@ def montar_pedido(texto, arquivos, contexto, rascunho=None, pedidos=()):
     partes = [
         f"Hoje é {DIAS[agora.weekday()]}, {agora:%Y-%m-%dT%H:%M}.\n",
         f"Áreas de tarefa já usadas: {', '.join(contexto['areas']) or 'nenhuma'}.\n",
+        f"Sentimentos já usados no diário: {', '.join(contexto['sentimentos']) or 'nenhum'}.\n",
         f"Cursos: {'; '.join(contexto['cursos']) or 'nenhum'}.\n",
         f"\nO que a pessoa escreveu:\n{texto or '(nada, só enviou os arquivos)'}",
     ]

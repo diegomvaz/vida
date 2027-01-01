@@ -206,7 +206,8 @@ Filmes, séries, livros e músicas são completados com a Wikipédia, o catálog
 Spotify, como nas buscas do formulário.
 
 O que for enviado vai para a Anthropic, que o guarda por até 30 dias. Os cadastros de pessoas e
-locais não são enviados; os nomes das áreas de tarefa e dos cursos, sim. O modelo pode ser trocado
+locais não são enviados; os nomes das áreas de tarefa, dos cursos e dos sentimentos já
+usados no diário, sim. O modelo pode ser trocado
 com `MODELO_IA`. Na demonstração, a IA fica sempre desligada.
 
 ## Backup

@@ -18,6 +18,8 @@ import {
   nomeTipo,
   semLugar,
   soMidia,
+  ehDiario,
+  ehSimples,
   temBusca,
   TIPOS,
 } from "./recordacoes-tipos";
@@ -54,9 +56,9 @@ export function prepararRecordacao(dados: Dados): Dados {
   const permitidos = detalhesDoTipo(dados.tipo);
   return {
     ...dados,
-    ...(soMidia(dados.tipo) && {
+    ...(ehSimples(dados.tipo) && {
       titulo:
-        dados.titulo.trim() || `Mídia de ${dataAproximada(dados.inicio, dados.inicio_precisao)}`,
+        dados.titulo.trim() || `${nomeTipo(dados.tipo)} de ${dataAproximada(dados.inicio, dados.inicio_precisao)}`,
       classificacao: "",
       fim: null,
     }),
@@ -141,7 +143,7 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     render: (d, mudar) => (
       <Campo rotulo={TIPOS[d.tipo]?.pergunta ?? "O que você viveu?"}>
         <input
-          required={!soMidia(d.tipo)}
+          required={!ehSimples(d.tipo)}
           maxLength={200}
           value={d.titulo}
           onChange={(e) => mudar({ titulo: e.target.value })}
@@ -161,7 +163,7 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     rotulo: "Até quando",
     tipo: "livre",
     chaves: ["fim", "fim_precisao"],
-    mostrar: (d) => !soMidia(d.tipo),
+    mostrar: (d) => !ehSimples(d.tipo),
     render: (d, mudar) => (
       <DataAproximada
         rotulo={d.tipo === "moradia" ? "Até quando (em branco, ainda moro)" : "Até quando (opcional)"}
@@ -171,6 +173,15 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
         opcional
       />
     ),
+  },
+  // No diário, o que se escreve e o que se sente vêm antes de tudo.
+  { nome: "relato", rotulo: "O que aconteceu? (aceita Markdown)", tipo: "longo", linhas: 8, mostrar: (d) => ehDiario(d.tipo) },
+  {
+    nome: "detalhes",
+    rotulo: "Detalhes",
+    tipo: "livre",
+    mostrar: (d) => ehDiario(d.tipo),
+    render: (d, mudar) => <DetalhesRecordacao dados={d} mudar={mudar} />,
   },
   { nome: "pessoas", rotulo: "Com quem", tipo: "refs", rota: "pessoas", criar: true },
   {
@@ -205,7 +216,7 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     nome: "classificacao",
     rotulo: "Classificação",
     tipo: "livre",
-    mostrar: (d) => !soMidia(d.tipo),
+    mostrar: (d) => !ehSimples(d.tipo),
     render: (d, mudar) => (
       <fieldset>
         <legend>Classificação (opcional)</legend>
@@ -226,7 +237,7 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
       </fieldset>
     ),
   },
-  { nome: "relato", rotulo: "Como foi (aceita Markdown)", tipo: "longo", linhas: 4, mostrar: (d) => !soMidia(d.tipo) },
+  { nome: "relato", rotulo: "Como foi (aceita Markdown)", tipo: "longo", linhas: 4, mostrar: (d) => !ehSimples(d.tipo) },
   { nome: "relato", rotulo: "Descrição (opcional)", tipo: "longo", linhas: 2, mostrar: (d) => soMidia(d.tipo) },
   { ...ARQUIVOS, mostrar: (d) => !soMidia(d.tipo) },
   {
@@ -239,7 +250,7 @@ export const camposRecordacao = (id?: string): CampoDef[] => [
     nome: "detalhes",
     rotulo: "Detalhes",
     tipo: "livre",
-    mostrar: (d) => Object.keys(detalhesDoTipo(d.tipo)).length > 0,
+    mostrar: (d) => !ehDiario(d.tipo) && Object.keys(detalhesDoTipo(d.tipo)).length > 0,
     render: (d, mudar) => <DetalhesRecordacao dados={d} mudar={mudar} />,
   },
   {

@@ -40,6 +40,7 @@ import {
   iconeDoTipo,
   nomeTipo,
   rotaFiltrada,
+  ehSimples,
   soMidia,
   TIPOS,
   valoresDe,
@@ -251,7 +252,7 @@ export function PaginaRecordacao() {
               </div>
             </Painel>
           )}
-          {(partes.length > 0 || !soMidia(r.tipo)) && (
+          {(partes.length > 0 || !ehSimples(r.tipo)) && (
             <Painel
               titulo="O que fez parte"
               total={partes.length}

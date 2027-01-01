@@ -25,8 +25,8 @@ def objeto(**campos):
 
 
 TIPOS_DE_RECORDACAO = (
-    "evento", "comemorativa", "show", "viagem", "passeio", "encontro", "exposicao", "restaurante",
-    "filme", "serie", "livro", "musica", "podcast", "compra", "moradia", "midia", "outro",
+    "evento", "comemorativa", "show", "teatro", "viagem", "passeio", "encontro", "exposicao", "restaurante",
+    "filme", "serie", "livro", "musica", "podcast", "compra", "moradia", "midia", "diario", "outro",
 )
 CAMPOS_DE_DETALHE = sorted({campo for campos in DETALHES.values() for campo in campos})
 PRECISAO = opcoes("dia", "mes", "ano")

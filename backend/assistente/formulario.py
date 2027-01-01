@@ -10,7 +10,14 @@ from django.core.exceptions import ValidationError
 
 from estudos.models import Curso
 from nucleo.models import Local, Pessoa
-from recordacoes.models import DETALHES, MAXIMO_DE_LINKS, TAGS, conferir_links, detalhe_valido
+from recordacoes.models import (
+    DETALHES,
+    MAXIMO_DE_LINKS,
+    TAGS,
+    Recordacao,
+    conferir_links,
+    detalhe_valido,
+)
 from tarefas.models import Tarefa
 
 AREAS = ("limpeza", "roupa", "manutencao", "outras")
@@ -18,7 +25,9 @@ AREAS = ("limpeza", "roupa", "manutencao", "outras")
 
 def contexto():
     usadas = Tarefa.objects.order_by("area").values_list("area", flat=True).distinct()
+    diarios = Recordacao.objects.filter(tipo="diario").values_list("detalhes", flat=True)
     return {
+        "sentimentos": sorted({s for d in diarios for s in d.get("sentimento", [])}),
         "areas": sorted({*AREAS, *usadas}),
         "cursos": list(Curso.objects.order_by("nome").values_list("nome", flat=True)),
     }
