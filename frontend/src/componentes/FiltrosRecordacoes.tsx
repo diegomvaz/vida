@@ -3,6 +3,7 @@ import { type ReactNode, useId, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { mesmoNome } from "../formato";
+import { EMOJIS } from "../modulos/emojis";
 import {
   CLASSIFICACOES,
   detalhesDoTipo,
@@ -30,6 +31,7 @@ type Filtro = {
 };
 
 const SEM_CLASSIFICACAO = "sem";
+const SEM_REACAO = "sem";
 const chaveDe = (texto: string) => texto.trim().toLocaleLowerCase("pt-BR");
 const faixaDe = (valor: string) => {
   const n = Number(valor);
@@ -45,6 +47,7 @@ export function useFiltrosRecordacoes(todas: Recordacao[]) {
     itens.find((i) => i.id === id)?.nome ?? "";
 
   const algumaClassificada = todas.some((r) => r.classificacao);
+  const reacoes = todas.flatMap((r) => r.emojis);
 
   const filtros: Filtro[] = [
     { nome: "ano", rotulo: "Ano", valores: (r) => [r.inicio.slice(0, 4)], decrescente: true },
@@ -57,6 +60,14 @@ export function useFiltrosRecordacoes(todas: Recordacao[]) {
       valores: (r) => (algumaClassificada ? [r.classificacao || SEM_CLASSIFICACAO] : []),
       texto: (valor) => CLASSIFICACOES[valor]?.nome ?? "Sem classificação",
       ordem: [...Object.keys(CLASSIFICACOES), SEM_CLASSIFICACAO],
+    },
+    {
+      nome: "reacao",
+      rotulo: "Reação",
+      valores: (r) => (r.emojis.length ? r.emojis : reacoes.length ? [SEM_REACAO] : []),
+      texto: (valor) => (valor === SEM_REACAO ? "Sem reação" : [valor, EMOJIS[valor]].filter(Boolean).join(" ")),
+      // Na ordem da lista de escolha; os que vieram do teclado ficam depois.
+      ordem: [...new Set([...Object.keys(EMOJIS), ...reacoes, SEM_REACAO])],
     },
     ...Object.entries(detalhesDoTipo(tipo)).map(([campo, rotulo]): Filtro => {
       const comum = { nome: parametroDe(campo), rotulo };
