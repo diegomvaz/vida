@@ -6,7 +6,7 @@ import { consultas } from "../api";
 import { dataAproximada, dinheiro } from "../formato";
 import { embedDe } from "../modulos/embeds";
 import { periodoDe } from "../modulos/recordacoes";
-import { CLASSIFICACOES, iconeDoTipo, nomeTipo, valoresDe } from "../modulos/recordacoes-tipos";
+import { CLASSIFICACOES, ehDiario, iconeDoTipo, nomeTipo, valoresDe } from "../modulos/recordacoes-tipos";
 import type { Recordacao } from "../tipos";
 import { capaDe, DEITADA, midiasDe, Miniatura } from "./Anexos";
 import { Caracteristicas } from "./Caracteristicas";
@@ -16,7 +16,8 @@ import { useNomes } from "./nomes";
 import { Reacoes } from "./Reacoes";
 import { Avatares, DataBloco, Painel, Partes, Segmentado, Selo } from "./ui";
 
-export const textoPuro = (markdown: string) => markdown.replace(/[*_#>`]/g, "").replace(/\s+/g, " ");
+const semMarcas = (markdown: string) => markdown.replace(/[*_#>`]/g, "");
+export const textoPuro = (markdown: string) => semMarcas(markdown).replace(/\s+/g, " ");
 
 /** Não aparece quando a recordação não foi classificada. */
 export function SeloClassificacao({ r }: { r: Recordacao }) {
@@ -91,10 +92,20 @@ function MiniaturaDeLink({ links }: { links: string[] }) {
 export const temImagem = (r: Recordacao) =>
   !!capaDe(r) || r.links.some((link) => embedDe(link)?.miniatura);
 
+/** Sem imagem, o que se escreveu no diário ocupa o quadro, como uma página. */
+const ehPagina = (r: Recordacao) => ehDiario(r.tipo) && !!r.relato.trim() && !temImagem(r);
+
 /** O quadro da galeria; sem foto nem vídeo, vale a imagem de um link. */
 function CapaRecordacao({ r, children }: { r: Recordacao; children?: ReactNode }) {
   const Icone = iconeDoTipo(r.tipo);
   const capa = capaDe(r);
+  if (ehPagina(r))
+    return (
+      <span className="capa pagina-diario">
+        <span>{semMarcas(r.relato).trim().replace(/\s*\n\s*/g, "\n")}</span>
+        {children}
+      </span>
+    );
   return (
     <span className={`capa ${r.capa_formato}`}>
       <Icone aria-hidden="true" />
@@ -172,7 +183,7 @@ export function GaleriaRecordacoes({ recordacoes, grupos = [] }: { recordacoes: 
               <Caracteristicas
                 r={r}
                 soLocal={!grupos.length}
-                relato={(texto) => <span className="trecho">{textoPuro(texto)}</span>}
+                relato={(texto) => !ehPagina(r) && <span className="trecho">{textoPuro(texto)}</span>}
               />
               <Avatares pessoas={r.pessoas} comNome />
             </span>
