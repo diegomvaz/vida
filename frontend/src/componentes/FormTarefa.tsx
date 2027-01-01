@@ -1,18 +1,18 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { api, atualizarDados } from "../api";
 import { enviarVarios } from "../envio";
 import { AREAS, codigoArea, isoEm, nomeArea, SEMANA } from "../formato";
-import type { Regra, Tarefa } from "../tipos";
+import type { ItemDaLista, Regra, Tarefa } from "../tipos";
 import { CampoArquivos } from "./Anexos";
 import { Campo, Erro, useAviso } from "./base";
-import { type CampoRef, type Referencia, resolver, VariosComCriacao } from "./FormRegistro";
+import { type CampoRef, type Dados, type Referencia, resolver, VariosComCriacao } from "./FormRegistro";
 import { Selecao } from "./Selecao";
 
-const NOVA = {
+export const NOVA = {
   titulo: "",
   area: "outras",
   pessoas: [] as Referencia[],
@@ -39,11 +39,20 @@ const REGRA_INICIAL: Record<Tarefa["repeticao"], Regra> = {
 
 const unicos = (valores: string[]) => [...new Set(valores.filter(Boolean))];
 
-export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra?: ReactNode }) {
-  const { tarefa } = props;
+export function FormTarefa(props: {
+  tarefa?: Tarefa;
+  /** Uma tarefa nova já preenchida; `arquivos` são os que vão anexados. */
+  inicial?: Dados;
+  aoSalvar: () => void;
+  extra?: ReactNode;
+  /** Recebe o que está no formulário, para quem está em volta dele. */
+  espelho?: RefObject<Dados>;
+}) {
+  const { tarefa, espelho } = props;
   const avisar = useAviso();
   const todas = useQuery<Tarefa[]>({ queryKey: ["tarefas"] }).data ?? [];
-  const [dados, setDados] = useState(() => ({
+  const { arquivos: anexados = [], ...inicial } = props.inicial ?? {};
+  const [dados, setDados] = useState<typeof NOVA & { itens?: ItemDaLista[] }>(() => ({
     ...NOVA,
     proximo_prazo: isoEm(0) as string | null,
     ...(tarefa && {
@@ -56,14 +65,19 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
       repeticao: tarefa.repeticao,
       regra_repeticao: tarefa.regra_repeticao,
     }),
+    ...inicial,
   }));
   const [area, setArea] = useState(nomeArea(dados.area));
-  const [arquivos, setArquivos] = useState<File[]>([]);
+  const [arquivos, setArquivos] = useState<File[]>(anexados);
   const [andamento, setAndamento] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const navegar = useNavigate();
-  const [completo, setCompleto] = useState(!!tarefa);
+  const [completo, setCompleto] = useState(!!tarefa || !!props.inicial);
   const mudar = (parte: Partial<typeof dados>) => setDados((d) => ({ ...d, ...parte }));
+
+  useEffect(() => {
+    if (espelho) espelho.current = { ...dados, area: codigoArea(area), arquivos };
+  }, [espelho, dados, area, arquivos]);
 
   const salvar = useMutation({
     mutationFn: async () => {
@@ -71,6 +85,7 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
       const pessoas: string[] = [];
       for (const p of dados.pessoas) pessoas.push((await resolver(PESSOAS, p))!);
       const envio = { ...dados, pessoas: [...new Set(pessoas)], area: codigoArea(area) };
+      if (envio.itens) envio.itens = envio.itens.filter((i) => i.texto.trim());
       const salva = tarefa
         ? await api<Tarefa>(`tarefas/${tarefa.id}`, "PATCH", envio)
         : await api<Tarefa>("tarefas", "POST", envio);
@@ -184,6 +199,21 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
             regra={dados.regra_repeticao}
             aoMudar={(regra_repeticao) => mudar({ regra_repeticao })}
           />
+          {!!dados.itens && (
+            <Campo rotulo="Lista para marcar (um item por linha)">
+              <textarea
+                rows={Math.min(Math.max(dados.itens.length, 2), 8)}
+                value={dados.itens.map((i) => i.texto).join("\n")}
+                onChange={(e) =>
+                  mudar({
+                    itens: e.target.value
+                      ? e.target.value.split("\n").map((t) => ({ texto: t.slice(0, 200), feito: false }))
+                      : [],
+                  })
+                }
+              />
+            </Campo>
+          )}
           <Campo rotulo="Detalhes (aceita Markdown)">
             <textarea
               rows={4}

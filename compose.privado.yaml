@@ -27,6 +27,7 @@ services:
       DATABASE_URL: postgres://vida:${SENHA_BANCO:?Defina SENHA_BANCO no arquivo .env}@banco:5432/vida
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       # Vídeos e outros arquivos grandes, até chegarem ao Google Drive.
       - envios:/envios

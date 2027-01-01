@@ -134,5 +134,6 @@ class SituacaoSessao(APIView):
                 "autenticado": autenticado,
                 "usuario": request.user.username if autenticado else None,
                 "demonstracao": settings.DEMO,
+                "assistente": settings.ASSISTENTE,
             }
         )

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -55,6 +55,16 @@ URL_BASE = f"https://{DOMINIO}" if DOMINIO else "http://localhost:5173"
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip(" \"'\r\n")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip(" \"'\r\n")
 
+# Preenchimento por IA. No desenvolvimento, a chave também pode ficar no .env da raiz, que é o do
+# servidor; do resto dele, nada é lido. Na demonstração fica desligado: o gasto seria seu.
+ANTHROPIC_API_KEY = (
+    os.environ.get("ANTHROPIC_API_KEY")
+    or (DEBUG and dotenv_values(BASE_DIR.parent / ".env").get("ANTHROPIC_API_KEY"))
+    or ""
+).strip(" \"'\r\n")
+MODELO_IA = os.environ.get("MODELO_IA", "").strip() or "claude-opus-5-6"
+ASSISTENTE = bool(ANTHROPIC_API_KEY) and not DEMO
+
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -69,6 +79,7 @@ INSTALLED_APPS = [
     "recordacoes",
     "estudos",
     "painel",
+    "assistente",
 ]
 
 MIDDLEWARE = [
@@ -127,6 +138,8 @@ if "test" in sys.argv[1:2]:
     # O hash padrão é lento de propósito; nos testes isso só custa tempo.
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
     PASTA_ENVIOS = tempfile.mkdtemp(prefix="vida-testes-")
+    # Um teste nunca chama a API de verdade.
+    ANTHROPIC_API_KEY, ASSISTENTE = "", False
 OTP_TOTP_ISSUER = "Vida"
 
 LANGUAGE_CODE = "pt-br"

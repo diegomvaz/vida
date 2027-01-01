@@ -608,6 +608,14 @@ form { display: grid; gap: 1rem; }
 .tipos button { flex-direction: column; gap: 0.35rem; min-height: 4.1rem; padding: 0.4rem 0; font-size: 0.7188rem; box-shadow: none; border-color: var(--linha); }
 .tipos svg { color: var(--c); }
 .tipos [aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, var(--papel)); }
+.com-ia { width: 100%; justify-content: center; }
+.recado-ia { display: flex; gap: 0.6rem; margin: 0; }
+.recado-ia svg { flex: none; margin-top: 0.15rem; }
+.conversa-ia form { display: flex; gap: 0.5rem; }
+.conversa-ia form input { flex: 1; min-width: 0; }
+.tipo-sugerido { margin: 0 0 0.75rem; font-weight: 600; color: var(--c); }
+.sugestao-ia[inert] { opacity: 0.5; }
+.pensando { animation: pulso 0.7s ease-in-out infinite alternate; }
 .bloco-form { display: grid; gap: 0.8rem; padding: 0.9rem; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--relevo); }
 .bloco-form > button { justify-self: start; }
 .dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.3rem; }

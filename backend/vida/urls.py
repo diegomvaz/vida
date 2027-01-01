@@ -29,6 +29,7 @@ urlpatterns = [
     path("api/", include("recordacoes.urls")),
     path("api/", include("estudos.urls")),
     path("api/", include("painel.urls")),
+    path("api/", include("assistente.urls")),
     re_path(r"^api/", api_inexistente),
     re_path(r"^(?!static/|assets/).*$", interface),
 ]

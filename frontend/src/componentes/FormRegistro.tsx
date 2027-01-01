@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
-import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { api, atualizarDados, consultas } from "../api";
@@ -105,6 +105,8 @@ export function FormRegistro<T extends { id: string }>(props: {
   /** Para o que não tem página própria: leva a pessoa até o registro salvo sem todos os anexos. */
   aoFaltarAnexo?: (registro: T) => void;
   botao?: string;
+  /** Recebe o que está no formulário, para quem está em volta dele. */
+  espelho?: RefObject<Dados>;
 }) {
   const { rota, id, campos } = props;
   const avisar = useAviso();
@@ -112,6 +114,11 @@ export function FormRegistro<T extends { id: string }>(props: {
   const [dados, setDados] = useState<Dados>(props.inicial);
   const mudar: Mudar = (parte) => 
     setDados((d) => ({ ...d, ...(typeof parte === "function" ? parte(d) : parte) }));
+
+  const { espelho } = props;
+  useEffect(() => {
+    if (espelho) espelho.current = dados;
+  }, [espelho, dados]);
 
   const form = useRef<HTMLFormElement>(null);
   const [andamento, setAndamento] = useState("");
