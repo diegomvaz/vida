@@ -24,7 +24,11 @@ export function EscolherEmojis(props: { valor: string[]; aoMudar: (emojis: strin
   useEffect(() => {
     if (!aberto) return;
     // No clique, e não ao encostar: fechar antes moveria o que a pessoa está tocando.
-    const fora = (e: MouseEvent) => !raiz.current?.contains(e.target as Node) && setAberto(false);
+    // Dentro é só o botão e o quadro; o espaço vazio ao lado deles também fecha.
+    const fora = (e: MouseEvent) => {
+      const dentro = [...(raiz.current?.children ?? [])].some((parte) => parte.contains(e.target as Node));
+      if (!dentro) setAberto(false);
+    };
     document.addEventListener("click", fora, true);
     return () => document.removeEventListener("click", fora, true);
   }, [aberto]);
