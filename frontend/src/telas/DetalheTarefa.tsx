@@ -1,16 +1,18 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, History, Pause, Pencil, Play, SkipForward, Undo2, X } from "lucide-react";
 import { useState } from "react";
-import Markdown from "react-markdown";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api, atualizarDados, consultas } from "../api";
 import { useAcoesTarefa } from "../componentes/acoes";
 import { Anexos } from "../componentes/Anexos";
 import { BotaoExcluir, Carregando, Folha, useAviso } from "../componentes/base";
+import { useCampoVivo } from "../componentes/campoVivo";
+import { DetalhesVivos } from "../componentes/DetalhesVivos";
 import { useEnviar } from "../componentes/enviar";
 import { type CampoDef, FormRegistro } from "../componentes/FormRegistro";
 import { FormTarefa } from "../componentes/FormTarefa";
+import { ListaDaTarefa } from "../componentes/ListaDaTarefa";
 import { useNomes } from "../componentes/nomes";
 import { Avatar, Cabecalho, Fatos, Painel, Selo, Vazio } from "../componentes/ui";
 import { dataCurta, descreverRepeticao, diasAte, isoEm, nomeArea, prazo } from "../formato";
@@ -43,6 +45,8 @@ function Conteudo({ tarefa }: { tarefa: Tarefa }) {
   const historico = useQuery<Execucao[]>({ queryKey: ["tarefas", tarefa.id, "execucoes"] });
   const { executar, ocupado } = useAcoesTarefa(tarefa);
   const { enviar } = useEnviar();
+  const detalhes = useCampoVivo(tarefa, "detalhes");
+  const itens = useCampoVivo(tarefa, "itens");
   const { pessoas } = useNomes();
   const comQuem = pessoas.filter((p) => tarefa.pessoas.includes(p.id));
   const rota = `tarefas/${tarefa.id}`;
@@ -84,13 +88,8 @@ function Conteudo({ tarefa }: { tarefa: Tarefa }) {
       </Cabecalho>
       <div className="colunas">
         <div className="pilha">
-          {tarefa.detalhes && (
-            <Painel titulo="Detalhes">
-              <div className="recheio markdown">
-                <Markdown>{tarefa.detalhes}</Markdown>
-              </div>
-            </Painel>
-          )}
+          <DetalhesVivos campo={detalhes} />
+          <ListaDaTarefa campo={itens} repete={tarefa.repeticao !== "nenhuma"} />
           <Anexos
             dono={{ tipo: "tarefa", id: tarefa.id }}
             arquivos={tarefa.arquivos}
@@ -228,7 +227,8 @@ function Conteudo({ tarefa }: { tarefa: Tarefa }) {
 
       {folha === "editar" && (
         <Folha titulo="Editar tarefa" aoFechar={fechar}>
-          <FormTarefa tarefa={tarefa} aoSalvar={fechar} />
+          {/* O texto pode ter acabado de ser escrito e ainda estar sendo salvo. */}
+          <FormTarefa tarefa={{ ...tarefa, detalhes: detalhes.valor }} aoSalvar={fechar} />
         </Folha>
       )}
       {folha === "registrar" && (

@@ -275,6 +275,18 @@ progress::-moz-progress-bar { background: var(--c, var(--marca)); }
 .subtitulo { padding: 0.55rem 1rem; background: var(--relevo); font-size: 0.8125rem; font-weight: 550; color: var(--tinta-2); border-bottom: 1px solid var(--linha); }
 .itens + .subtitulo { border-top: 1px solid var(--linha); }
 .subtitulo small { margin-left: 0.3rem; font-size: inherit; font-weight: 450; color: var(--tinta-3); }
+.estado { padding-right: 0.5rem; font-variant-numeric: tabular-nums; }
+.escrita { width: 100%; field-sizing: content; min-height: 5.5rem; max-height: 60vh; }
+.escrito { cursor: text; }
+.lista-tarefa li { display: flex; align-items: center; gap: 0.5rem; min-height: 2.9rem; padding: 0.2rem 0.5rem 0.2rem 1rem; }
+.lista-tarefa li + li { border-top: 1px solid var(--linha); }
+.lista-tarefa label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.8rem; padding-block: 0.45rem; cursor: pointer; }
+.lista-tarefa label span { min-width: 0; overflow-wrap: anywhere; }
+.lista-tarefa .feito span { text-decoration: line-through; color: var(--tinta-3); }
+.lista-tarefa li > input { flex: 1; min-width: 0; }
+.lista-tarefa .icone { color: var(--tinta-3); }
+.lista-tarefa + .rapida { border-top: 1px solid var(--linha); }
+.nota-lista { padding-block: 0.6rem; border-top: 1px solid var(--linha); }
 .historico { padding: 0.9rem 1rem; display: grid; }
 .historico li { position: relative; display: grid; grid-template-columns: 1rem 1fr auto; gap: 0.8rem; padding-bottom: 1rem; font-size: 0.875rem; }
 .historico li:last-child { padding-bottom: 0; }

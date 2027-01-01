@@ -19,12 +19,18 @@ class SerializadorExecucao(serializers.ModelSerializer):
 
     class Meta:
         model = Execucao
-        exclude = ["prazo_anterior"]
+        exclude = ["prazo_anterior", "marcados"]
         read_only_fields = ["tarefa"]
         extra_kwargs = {"data": {"required": False}}
 
 
+class ItemDaLista(serializers.Serializer):
+    texto = serializers.CharField(max_length=200)
+    feito = serializers.BooleanField(default=False)
+
+
 class SerializadorTarefa(serializers.ModelSerializer):
+    itens = serializers.JSONField(required=False)
     ultima_vez = serializers.DateField(read_only=True, default=None)
     origem = serializers.SerializerMethodField()
     arquivos = serializers.SerializerMethodField()
@@ -32,6 +38,12 @@ class SerializadorTarefa(serializers.ModelSerializer):
     class Meta:
         model = Tarefa
         exclude = ["origem_tipo", "origem_id"]
+
+    def validate_itens(self, itens):
+        # Validada à parte: em um PATCH, os campos que faltam em cada item passariam em branco.
+        lista = ItemDaLista(data=itens, many=True, max_length=200)
+        lista.is_valid(raise_exception=True)
+        return lista.validated_data
 
     def get_arquivos(self, tarefa):
         return SerializadorArquivo(por_dono("tarefa", self.context)[tarefa.pk], many=True).data
@@ -66,6 +78,16 @@ class SerializadorTarefa(serializers.ModelSerializer):
                 dados["proximo_prazo"] = repeticao.proxima_do_calendario(regra, ontem)
         dados["regra_repeticao"] = regra
         return dados
+
+    def update(self, tarefa, dados):
+        # Grava só o que veio: os detalhes e a lista se salvam sozinhos, às vezes ao mesmo tempo.
+        pessoas = dados.pop("pessoas", None)
+        for campo, valor in dados.items():
+            setattr(tarefa, campo, valor)
+        tarefa.save(update_fields=[*dados, "atualizado_em"])
+        if pessoas is not None:
+            tarefa.pessoas.set(pessoas)
+        return tarefa
 
 
 class DadosAdiamento(serializers.Serializer):

@@ -40,6 +40,10 @@ def registrar(tarefa, resultado, data=None, observacao="", profissional=None):
         tarefa.proximo_prazo = repeticao.proximo_prazo(
             tarefa.repeticao, tarefa.regra_repeticao, tarefa.proximo_prazo, data
         )
+        # A próxima vez começa com a lista por fazer.
+        execucao.marcados = [i["texto"] for i in tarefa.itens if i["feito"]]
+        execucao.save(update_fields=["marcados"])
+        tarefa.itens = [{**i, "feito": False} for i in tarefa.itens]
     tarefa.save()
     return execucao
 
@@ -65,6 +69,8 @@ def desfazer(tarefa):
     tarefa.proximo_prazo = ultima.prazo_anterior
     if tarefa.situacao == Tarefa.Situacao.CONCLUIDA:
         tarefa.situacao = Tarefa.Situacao.ATIVA
+    # Só devolve as marcas: o que mudou na lista depois disso fica.
+    tarefa.itens = [{**i, "feito": i["feito"] or i["texto"] in ultima.marcados} for i in tarefa.itens]
     tarefa.save()
     ultima.delete()
     return tarefa

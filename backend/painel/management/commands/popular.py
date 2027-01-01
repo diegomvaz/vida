@@ -209,6 +209,9 @@ class Command(BaseCommand):
         def apos(n, unidade="dias"):
             return {"repeticao": "apos_conclusao", "regra_repeticao": {"intervalo": n, "unidade": unidade}}
 
+        def lista(*textos, feitos=0):
+            return [{"texto": texto, "feito": i < feitos} for i, texto in enumerate(textos)]
+
         jorge = self.p["Jorge"]
         ontem = self.dia(-1)
         sabado = (
@@ -222,7 +225,7 @@ class Command(BaseCommand):
         t("Regar as plantas da varanda", 0, "outras", [(3, "feita"), (6, "feita"), (10, "feita")], **apos(3))
         t("Lavar roupa clara", 0, "roupa", feitas, **semanal(self.hoje.weekday()))
         t("Responder o síndico sobre a obra", 0, prioridade="alta", detalhes="Confirmar:\n\n- horário permitido\n- uso do elevador de serviço")
-        t("Comprar ração e areia do gato", 0)
+        t("Comprar ração e areia do gato", 0, itens=lista("Ração de salmão", "Areia fina", "Sachês", feitos=1))
         t("Ligar para a vó", 0, pessoas=("Helena",), **semanal(self.hoje.weekday()))
         filtro = t("Trocar o filtro de água", -4, "manutencao", [(94, "feita", "Refil original"), (186, "feita", "Refil original"), (280, "feita")], prioridade="alta", detalhes="1. Fechar o registro\n2. Girar o refil para a **esquerda**\n3. Deixar correr água por 2 minutos", **apos(90))
         arquivos.guardar("tarefa", filtro, "documento", "modelo-do-filtro.jpg", cenas.sala("#d5e2e6", "#7a8f86"))
@@ -230,12 +233,12 @@ class Command(BaseCommand):
         t("Limpar os armários da cozinha", -2, "limpeza", [(62, "feita"), (121, "feita")], **apos(2, "meses"))
         t("Devolver o livro da Marina", -9, pessoas=("Marina",))
         t("Trocar a roupa de cama", sabado, "roupa", feitas, **semanal(5))
-        t("Aspirar a casa", sabado, "limpeza", feitas, **semanal(5))
+        t("Aspirar a casa", sabado, "limpeza", feitas, itens=lista("Sala", "Quarto", "Corredor", "Embaixo do sofá"), **semanal(5))
         t("Lavar o banheiro", sabado + 1, "limpeza", feitas[:3], **semanal(6))
         t("Pagar o condomínio", 12, "outras", [(18, "feita"), (48, "feita")], **mensal(self.dia(12).day))
         t("Limpar o ar-condicionado", 21, "manutencao", [(69, "feita", "Limpeza completa", jorge)], **apos(90))
         t("Revisar a caixa de gordura", 40, "manutencao", [(140, "feita", "Trocou a vedação", jorge)], **apos(6, "meses"))
-        t("Organizar as fotos da viagem", 5, pessoas=("Marina", "Rafael"))
+        t("Organizar as fotos da viagem", 5, pessoas=("Marina", "Rafael"), itens=lista("Apagar as repetidas", "Separar por cidade", "Escolher vinte para imprimir", "Mandar o álbum para todos", feitos=2))
         t("Reservar a mesa do aniversário da Camila", 9, pessoas=("Camila",), prioridade="alta", detalhes="Mesa para 8, de preferência na varanda.")
         t("Comprar o presente da Marina", 0, pessoas=("Marina",), detalhes="Ideias:\n\n- vaso de cerâmica\n- muda de jiboia\n- café da torrefação nova")
         t("Longão com o Bruno", sabado, "outras", feitas[:4], pessoas=("Bruno",), **semanal(5))

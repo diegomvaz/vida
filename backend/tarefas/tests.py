@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from nucleo.models import Arquivo, Pessoa, Usuario
 
+from .api import SerializadorTarefa
 from .models import Tarefa
 from .repeticao import proximo_prazo
 
@@ -191,6 +192,52 @@ class ApiTest(TestCase):
         self.assertEqual(len(r.data["arquivos"]), 1)
         self.client.delete(f"/api/tarefas/{t['id']}")
         self.assertFalse(Arquivo.objects.exists())
+
+    def test_lista_de_coisas_para_marcar(self):
+        def itens(*pares):
+            return [{"texto": texto, "feito": feito} for texto, feito in pares]
+
+        t = self.criar()
+        self.assertEqual(t["itens"], [])
+        rota = f"/api/tarefas/{t['id']}"
+        r = self.client.patch(rota, {"itens": [{"texto": "Leite"}, {"texto": "Pão", "feito": True}]})
+        self.assertEqual(r.data["itens"], itens(("Leite", False), ("Pão", True)))
+        for errado in ([{"texto": ""}], [{"texto": "x" * 201}], ["Leite"], [{"texto": "x"}] * 201):
+            self.assertEqual(self.client.patch(rota, {"itens": errado}).status_code, 400)
+        # Sem repetição, a lista fica como estava ao concluir.
+        t = self.acao(t, "execucoes", resultado="feita")
+        self.assertEqual(t["itens"], itens(("Leite", False), ("Pão", True)))
+        t = self.acao(t, "desfazer")
+        self.assertEqual(t["itens"], itens(("Leite", False), ("Pão", True)))
+
+    def test_lista_de_tarefa_recorrente_recomeca(self):
+        itens = [{"texto": "Sala", "feito": True}, {"texto": "Quarto", "feito": False}]
+        t = self.semanal(itens=itens)
+        for resultado in ("feita", "pulada"):
+            t = self.acao(t, "execucoes", resultado=resultado)
+            self.assertEqual([i for i in t["itens"] if i["feito"]], [])
+            self.assertNotIn("marcados", self.client.get(f"/api/tarefas/{t['id']}/execucoes").data[0])
+            # O item acrescentado depois sobrevive ao desfazer.
+            r = self.client.patch(f"/api/tarefas/{t['id']}", {"itens": [*t["itens"], {"texto": resultado}]})
+            t = self.acao(r.data, "desfazer")
+            self.assertEqual([i["texto"] for i in t["itens"] if i["feito"]], ["Sala"])
+            self.assertIn(resultado, [i["texto"] for i in t["itens"]])
+        # Completar o histórico antigo não mexe na lista de agora.
+        t = self.acao(t, "execucoes", resultado="feita")
+        self.client.patch(f"/api/tarefas/{t['id']}", {"itens": itens})
+        t = self.acao(t, "execucoes", resultado="feita", data="2027-01-01")
+        self.assertEqual(t["itens"], itens)
+
+    def test_salvar_um_campo_nao_desfaz_o_outro(self):
+        t = self.criar(detalhes="antes")
+        antiga = Tarefa.objects.get()
+        self.client.patch(f"/api/tarefas/{t['id']}", {"itens": [{"texto": "Leite"}]})
+        # Um pedido que leu a tarefa antes da lista ser salva.
+        entrada = SerializadorTarefa(antiga, {"detalhes": "depois"}, partial=True)
+        entrada.is_valid(raise_exception=True)
+        entrada.save()
+        atual = Tarefa.objects.get()
+        self.assertEqual((atual.detalhes, len(atual.itens)), ("depois", 1))
 
     def test_lista_em_ordem_de_prazo_com_sem_prazo_no_fim(self):
         for titulo, prazo in (("c", None), ("b", "2027-02-01"), ("a", "2027-03-01"), ("d", "2027-01-01")):

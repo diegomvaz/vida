@@ -6,12 +6,15 @@ export type Regra = {
   unidade?: "dias" | "semanas" | "meses";
 };
 
+export type ItemDaLista = { texto: string; feito: boolean };
+
 export type Tarefa = {
   id: string;
   titulo: string;
   area: string;
   pessoas: string[];
   detalhes: string;
+  itens: ItemDaLista[];
   proximo_prazo: string | null;
   prioridade: "baixa" | "normal" | "alta";
   repeticao: "nenhuma" | "calendario" | "apos_conclusao";

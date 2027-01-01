@@ -28,6 +28,8 @@ class Tarefa(ModeloBase):
     # Com quem fazer, ou a quem a tarefa diz respeito.
     pessoas = models.ManyToManyField(Pessoa, blank=True, related_name="tarefas")
     detalhes = models.TextField(blank=True)
+    # Coisas para marcar: [{"texto": "Leite", "feito": false}].
+    itens = models.JSONField(default=list, blank=True)
     proximo_prazo = models.DateField(null=True, blank=True)
     prioridade = models.CharField(
         max_length=10, choices=Prioridade.choices, default=Prioridade.NORMAL
@@ -63,6 +65,8 @@ class Execucao(ModeloBase):
         Pessoa, null=True, blank=True, on_delete=models.SET_NULL, related_name="servicos"
     )
     prazo_anterior = models.DateField(null=True, blank=True, editable=False)
+    # Textos que estavam marcados na lista de uma tarefa recorrente, para poder desfazer.
+    marcados = models.JSONField(default=list, blank=True, editable=False)
 
     class Meta:
         ordering = ["-data", "-criado_em"]
