@@ -10,6 +10,7 @@ import type { Regra, Tarefa } from "../tipos";
 import { CampoArquivos } from "./Anexos";
 import { Campo, Erro, useAviso } from "./base";
 import { type CampoRef, type Referencia, resolver, VariosComCriacao } from "./FormRegistro";
+import { Selecao } from "./Selecao";
 
 const NOVA = {
   titulo: "",
@@ -141,20 +142,18 @@ export function FormTarefa(props: { tarefa?: Tarefa; aoSalvar: () => void; extra
             valor={dados.pessoas}
             aoMudar={(pessoas) => mudar({ pessoas })}
           />
-          <Campo rotulo="Área">
-            <input
-              list="areas"
-              maxLength={50}
-              value={area}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => setArea(e.target.value)}
-            />
-          </Campo>
-          <datalist id="areas">
-            {unicos([...Object.values(AREAS), ...todas.map((t) => nomeArea(t.area))]).map((a) => (
-              <option key={a} value={a} />
-            ))}
-          </datalist>
+          <Selecao
+            rotulo="Área"
+            // A área nova passa a existir quando a tarefa é salva.
+            opcoes={unicos([...Object.values(AREAS), ...todas.map((t) => nomeArea(t.area)), area])
+              .sort((a, b) => a.localeCompare(b, "pt-BR"))
+              .map((nome) => ({ id: nome, nome }))}
+            escolhidas={[area]}
+            resumo={<span>{area}</span>}
+            limite={50}
+            aoEscolher={setArea}
+            aoCriar={setArea}
+          />
           <div className="dupla">
             <Campo rotulo="Prioridade">
               <select

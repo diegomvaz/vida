@@ -31,6 +31,8 @@ export function Selecao(props: {
   aoEscolher: (id: string) => void;
   /** Permite cadastrar o que foi digitado. */
   aoCriar?: (nome: string) => void;
+  /** O maior nome que se pode digitar. */
+  limite?: number;
   /** Continua aberta depois de cada escolha. */
   varios?: boolean;
   children?: ReactNode;
@@ -131,7 +133,7 @@ export function Selecao(props: {
               aria-autocomplete="list"
               aria-activedescendant={ativa >= 0 ? `${id}-${ativa}` : undefined}
               autoComplete="off"
-              maxLength={200}
+              maxLength={props.limite ?? 200}
               placeholder={aoCriar ? "Buscar ou cadastrar" : "Buscar"}
               value={texto}
               // Sobe o campo, para a lista não ficar atrás do teclado do celular.
